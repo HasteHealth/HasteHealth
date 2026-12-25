@@ -223,6 +223,7 @@ impl ResourceSequential for Log {
         &self,
         _tenant_id: &TenantId,
         _project_id: &ProjectId,
+        _slot: Option<i16>,
         _sequence_id: u64,
         _safe_sequence: i64,
         _most: ReadLimit,

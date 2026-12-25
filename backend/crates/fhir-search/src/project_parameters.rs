@@ -527,6 +527,59 @@ impl ParametersByProject {
         Ok(parameters)
     }
 
+    /// The project's own parameters as they stood at `up_to`, or later:
+    /// what rows read up to the watermark `up_to` are indexed with when they
+    /// are not every row of the project (one [slot]'s rows), so that the
+    /// project's `SearchParameter` rows cannot be taken from among them as
+    /// [`of_batch`](Self::of_batch) takes them. `None` when it has none.
+    ///
+    /// A copy behind `up_to` reads from `log` the writes it lacks, and is
+    /// then current to `up_to`: a project's slots read up to one watermark
+    /// read them once between them.
+    ///
+    /// [slot]: haste_repository::sequence::SLOTS
+    ///
+    /// # Errors
+    ///
+    /// The repository could not be read.
+    pub async fn as_of<Log: ResourceSequential + Sync>(
+        &self,
+        log: &Log,
+        tenant: &TenantId,
+        project: &ProjectId,
+        up_to: i64,
+    ) -> Result<Option<Arc<SearchParametersIndex>>, OperationOutcomeError> {
+        if let (TenantId::System, ProjectId::System) = (tenant, project) {
+            return Ok(None);
+        }
+        let parameter = AnyResourceType::SearchParameter;
+        let key = (tenant.clone(), project.clone());
+        let held = match self.held.get(&key).await {
+            Some(held) if held.as_of >= up_to => return Ok(held.parameters),
+            Some(held) => {
+                let missed = log
+                    .writes_of_type(tenant, project, &parameter, held.as_of, up_to)
+                    .await?;
+                warn_of_undecoded(tenant, project, &missed);
+                held.apply(missed.iter().map(ParameterWrite::from), up_to)
+            }
+            None => {
+                let standing = log
+                    .latest_versions_of_type_as_of(tenant, project, &parameter, up_to)
+                    .await?;
+                warn_of_undecoded(tenant, project, &standing);
+                HeldParameters {
+                    as_of: up_to,
+                    parameters: None,
+                }
+                .apply(standing.iter().map(ParameterWrite::from), up_to)
+            }
+        };
+        let parameters = held.parameters.clone();
+        self.hold(key, held).await;
+        Ok(parameters)
+    }
+
     /// Holds `held`, unless the copy held is already current to its sequence
     /// or a later one: a batch that finishes after a later one does not put
     /// an older copy back.

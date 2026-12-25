@@ -95,6 +95,7 @@ async fn consumed(repo: &PGConnection, project: &ProjectId, position: i64, safe:
     repo.get_sequence(
         &tenant(),
         project,
+        None,
         position.cast_unsigned(),
         safe,
         ReadLimit::rows(100),

@@ -6,6 +6,11 @@
 //! has claimed a cursor whose lease lapsed, the old lease renews, releases
 //! and moves nothing. Each function is one statement, except a move of the
 //! cursor that parks failures, which is one short transaction.
+//!
+//! A project has one cursor for a consumer, or, once [split], one for each
+//! of its [slots](SLOTS): a slot's cursor is leased and moved as a project's
+//! is, by whichever worker claims it, so a split project is read by as many
+//! workers at once as it has slots.
 
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::{ProjectId, TenantId};
@@ -13,6 +18,7 @@ use haste_repository::{
     failed_indexing::{FailedIndexRecord, FailedIndexingProvider},
     fhir::FHIRRepository,
     pg::PGConnection,
+    sequence::SLOTS,
     types::SupportedFHIRVersions,
     utilities::generate_id,
 };
@@ -35,12 +41,26 @@ pub enum FeedCursorError {
 pub struct Lease {
     pub tenant: TenantId,
     pub project: ProjectId,
+    /// The slot of the project the cursor is of, or -1 if it is of the whole
+    /// project: see [`Lease::slot`].
+    pub slot: i16,
     /// What the project's resources are indexed as.
     pub fhir_version: SupportedFHIRVersions,
-    /// Every row of the project at or below this sequence has been consumed.
+    /// Every row the cursor is of at or below this sequence has been
+    /// consumed. A slot's may be above the slot's last row: at a watermark
+    /// its run read up to.
     pub position: i64,
     /// Names the lease: no other lease, of this cursor or another, has it.
     pub epoch: i64,
+}
+
+impl Lease {
+    /// Which of the project's rows the cursor is of: one slot's, or every
+    /// row (`None`) for a project that is not split.
+    #[must_use]
+    pub const fn slot(&self) -> Option<i16> {
+        if self.slot < 0 { None } else { Some(self.slot) }
+    }
 }
 
 /// A worker as a claimant of one consumer's cursors.
@@ -52,6 +72,90 @@ pub struct Leaseholder {
     pub owner: String,
     /// How long a claim or a renewal holds a cursor.
     pub lease_duration: Duration,
+}
+
+/// Splits `consumer`'s cursor of the project into one for each of its
+/// [`SLOTS`], so that as many workers read the project at once: every slot
+/// gets a cursor at the position the project's stood at, and the project's
+/// own is kept, marked as split. False, and nothing changes, if the project
+/// has no cursor for the consumer (there is no such project) or is split
+/// already.
+///
+/// The project's lease ends here, whoever holds it, as it would had it
+/// lapsed: its holder moves the cursor no further and stops at its next
+/// renewal. The slots are read again from the position, so a row the holder
+/// had written above it, or is still writing, is written again, which a
+/// consumer's store takes: it refuses a version older than the one it holds.
+///
+/// # Errors
+///
+/// Fails if the statement fails.
+pub async fn split(
+    repo: &PGConnection,
+    consumer: &str,
+    tenant: &TenantId,
+    project: &ProjectId,
+) -> Result<bool, OperationOutcomeError> {
+    let slots = sqlx::query(
+        r"
+            WITH whole AS (
+                UPDATE feed_cursors
+                SET split = TRUE, owner = NULL, lease_expires_at = NULL,
+                    epoch = nextval('feed_cursors_epoch_seq')
+                WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1 AND NOT split
+                RETURNING position
+            )
+            INSERT INTO feed_cursors (tenant, project, consumer, slot, position)
+            SELECT $1, $2, $3, slot, whole.position
+            FROM whole, generate_series(0, $4 - 1) AS slot
+        ",
+    )
+    .bind(tenant.as_ref())
+    .bind(project.as_ref())
+    .bind(consumer)
+    .bind(i32::from(SLOTS))
+    .execute(pool(repo)?)
+    .await
+    .map_err(FeedCursorError::from)?;
+    Ok(slots.rows_affected() > 0)
+}
+
+/// Merges the slots of `consumer`'s cursor of the project back into the one
+/// cursor: the project's own takes the lowest position of its slots' and
+/// can be claimed again, and the slots' are removed, which ends their
+/// leases as [`split`] ends the project's. The rows above that position
+/// that a slot had passed are read again. False, and nothing changes, if
+/// the project is not split.
+///
+/// # Errors
+///
+/// Fails if the statement fails.
+pub async fn merge(
+    repo: &PGConnection,
+    consumer: &str,
+    tenant: &TenantId,
+    project: &ProjectId,
+) -> Result<bool, OperationOutcomeError> {
+    let merged = sqlx::query(
+        r"
+            WITH slots AS (
+                DELETE FROM feed_cursors
+                WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot >= 0
+                RETURNING position
+            )
+            UPDATE feed_cursors
+            SET split = FALSE, position = (SELECT min(position) FROM slots),
+                epoch = nextval('feed_cursors_epoch_seq')
+            WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1 AND split
+        ",
+    )
+    .bind(tenant.as_ref())
+    .bind(project.as_ref())
+    .bind(consumer)
+    .execute(pool(repo)?)
+    .await
+    .map_err(FeedCursorError::from)?;
+    Ok(merged.rows_affected() > 0)
 }
 
 impl Leaseholder {
@@ -95,29 +199,61 @@ impl Leaseholder {
         // makes the claim exclusive: a cursor another claim is taking is
         // skipped, and one it has just taken is checked again as it now
         // stands and no longer free.
+        //
+        // The cursor of a project that is split is never claimed: its
+        // slots' cursors are. A slot's cursor is asked the same as a
+        // project's: whether the project has a row above it, of any slot.
+        // Asked of the slot's own rows, the planner answers through an
+        // index that does not hold the slot and reads every row of the
+        // project (400 ms a claim for a project of 200,000 rows). So a
+        // slot's run leaves its cursor at the watermark it read up to, not
+        // at the slot's last row, and the cursor is claimed again when the
+        // project is next written to, to find whether the row is its
+        // slot's.
+        //
+        // The statement reads every free cursor, and a split project has
+        // 64, so it is written to have one plan:
+        //
+        // - Whether a cursor has a row is asked as its project's first row
+        //   above the position, which is one entry of
+        //   `resources_project_sequence_idx`. Asked as any row between the
+        //   position and the watermark, the planner may read every row of a
+        //   project that has none there through another index:
+        //   `resources_slot_sequence_idx` on a database it has no
+        //   statistics of yet.
+        // - The project's FHIR version is joined to the cursors claimed,
+        //   not to the free ones: joined before the limit, the planner may
+        //   walk every project to find the cursors. A cursor always has its
+        //   project.
         let leases = sqlx::query_as::<_, Lease>(
             r"
                 WITH free AS (
-                    SELECT c.tenant, c.project, p.fhir_version
+                    SELECT c.tenant, c.project, c.slot
                     FROM feed_cursors c
-                    JOIN projects p ON p.tenant = c.tenant AND p.id = c.project
                     WHERE c.consumer = $1
+                      AND NOT c.split
                       AND (c.owner IS NULL OR c.lease_expires_at < now())
                       AND EXISTS (
-                          SELECT 1 FROM resources r
-                          WHERE r.tenant = c.tenant AND r.project = c.project
-                            AND r.sequence > c.position AND r.sequence <= $4)
+                          SELECT 1 FROM (
+                              SELECT r.sequence FROM resources r
+                              WHERE r.tenant = c.tenant AND r.project = c.project
+                                AND r.sequence > c.position
+                              ORDER BY r.sequence
+                              LIMIT 1) next
+                          WHERE next.sequence <= $4)
                     ORDER BY c.epoch
                     LIMIT $5
-                    FOR NO KEY UPDATE OF c SKIP LOCKED
+                    FOR NO KEY UPDATE SKIP LOCKED
                 )
                 UPDATE feed_cursors c
                 SET owner = $2,
                     lease_expires_at = now() + make_interval(secs => $3),
                     epoch = nextval('feed_cursors_epoch_seq')
                 FROM free
+                JOIN projects p ON p.tenant = free.tenant AND p.id = free.project
                 WHERE c.tenant = free.tenant AND c.project = free.project AND c.consumer = $1
-                RETURNING c.tenant, c.project, free.fhir_version, c.position, c.epoch
+                  AND c.slot = free.slot
+                RETURNING c.tenant, c.project, c.slot, p.fhir_version, c.position, c.epoch
             ",
         )
         .bind(self.consumer)
@@ -149,6 +285,10 @@ impl Leaseholder {
             .map(|(_, project, _)| project.as_ref())
             .collect();
         let epochs: Vec<i64> = held.iter().map(|(.., epoch)| *epoch).collect();
+        // A lease that is held is named by its owner and epoch, here and
+        // where it is released or its cursor is moved. No two leases share
+        // an epoch, so these statements need no slot: the project and
+        // consumer only lead them to the cursor's row.
         let renewed = sqlx::query_scalar::<_, i64>(
             r"
                 UPDATE feed_cursors c

@@ -29,22 +29,12 @@ async fn max_safe_sequence_helper(
     Ok(safe_sequence.unwrap_or(0))
 }
 
-/// See [`ResourceSequential::get_sequence`]. The rows come from
-/// `resources_project_sequence_idx` in order, and the read stops at the row
-/// limit.
-/// The size of a resource is read from its stored form, so no row past the
-/// byte limit is decompressed or sent.
-async fn get_sequence_helper(
-    executor: &mut PgConnection,
-    tenant_id: &TenantId,
-    project_id: &ProjectId,
-    cur_sequence: u64,
-    safe_sequence: i64,
-    most: ReadLimit,
-) -> Result<SequenceChunk, OperationOutcomeError> {
-    let mut bytes = 0;
-    let rows = sqlx::query(
-        r"
+/// The read of [`ResourceSequential::get_sequence`], of the project's rows
+/// that also meet `$also`.
+macro_rules! sequence_rows {
+    ($also:literal) => {
+        concat!(
+            r"
             SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
                 fhir_version, size
             FROM (
@@ -54,28 +44,64 @@ async fn get_sequence_helper(
                     sum(pg_column_size(resource))
                         OVER (ORDER BY sequence ROWS UNBOUNDED PRECEDING) AS read
                 FROM resources
-                WHERE tenant = $1 AND project = $2 AND sequence > $3 AND sequence <= $4
+                WHERE tenant = $1 AND project = $2 AND sequence > $3 AND sequence <= $4",
+            $also,
+            r"
                 ORDER BY sequence
                 LIMIT $5
             ) rows
             WHERE read - size < $6
             ORDER BY sequence
-        ",
-    )
+        "
+        )
+    };
+}
+
+/// Every row of the project, from `resources_project_sequence_idx`.
+const PROJECT_ROWS: &str = sequence_rows!("");
+
+/// The rows of the slot `$7`, from `resources_slot_sequence_idx`: the
+/// condition is that index's expression.
+const SLOT_ROWS: &str = sequence_rows!(" AND resource_slot(resource_type, id) = $7");
+
+/// See [`ResourceSequential::get_sequence`]. The rows come from an index in
+/// order, and the read stops at the row limit.
+/// The size of a resource is read from its stored form, so no row past the
+/// byte limit is decompressed or sent.
+async fn get_sequence_helper(
+    executor: &mut PgConnection,
+    tenant_id: &TenantId,
+    project_id: &ProjectId,
+    slot: Option<i16>,
+    cur_sequence: u64,
+    safe_sequence: i64,
+    most: ReadLimit,
+) -> Result<SequenceChunk, OperationOutcomeError> {
+    let mut bytes = 0;
+    let rows = sqlx::query(if slot.is_some() {
+        SLOT_ROWS
+    } else {
+        PROJECT_ROWS
+    })
     .bind(tenant_id.as_ref())
     .bind(project_id.as_ref())
     .bind(cur_sequence.cast_signed())
     .bind(safe_sequence)
     .bind(i64::try_from(most.rows).unwrap_or(i64::MAX))
-    .bind(i64::try_from(most.bytes).unwrap_or(i64::MAX))
-    .try_map(|row: PgRow| {
-        let size: i32 = row.try_get("size")?;
-        bytes += u64::from(size.unsigned_abs());
-        polling_value(&row)
-    })
-    .fetch_all(executor)
-    .await
-    .map_err(StoreError::from)?;
+    .bind(i64::try_from(most.bytes).unwrap_or(i64::MAX));
+    let rows = match slot {
+        Some(slot) => rows.bind(i32::from(slot)),
+        None => rows,
+    };
+    let rows = rows
+        .try_map(|row: PgRow| {
+            let size: i32 = row.try_get("size")?;
+            bytes += u64::from(size.unsigned_abs());
+            polling_value(&row)
+        })
+        .fetch_all(executor)
+        .await
+        .map_err(StoreError::from)?;
 
     Ok(SequenceChunk { rows, bytes })
 }
@@ -234,6 +260,7 @@ impl ResourceSequential for PGConnection {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
+        slot: Option<i16>,
         sequence_id: u64,
         safe_sequence: i64,
         most: ReadLimit,
@@ -245,6 +272,7 @@ impl ResourceSequential for PGConnection {
                     &mut conn,
                     tenant_id,
                     project_id,
+                    slot,
                     sequence_id,
                     safe_sequence,
                     most,
@@ -257,6 +285,7 @@ impl ResourceSequential for PGConnection {
                     &mut conn,
                     tenant_id,
                     project_id,
+                    slot,
                     sequence_id,
                     safe_sequence,
                     most,

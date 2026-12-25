@@ -71,12 +71,20 @@ impl ResourceSequential for Log {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
+        slot: Option<i16>,
         sequence_id: u64,
         safe_sequence: i64,
         most: ReadLimit,
     ) -> Result<SequenceChunk, OperationOutcomeError> {
         self.repository
-            .get_sequence(tenant_id, project_id, sequence_id, safe_sequence, most)
+            .get_sequence(
+                tenant_id,
+                project_id,
+                slot,
+                sequence_id,
+                safe_sequence,
+                most,
+            )
             .await
     }
 
@@ -191,6 +199,7 @@ async fn batch(log: &Log, project: &ProjectId, after: i64, up_to: i64) -> Vec<In
     log.get_sequence(
         &tenant(),
         project,
+        None,
         after.cast_unsigned(),
         up_to,
         ReadLimit::rows(100),
@@ -451,6 +460,65 @@ async fn a_read_goes_up_to_the_watermark(pool: PgPool) -> sqlx::Result<()> {
         );
     }
     assert_eq!(log.reads(), (1, 0));
+    Ok(())
+}
+
+/// Rows that are not every row of the project (one slot's) are indexed with
+/// the parameters as of the watermark they were read up to, whichever rows
+/// they are: a copy behind it reads the writes it lacks, one current to it
+/// or ahead of it reads nothing, and a process new to the project reads the
+/// parameters as they stood there.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn rows_read_up_to_a_watermark_are_indexed_with_the_parameters_as_of_it(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    let steps = history(&pool).await?;
+    let log = Log::new(pool);
+    let (tenant, project) = (tenant(), project_id(PROJECT));
+    let as_of = async |process: &Process, watermark: i64| {
+        let parameters = process
+            .parameters
+            .as_of(&log, &tenant, &project, watermark)
+            .await
+            .unwrap();
+        codes(parameters.as_deref())
+    };
+
+    // One process, a watermark after another: the first read is of the
+    // parameters as they stand, each later one of the writes since.
+    let process = Process::default();
+    for (n, (watermark, standing)) in steps.iter().enumerate() {
+        assert_eq!(
+            as_of(&process, *watermark).await,
+            *standing,
+            "as of {watermark}"
+        );
+        assert_eq!(log.reads(), (1, n), "as of {watermark}");
+        // A second slot read up to the same watermark reads nothing.
+        assert_eq!(as_of(&process, *watermark).await, *standing);
+        assert_eq!(log.reads(), (1, n), "as of {watermark}, again");
+    }
+
+    // A copy ahead of the watermark is used as it is.
+    let (_, last) = steps.last().unwrap();
+    assert_eq!(as_of(&process, steps[1].0).await, *last);
+    assert_eq!(log.reads(), (1, steps.len() - 1));
+
+    // A copy a whole-project batch left is brought forward the same way.
+    let process = Process::default();
+    process.index(&log, 0, steps[0].0).await;
+    let (watermark, standing) = &steps[3];
+    assert_eq!(as_of(&process, *watermark).await, *standing);
+    assert_eq!(log.reads(), (2, steps.len()));
+
+    // The system project's parameters are the base ones: none is read.
+    let system = Process::default()
+        .parameters
+        .as_of(&log, &TenantId::System, &ProjectId::System, *watermark)
+        .await
+        .unwrap();
+    assert!(system.is_none());
+    assert_eq!(log.reads(), (2, steps.len()));
     Ok(())
 }
 

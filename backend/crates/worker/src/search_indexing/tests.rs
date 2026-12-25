@@ -399,7 +399,8 @@ async fn watermark(pool: &PgPool) -> i64 {
 
 async fn cursor(pool: &PgPool, project: &str) -> sqlx::Result<i64> {
     sqlx::query_scalar(
-        "SELECT position FROM feed_cursors WHERE tenant = $1 AND project = $2 AND consumer = $3",
+        "SELECT position FROM feed_cursors
+         WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1",
     )
     .bind(TENANT)
     .bind(project)
@@ -411,7 +412,8 @@ async fn cursor(pool: &PgPool, project: &str) -> sqlx::Result<i64> {
 /// Who holds the project's cursor, lapsed or not.
 async fn owner(pool: &PgPool, project: &str) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar(
-        "SELECT owner FROM feed_cursors WHERE tenant = $1 AND project = $2 AND consumer = $3",
+        "SELECT owner FROM feed_cursors
+         WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1",
     )
     .bind(TENANT)
     .bind(project)
@@ -422,7 +424,8 @@ async fn owner(pool: &PgPool, project: &str) -> sqlx::Result<Option<String>> {
 
 async fn epoch(pool: &PgPool, project: &str) -> sqlx::Result<i64> {
     sqlx::query_scalar(
-        "SELECT epoch FROM feed_cursors WHERE tenant = $1 AND project = $2 AND consumer = $3",
+        "SELECT epoch FROM feed_cursors
+         WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1",
     )
     .bind(TENANT)
     .bind(project)
@@ -450,11 +453,12 @@ async fn lapse_unlocked(pool: &PgPool) -> sqlx::Result<()> {
     sqlx::query(
         "UPDATE feed_cursors c SET lease_expires_at = now() - interval '1 second'
          FROM (
-             SELECT tenant, project FROM feed_cursors
+             SELECT tenant, project, slot FROM feed_cursors
              WHERE consumer = $1 AND owner IS NOT NULL AND lease_expires_at >= now()
              FOR NO KEY UPDATE SKIP LOCKED
          ) AS held
-         WHERE c.tenant = held.tenant AND c.project = held.project AND c.consumer = $1",
+         WHERE c.tenant = held.tenant AND c.project = held.project AND c.consumer = $1
+           AND c.slot = held.slot",
     )
     .bind(CONSUMER)
     .execute(pool)
@@ -462,8 +466,8 @@ async fn lapse_unlocked(pool: &PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// Gives the project's cursor to `owner` for a minute, as a claim by that
-/// worker would once the lease on it had lapsed.
+/// Gives the project's cursors to `owner` for a minute, as a claim by that
+/// worker would once the lease on them had lapsed.
 async fn claim_as(
     executor: impl sqlx::PgExecutor<'_>,
     project: &str,
@@ -490,11 +494,11 @@ async fn parked(pool: &PgPool) -> sqlx::Result<i64> {
         .await
 }
 
-/// How many cursors have rows of their project still to read.
+/// How many cursors a claim may take have rows of their project above them.
 async fn cursors_behind(pool: &PgPool) -> sqlx::Result<i64> {
     sqlx::query_scalar(
         "SELECT count(*) FROM feed_cursors c
-         WHERE c.consumer = $1
+         WHERE c.consumer = $1 AND NOT c.split
          AND c.position <
              COALESCE((SELECT max(r.sequence) FROM resources r
                  WHERE r.tenant = c.tenant AND r.project = c.project), 0)",
@@ -1009,12 +1013,14 @@ async fn write_rows(
 async fn cursors_never_go_back(pool: PgPool) {
     let mut last: HashMap<String, i64> = HashMap::new();
     loop {
-        let positions: Vec<(String, i64)> =
-            sqlx::query_as("SELECT project, position FROM feed_cursors WHERE consumer = $1")
-                .bind(CONSUMER)
-                .fetch_all(&pool)
-                .await
-                .expect("cursors");
+        let positions: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT project || ' slot ' || slot, position FROM feed_cursors
+             WHERE consumer = $1",
+        )
+        .bind(CONSUMER)
+        .fetch_all(&pool)
+        .await
+        .expect("cursors");
         for (project, position) in positions {
             let before = last.insert(project.clone(), position).unwrap_or(0);
             assert!(before <= position, "{project} went back from {before}");
@@ -1027,11 +1033,13 @@ async fn cursors_never_go_back(pool: PgPool) {
 /// every cursor has reached the end of its project, and returns the rows
 /// the workers' engines received and the rows written. With `lapsing`,
 /// every lease held is ended every few milliseconds, so that workers keep
-/// taking projects from each other mid-batch.
+/// taking projects from each other mid-batch. With `split`, the first
+/// project is indexed through its slots.
 async fn index_concurrently(
     pool_options: PgPoolOptions,
     connect_options: PgConnectOptions,
     lapsing: bool,
+    split: bool,
 ) -> sqlx::Result<(Vec<Received>, Vec<Received>)> {
     let pool = pool_options
         .max_connections(20)
@@ -1039,6 +1047,9 @@ async fn index_concurrently(
         .await?;
     let projects = ["project-a", "project-b", "project-c"];
     create_projects(&pool, &projects).await?;
+    if split {
+        assert!(split_project(&pool, "project-a").await);
+    }
 
     // A backlog, so that projects fill whole batches, then writes while the
     // workers run.
@@ -1110,20 +1121,25 @@ async fn concurrent_workers_index_every_row_once_in_order(
     pool_options: PgPoolOptions,
     connect_options: PgConnectOptions,
 ) -> sqlx::Result<()> {
-    let (received, mut all) = index_concurrently(pool_options, connect_options, false).await?;
+    let (received, all) = index_concurrently(pool_options, connect_options, false, false).await?;
+    assert_every_row_once_in_order(&received, all);
+    Ok(())
+}
 
-    let mut once = received.clone();
+/// Every row written was received once, and every version of a resource in
+/// the order written.
+fn assert_every_row_once_in_order(received: &[Received], mut all: Vec<Received>) {
+    let mut once = received.to_vec();
     once.sort();
     all.sort();
     assert_eq!(once, all, "every row exactly once");
 
     let mut last_of: HashMap<(&str, &str), i64> = HashMap::new();
-    for row in &received {
+    for row in received {
         if let Some(last) = last_of.insert((&row.project, &row.id), row.sequence) {
             assert!(last < row.sequence, "{row:?} after sequence {last}");
         }
     }
-    Ok(())
 }
 
 /// The same with leases that keep lapsing mid-batch. A batch may then reach
@@ -1135,7 +1151,7 @@ async fn workers_whose_leases_lapse_still_index_every_row(
     pool_options: PgPoolOptions,
     connect_options: PgConnectOptions,
 ) -> sqlx::Result<()> {
-    let (received, all) = index_concurrently(pool_options, connect_options, true).await?;
+    let (received, all) = index_concurrently(pool_options, connect_options, true, false).await?;
 
     let received: HashSet<Received> = received.into_iter().collect();
     let all: HashSet<Received> = all.into_iter().collect();
@@ -1989,10 +2005,10 @@ async fn rows_go_to_their_lanes_once_the_small_chunk_before_them_is_written(
 #[tokio::test]
 async fn the_wait_for_runs_ends_with_the_last_run_or_at_its_deadline() {
     let mut runs = JoinSet::new();
-    runs.spawn(async { 1 });
+    runs.spawn(async { Ended::default() });
     runs.spawn(async {
         tokio::time::sleep(Duration::from_millis(20)).await;
-        1
+        Ended::default()
     });
     let long = tokio::time::Instant::now() + Duration::from_secs(60);
     tokio::time::timeout(Duration::from_secs(20), gather(&mut runs, long))
@@ -2236,7 +2252,7 @@ fn the_settings_of_a_run_are_read() {
 
 /// Waits for one of `runs` to end, for as long as a test may take, and
 /// returns the rows it acknowledged.
-async fn a_run_ends(runs: &mut JoinSet<usize>) -> usize {
+async fn a_run_ends(runs: &mut JoinSet<Ended>) -> usize {
     let ended = tokio::time::timeout(Duration::from_secs(20), runs.join_next())
         .await
         .expect("the run ended")
@@ -3468,5 +3484,299 @@ async fn a_project_is_indexed_whatever_the_worker_takes_the_others_to_hold(
     assert_eq!(engine.batches(), [1; 6]);
     assert_eq!(cursor(&pool, "project-a").await?, rows[5]);
     assert_eq!(bytes_held(&a), 5_000_000);
+    Ok(())
+}
+
+/// Splits the project's cursor into its slots': whether it did.
+async fn split_project(pool: &PgPool, project: &str) -> bool {
+    let repo = PGConnection::pool(pool.clone());
+    feed_cursor::split(&repo, CONSUMER, &tenant(), &project_id(project))
+        .await
+        .expect("a split")
+}
+
+/// Merges the project's slots' cursors into its own: whether it did.
+async fn merge_project(pool: &PgPool, project: &str) -> bool {
+    let repo = PGConnection::pool(pool.clone());
+    feed_cursor::merge(&repo, CONSUMER, &tenant(), &project_id(project))
+        .await
+        .expect("a merge")
+}
+
+async fn is_split(pool: &PgPool, project: &str) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT split FROM feed_cursors
+         WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1",
+    )
+    .bind(TENANT)
+    .bind(project)
+    .bind(CONSUMER)
+    .fetch_one(pool)
+    .await
+}
+
+/// The cursors of the project's slots, in slot order: `(slot, position,
+/// owner)`.
+async fn slot_cursors(
+    pool: &PgPool,
+    project: &str,
+) -> sqlx::Result<Vec<(i16, i64, Option<String>)>> {
+    sqlx::query_as(
+        "SELECT slot, position, owner FROM feed_cursors
+         WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot >= 0
+         ORDER BY slot",
+    )
+    .bind(TENANT)
+    .bind(project)
+    .bind(CONSUMER)
+    .fetch_all(pool)
+    .await
+}
+
+/// Has the worker make passes until no cursor has a row above it.
+async fn index_to_the_end<Engine: SearchEngine + 'static>(
+    pool: &PgPool,
+    worker: &Arc<Indexing<Engine>>,
+) -> sqlx::Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while cursors_behind(pool).await? > 0 {
+        one_pass(worker).await;
+        assert!(Instant::now() < deadline, "the worker did not catch up");
+    }
+    Ok(())
+}
+
+/// A split project is indexed through its slots' cursors, from where its
+/// own cursor stood: every row above it reaches the search index once, each
+/// resource's versions in the order written, and each slot's cursor is left
+/// at the watermark, where no row of another slot has it claimed again. The
+/// project's own cursor is not claimed while the project is split. Merged,
+/// the project is indexed through its own cursor again. A project that is
+/// split is not split again, and only one that is split is merged.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_split_project_is_indexed_through_its_slots(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a", "project-b"]).await?;
+    assert!(!split_project(&pool, "project-z").await);
+    assert!(!merge_project(&pool, "project-a").await);
+
+    // The project's own run indexes its first ten rows.
+    write_rows(&pool, &["project-a"], 0..40).await?;
+    let engine = Arc::new(RecordingEngine::default());
+    let one_run = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 10, 1);
+    assert_eq!(one_pass(&one_run).await, 10);
+    let stood = cursor(&pool, "project-a").await?;
+    assert_eq!(engine.sequences().last(), Some(&stood));
+
+    assert!(split_project(&pool, "project-a").await);
+    assert!(!split_project(&pool, "project-a").await);
+    assert!(is_split(&pool, "project-a").await?);
+    assert!(!is_split(&pool, "project-b").await?);
+    let split_at = epoch(&pool, "project-a").await?;
+    let slots = slot_cursors(&pool, "project-a").await?;
+    let expected: Vec<(i16, i64, Option<String>)> =
+        (0..64).map(|slot| (slot, stood, None)).collect();
+    assert_eq!(slots, expected);
+    assert_eq!(slot_cursors(&pool, "project-b").await?, vec![]);
+
+    // The slots are indexed, four runs at a time, while the other project
+    // is through its own cursor.
+    write_rows(&pool, &["project-a", "project-b"], 40..120).await?;
+    let runs = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 10, 4);
+    index_to_the_end(&pool, &runs).await?;
+    assert_every_row_once_in_order(&engine.received(), all_rows(&pool).await?);
+
+    let safe = watermark(&pool).await;
+    let expected: Vec<(i16, i64, Option<String>)> =
+        (0..64).map(|slot| (slot, safe, None)).collect();
+    assert_eq!(slot_cursors(&pool, "project-a").await?, expected);
+    // The project's own cursor was left as the split left it.
+    assert_eq!(cursor(&pool, "project-a").await?, stood);
+    assert_eq!(epoch(&pool, "project-a").await?, split_at);
+    assert_eq!(owner(&pool, "project-a").await?, None);
+    // No cursor has anything to read: a pass claims none.
+    let claims = "SELECT max(epoch) FROM feed_cursors";
+    let last_claim: i64 = sqlx::query_scalar(claims).fetch_one(&pool).await?;
+    assert_eq!(one_pass(&runs).await, 0);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(claims)
+            .fetch_one(&pool)
+            .await?,
+        last_claim
+    );
+
+    // One more row has every slot's cursor claimed again. A run that finds
+    // no row in its slot still moves its cursor, which is what has the
+    // worker look for the slot that holds the row without a wait.
+    write_rows(&pool, &["project-a"], 120..121).await?;
+    let mut claimed = JoinSet::new();
+    let started = start_runs(&runs, &mut claimed).await.expect("a claim");
+    assert_eq!((started.runs, started.slot_may_be_wanted), (4, true));
+    let ends: Vec<Ended> = claimed.join_all().await;
+    assert!(ends.iter().all(|ended| ended.moved));
+    assert!(ends.iter().map(|ended| ended.rows).sum::<usize>() <= 1);
+    index_to_the_end(&pool, &runs).await?;
+    let safe = watermark(&pool).await;
+
+    // Merged, the project has its one cursor again, at the lowest position
+    // of its slots, and is indexed through it.
+    assert!(merge_project(&pool, "project-a").await);
+    assert!(!merge_project(&pool, "project-a").await);
+    assert!(!is_split(&pool, "project-a").await?);
+    assert_eq!(slot_cursors(&pool, "project-a").await?, vec![]);
+    assert_eq!(cursor(&pool, "project-a").await?, safe);
+    write_rows(&pool, &["project-a"], 121..131).await?;
+    assert_eq!(one_pass(&one_run).await, 10);
+    assert_every_row_once_in_order(&engine.received(), all_rows(&pool).await?);
+    assert_eq!(cursor(&pool, "project-a").await?, watermark(&pool).await);
+    Ok(())
+}
+
+/// A split ends the lease on the project's cursor, and a merge the leases
+/// on its slots': a run under one moves no cursor, and what it had read is
+/// indexed again through the cursors that took its cursor's place. A merged
+/// project goes on from the lowest position its slots reached.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_split_and_a_merge_end_the_leases_they_replace(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let rows = write_patients(&pool, "project-a", 6).await?;
+
+    // Worker A claims the project's cursor, reads a batch and stops
+    // indexing it. The project is split meanwhile.
+    let slow = Arc::new(RecordingEngine::paused());
+    let a = worker(&pool, slow.clone(), "worker-a", LEASE_DURATION, 2, 1);
+    let first = {
+        let a = a.clone();
+        tokio::spawn(async move { one_pass(&a).await })
+    };
+    slow.pause().reached.notified().await;
+    assert_eq!(
+        owner(&pool, "project-a").await?.as_deref(),
+        Some("worker-a")
+    );
+    assert!(split_project(&pool, "project-a").await);
+    assert_eq!(owner(&pool, "project-a").await?, None);
+
+    // A writes its batch and finds its lease gone: no cursor moves.
+    slow.pause().resume.notify_one();
+    assert_eq!(first.await.expect("worker A finishes"), 0);
+    assert_eq!(slow.sequences(), rows[..2]);
+    assert_eq!(cursor(&pool, "project-a").await?, 0);
+    let unmoved: Vec<(i16, i64, Option<String>)> = (0..64).map(|slot| (slot, 0, None)).collect();
+    assert_eq!(slot_cursors(&pool, "project-a").await?, unmoved);
+
+    // The slots are indexed from where the project's cursor stood, A's
+    // batch among them.
+    let fast = Arc::new(RecordingEngine::default());
+    let b = worker(&pool, fast.clone(), "worker-b", LEASE_DURATION, 10, 4);
+    index_to_the_end(&pool, &b).await?;
+    let mut indexed = fast.sequences();
+    indexed.sort_unstable();
+    assert_eq!(indexed, rows);
+    let reached = watermark(&pool).await;
+
+    // A worker holds every slot's lease and moves every cursor but one to
+    // the end of the rows written since. The project is merged meanwhile.
+    let more = write_patients(&pool, "project-a", 6).await?;
+    let repo = PGConnection::pool(pool.clone());
+    let safe_sequence = watermark(&pool).await;
+    let holder = holder("worker-c", LEASE_DURATION);
+    let held = holder
+        .claim(&repo, safe_sequence, 100)
+        .await
+        .expect("claimed");
+    assert_eq!(held.len(), 64);
+    assert!(held.iter().all(|lease| lease.slot().is_some()));
+    assert!(held.iter().all(|lease| lease.position == reached));
+    for lease in &held[1..] {
+        assert!(
+            holder
+                .acknowledge(&repo, lease, safe_sequence, &[])
+                .await
+                .expect("an acknowledgement")
+        );
+    }
+    assert!(merge_project(&pool, "project-a").await);
+    assert_eq!(cursor(&pool, "project-a").await?, reached);
+    assert_eq!(owner(&pool, "project-a").await?, None);
+
+    // The lease on the slot that was left acknowledges and renews nothing.
+    assert!(
+        !holder
+            .acknowledge(&repo, &held[0], safe_sequence, &[])
+            .await
+            .expect("an acknowledgement")
+    );
+    let lost = [(tenant(), project_id("project-a"), held[0].epoch)];
+    assert_eq!(
+        holder.renew(&repo, &lost).await.expect("a renewal"),
+        Vec::<i64>::new()
+    );
+    assert_eq!(cursor(&pool, "project-a").await?, reached);
+
+    // The project's own cursor indexes the rows above that position.
+    index_to_the_end(&pool, &b).await?;
+    assert_eq!(fast.sequences()[rows.len()..], more);
+    assert_eq!(cursor(&pool, "project-a").await?, more[5]);
+    Ok(())
+}
+
+/// Several workers index a split project at once, and two that are not
+/// split, while they are written to: every row reaches the search index
+/// once, and every version of a resource in the order written.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn concurrent_workers_index_every_row_of_a_split_project_once_in_order(
+    pool_options: PgPoolOptions,
+    connect_options: PgConnectOptions,
+) -> sqlx::Result<()> {
+    let (received, all) = index_concurrently(pool_options, connect_options, false, true).await?;
+    assert_every_row_once_in_order(&received, all);
+    Ok(())
+}
+
+/// The same with leases that keep lapsing mid-batch: no row of a split
+/// project is missed.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn workers_whose_leases_lapse_still_index_every_row_of_a_split_project(
+    pool_options: PgPoolOptions,
+    connect_options: PgConnectOptions,
+) -> sqlx::Result<()> {
+    let (received, all) = index_concurrently(pool_options, connect_options, true, true).await?;
+
+    let received: HashSet<Received> = received.into_iter().collect();
+    let all: HashSet<Received> = all.into_iter().collect();
+    assert_eq!(received, all, "every row at least once");
+    Ok(())
+}
+
+/// A slot's rows are indexed with the project's parameters as of the
+/// watermark, whichever slot the parameter's own row is in: a worker that
+/// held the project's parameters from before one was written indexes every
+/// slot with it.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_slot_is_indexed_with_a_parameter_written_to_another_slot(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    project_with_a_search_index(&pool).await?;
+    assert!(split_project(&pool, PROJECT).await);
+    let a = worker(&pool, pg_engine(&pool), "worker-a", LEASE_DURATION, 100, 4);
+
+    // The worker indexes every slot before the parameter is written.
+    for n in 0..64 {
+        write_resource(
+            &pool,
+            "create",
+            &format!(r#"{{"resourceType":"Patient","id":"q{n}"}}"#),
+        )
+        .await?;
+    }
+    index_to_the_end(&pool, &a).await?;
+
+    write_resource(&pool, "create", NICKNAME).await?;
+    for n in 0..40 {
+        write_resource(&pool, "create", &nicknamed(&format!("p{n}"))).await?;
+    }
+    index_to_the_end(&pool, &a).await?;
+    assert_eq!(found_by_nickname(&pool).await, 40);
+    assert_eq!(parked(&pool).await?, 0);
     Ok(())
 }

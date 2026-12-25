@@ -1,5 +1,5 @@
 use crate::{
-    feed_cursor::{Lease, Leaseholder},
+    feed_cursor::{self, Lease, Leaseholder},
     traits::Worker,
 };
 use haste_fhir_model::ResourceTypeError;
@@ -14,6 +14,7 @@ use haste_repository::{
     failed_indexing::FailedIndexRecord,
     pg::PGConnection,
     sequence::{ResourcePollingValue, ResourceSequential, UndecodedRow},
+    types::SearchIndexBackend,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -476,9 +477,28 @@ async fn release<Engine>(indexing: &Indexing<Engine>, lease: &Lease) {
     }
 }
 
+/// How far a run has moved its cursor.
+#[derive(Default)]
+struct Progress {
+    /// The rows it has moved past.
+    rows: AtomicUsize,
+    /// Whether it has moved at all. A slot's cursor may move past no row:
+    /// to the watermark its run read up to.
+    moved: AtomicBool,
+}
+
+/// What a run's task came to.
+#[derive(Clone, Copy, Default)]
+struct Ended {
+    /// The rows the cursor moved past.
+    rows: usize,
+    /// Whether the cursor moved.
+    moved: bool,
+}
+
 /// Indexes the leased cursor as a [run](run) for as long as the run lasts,
-/// holding `_slot`, and returns the rows acknowledged. The run is dropped
-/// where it stands once `lost` says the lease is.
+/// holding `_slot`, and returns how far its cursor moved. The run is
+/// dropped where it stands once `lost` says the lease is.
 ///
 /// A run that ends by itself has given its lease back. One that a failed
 /// write stopped keeps its lease until it lapses, so that a write the search
@@ -489,14 +509,14 @@ async fn run_leased<Engine: SearchEngine + 'static>(
     lease: Lease,
     mut lost: oneshot::Receiver<()>,
     _slot: OwnedSemaphorePermit,
-) -> usize {
+) -> Ended {
     let _renewed = Renewed(&indexing.held_leases, lease.epoch);
-    let acknowledged = AtomicUsize::new(0);
+    let progress = Progress::default();
 
     let outcome = {
         // Boxed: this is spawned per project, and its future holds the
         // run's state.
-        let run = Box::pin(run::run(&indexing, &lease, &acknowledged));
+        let run = Box::pin(run::run(&indexing, &lease, &progress));
         // `lost` fails, and is then left out, once the lease is forgotten.
         tokio::select! {
             biased;
@@ -525,16 +545,24 @@ async fn run_leased<Engine: SearchEngine + 'static>(
             );
         }
     }
-    acknowledged.into_inner()
+    Ended {
+        rows: progress.rows.into_inner(),
+        moved: progress.moved.into_inner(),
+    }
 }
 
-/// The rows a run's task acknowledged, or zero if it panicked, which is
+/// What a run's task came to: nothing moved if it panicked, which is
 /// logged.
-fn rows_acknowledged(joined: Result<usize, JoinError>) -> usize {
+fn ended(joined: Result<Ended, JoinError>) -> Ended {
     joined.unwrap_or_else(|join_error| {
         tracing::error!("Project indexing task panicked: '{:?}'", join_error);
-        0
+        Ended::default()
     })
+}
+
+/// The rows a run's task acknowledged.
+fn rows_acknowledged(joined: Result<Ended, JoinError>) -> usize {
+    ended(joined).rows
 }
 
 /// What a look for cursors came to.
@@ -552,7 +580,7 @@ struct Started {
 /// nothing. Once no slot is left, the runs that are waiting for rows end.
 async fn start_runs<Engine: SearchEngine + 'static>(
     indexing: &Arc<Indexing<Engine>>,
-    runs: &mut JoinSet<usize>,
+    runs: &mut JoinSet<Ended>,
 ) -> Result<Started, OperationOutcomeError> {
     // It is a property of the sequence, not of a project: one read serves
     // the claim and every run.
@@ -601,7 +629,7 @@ async fn start_runs<Engine: SearchEngine + 'static>(
 }
 
 /// Waits for the runs that end before `until`, or for all of them.
-async fn gather(runs: &mut JoinSet<usize>, until: tokio::time::Instant) {
+async fn gather(runs: &mut JoinSet<Ended>, until: tokio::time::Instant) {
     while !runs.is_empty() {
         tokio::select! {
             Some(ended) = runs.join_next() => {
@@ -617,7 +645,9 @@ async fn gather(runs: &mut JoinSet<usize>, until: tokio::time::Instant) {
 ///
 /// It looks for cursors every `poll_interval`, and sooner while rows are
 /// flowing: at once after a claim that started a run and left a slot free,
-/// and, with no slot left, once a run that indexed rows has ended. A claim
+/// and, with no slot left, once a run that moved its cursor has ended (past
+/// rows, or a slot's to the watermark with none of its own to read: the
+/// project's other slots may be waiting). A claim
 /// reads every free cursor, so with many projects it takes long: that look
 /// then waits until as long as the last claim took has passed, unless every
 /// run has ended first. The runs that end meanwhile leave it more slots to
@@ -646,12 +676,12 @@ async fn start_runs_while<Engine: SearchEngine + 'static>(
                 slot_may_be_wanted: true,
                 ..
             }) => tokio::select! {
-                Some(ended) = runs.join_next() => {
-                    if rows_acknowledged(ended) == 0 {
-                        Some(poll_interval)
-                    } else {
+                Some(joined) = runs.join_next() => {
+                    if ended(joined).moved {
                         gather(&mut runs, looked + took).await;
                         None
+                    } else {
+                        Some(poll_interval)
                     }
                 }
                 () = tokio::time::sleep(poll_interval) => None,
@@ -969,6 +999,47 @@ impl Worker for IndexingWorker {
         *running = false;
         Ok(())
     }
+}
+
+/// Has the project indexed into `backend` as its
+/// [slots](haste_repository::sequence::SLOTS): each has a cursor of its own
+/// that any worker may lease, so the project is indexed by as many runs at
+/// once as it has slots, over as many workers as there are. Each resource's
+/// versions are in one slot and still indexed in the order written.
+///
+/// The slots start from where the project's cursor stood. A run that was
+/// indexing the project stops at its next renewal, and what it had written
+/// past that point is written again. False, and nothing changes, if there
+/// is no such project or it is split already.
+///
+/// # Errors
+///
+/// Fails if the repository could not be written.
+pub async fn split_project(
+    repo: &PGConnection,
+    backend: SearchIndexBackend,
+    tenant: &TenantId,
+    project: &ProjectId,
+) -> Result<bool, OperationOutcomeError> {
+    feed_cursor::split(repo, backend.as_str(), tenant, project).await
+}
+
+/// Has a project that was [split](split_project) indexed as one run again,
+/// from the lowest position its slots reached: the rows above it that a
+/// slot had passed are indexed again. Runs that were indexing its slots
+/// stop at their next renewal. False, and nothing changes, if the project
+/// is not split.
+///
+/// # Errors
+///
+/// Fails if the repository could not be written.
+pub async fn merge_project(
+    repo: &PGConnection,
+    backend: SearchIndexBackend,
+    tenant: &TenantId,
+    project: &ProjectId,
+) -> Result<bool, OperationOutcomeError> {
+    feed_cursor::merge(repo, backend.as_str(), tenant, project).await
 }
 
 #[cfg(test)]

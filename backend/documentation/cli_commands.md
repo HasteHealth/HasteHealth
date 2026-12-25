@@ -85,6 +85,9 @@ This document contains the help content for the `haste-health` command-line prog
 * [`haste-health admin migrate all`↴](#haste-health-admin-migrate-all)
 * [`haste-health admin document-storage`↴](#haste-health-admin-document-storage)
 * [`haste-health admin document-storage sweep`↴](#haste-health-admin-document-storage-sweep)
+* [`haste-health admin index`↴](#haste-health-admin-index)
+* [`haste-health admin index split`↴](#haste-health-admin-index-split)
+* [`haste-health admin index merge`↴](#haste-health-admin-index-merge)
 * [`haste-health hl7v2`↴](#haste-health-hl7v2)
 * [`haste-health hl7v2 receiver`↴](#haste-health-hl7v2-receiver)
 * [`haste-health hl7v2 sender`↴](#haste-health-hl7v2-sender)
@@ -769,6 +772,7 @@ Server-side administrative operations (tenants, users, clients, migrations)
 * `client` — Manage OIDC ClientApplication resources
 * `migrate` — Run repository and search migrations
 * `document-storage` — Maintain the document storage that holds large Binary content
+* `index` — Change how a project is indexed for search
 
 
 
@@ -944,6 +948,45 @@ Remove stored Binary content that no resource version refers to: left behind by 
 
   Default value: `24`
 * `--dry-run` — Count what would be removed without removing anything
+
+
+
+## `haste-health admin index`
+
+Change how a project is indexed for search
+
+**Usage:** `haste-health admin index <COMMAND>`
+
+###### **Subcommands:**
+
+* `split` — Have a project indexed as 64 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
+* `merge` — Have a split project indexed as one run again, from the lowest position its slots reached: what the other slots had indexed past it is indexed again
+
+
+
+## `haste-health admin index split`
+
+Have a project indexed as 64 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
+
+**Usage:** `haste-health admin index split --tenant <TENANT> --project <PROJECT>`
+
+###### **Options:**
+
+* `-t`, `--tenant <TENANT>` — Tenant of the project
+* `-p`, `--project <PROJECT>` — Project to split
+
+
+
+## `haste-health admin index merge`
+
+Have a split project indexed as one run again, from the lowest position its slots reached: what the other slots had indexed past it is indexed again
+
+**Usage:** `haste-health admin index merge --tenant <TENANT> --project <PROJECT>`
+
+###### **Options:**
+
+* `-t`, `--tenant <TENANT>` — Tenant of the project
+* `-p`, `--project <PROJECT>` — Project to merge
 
 
 

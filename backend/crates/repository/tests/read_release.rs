@@ -170,7 +170,7 @@ async fn every_read_gives_a_resource_of_its_rows_release(pool: PgPool) -> sqlx::
     );
 
     let sequence = repo
-        .get_sequence(&tenant, &project, 0, i64::MAX, ReadLimit::rows(100))
+        .get_sequence(&tenant, &project, None, 0, i64::MAX, ReadLimit::rows(100))
         .await
         .unwrap()
         .rows;
