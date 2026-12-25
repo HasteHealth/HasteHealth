@@ -200,11 +200,26 @@ With `backend = "elasticsearch"`:
 | `search.password`                 | `HASTE_SEARCH.password`                 | `elastic`               |
 | `search.ca_certificate`           | `HASTE_SEARCH.ca_certificate`           | unset                   |
 | `search.insecure_skip_tls_verify` | `HASTE_SEARCH.insecure_skip_tls_verify` | `false`                 |
+| `search.refresh_policy`           | `HASTE_SEARCH.refresh_policy`           | `none`                  |
+| `search.refresh_interval`         | `HASTE_SEARCH.refresh_interval`         | unset                   |
 
 The worker checks an `https` cluster's certificate as the server does: against
 the system's certificate authorities and the host name in the URL, plus the CA
 certificates in the PEM file `search.ca_certificate` names. Give it the same
 values as the server.
+
+`search.refresh_policy` is when a bulk request of the worker answers, and so
+when a project's cursor moves past the resources it wrote:
+
+| `search.refresh_policy` | A bulk request answers                                                     |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `none`                  | As soon as its resources are written. They are searchable after the index's next refresh, up to one `refresh_interval` later. |
+| `wait_until`            | Once that refresh has made them searchable. Each lane then writes once an interval, so a project is indexed at no more than `lanes_per_run` x `max_concurrent_limit` resources an interval. |
+| `immediate`             | After a refresh made for the request. Searchable at once, at the cost of a refresh for every request. |
+
+A request that writes a SearchParameter refreshes at once under every policy.
+`search.refresh_interval` is the index's refresh interval, which `admin migrate
+search` sets: see the [server's settings](server_configuration.md).
 
 ### Example `haste.toml`
 
