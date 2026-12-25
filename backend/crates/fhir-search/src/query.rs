@@ -54,6 +54,11 @@ pub enum QueryBuildError {
         diagnostic = "A search of these resources takes at most {arg0} parameter values in all."
     )]
     TooManyValues(usize),
+    #[error(
+        code = "invalid",
+        diagnostic = "A value searched with ':above' has at most {arg0} '/'-separated segments."
+    )]
+    TooManyUriSegments(usize),
 }
 
 impl QueryBuildError {
