@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798091338956,
+  "lastUpdate": 1798159134707,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5400,6 +5400,36 @@ window.BENCHMARK_DATA = {
             "value": 56.8,
             "unit": "%",
             "extra": "49035 of 86301 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6dc044851701997cce6e197cbda49790982e4bcd",
+          "message": "Tombstoning deletes in search databases  (#1788)",
+          "timestamp": "2026-12-24T18:26:38-06:00",
+          "tree_id": "14f9cb1e6aa5caad0f24256876b93648f3960eb7",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6dc044851701997cce6e197cbda49790982e4bcd"
+        },
+        "date": 1798159132984,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57,
+            "unit": "%",
+            "extra": "49293 of 86518 lines"
           }
         ]
       }
