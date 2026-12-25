@@ -330,36 +330,45 @@ fn column_indexes(table: &str, column: &ColumnDef, scope: IndexScope) -> Vec<(Ob
     let name = format!("idx_{table}_{}", column.name);
     let ident = quote_ident(&column.name);
     let lead = scope.lead.join(", ");
-    let (live, rows) = if scope.holds_remembered_deletes {
+    // The name's ending and the predicate of an index that leaves the
+    // remembered deletes out.
+    let (live, predicate) = if scope.holds_remembered_deletes {
         ("_live", format!(" WHERE {DELETED_AT} IS NULL"))
     } else {
         ("", String::new())
     };
-    let of_column = |kind: &str, using: &str, key: String| {
-        index(&format!("{name}{kind}{live}"), table, using, &key, &rows)
-    };
 
     match column.index {
         IndexKind::None => vec![],
-        IndexKind::BTree => vec![of_column("", "", format!("{lead}, {ident}"))],
-        IndexKind::BTreeDescending => {
-            vec![of_column(
-                "",
-                "",
-                format!("{lead}, {ident} DESC NULLS LAST"),
-            )]
-        }
+        IndexKind::BTree => vec![index(
+            &format!("{name}{live}"),
+            table,
+            "",
+            &format!("{lead}, {ident}"),
+            &predicate,
+        )],
+        IndexKind::BTreeDescending => vec![index(
+            &format!("{name}{live}"),
+            table,
+            "",
+            &format!("{lead}, {ident} DESC NULLS LAST"),
+            &predicate,
+        )],
         // B-tree for anchored `LIKE 'abc%'`, trigram GIN for `LIKE '%abc%'`.
         IndexKind::LoweredPrefix => vec![
-            of_column(
-                "_prefix",
+            index(
+                &format!("{name}_prefix{live}"),
+                table,
                 "",
-                format!("{lead}, {} text_pattern_ops", string_prefix_expr(&ident)),
+                &format!("{lead}, {} text_pattern_ops", string_prefix_expr(&ident)),
+                &predicate,
             ),
-            of_column(
-                "_ct",
+            index(
+                &format!("{name}_ct{live}"),
+                table,
                 "USING GIN ",
-                format!("{lead}, LOWER({ident}) gin_trgm_ops"),
+                &format!("{lead}, LOWER({ident}) gin_trgm_ops"),
+                &predicate,
             ),
         ],
     }
@@ -489,13 +498,14 @@ fn collate_clause(collation: Option<&str>) -> String {
     collation.map_or_else(String::new, |collation| format!(" COLLATE {collation}"))
 }
 
-/// `using` is `""` for a B-tree or e.g. `"USING GIN "`. `rows` is `""` for an
-/// index of every row or e.g. `" WHERE deleted_at IS NULL"`.
-fn index(name: &str, table: &str, using: &str, key: &str, rows: &str) -> (Object, String) {
+/// `using` is `""` for a B-tree or e.g. `"USING GIN "`. `predicate` is `""`
+/// for an index of every row, or the condition of a partial one, e.g.
+/// `" WHERE deleted_at IS NULL"`.
+fn index(name: &str, table: &str, using: &str, key: &str, predicate: &str) -> (Object, String) {
     let name = truncate_identifier(name);
     (
         Object::Index(name.clone()),
-        format!("CREATE INDEX IF NOT EXISTS {name} ON {table} {using}({key}){rows};\n"),
+        format!("CREATE INDEX IF NOT EXISTS {name} ON {table} {using}({key}){predicate};\n"),
     )
 }
 
