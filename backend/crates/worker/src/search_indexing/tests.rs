@@ -190,6 +190,13 @@ impl SearchEngine for RecordingEngine {
         })
     }
 
+    async fn forget_deletes(
+        &self,
+        _remembered_for: Duration,
+    ) -> Result<u64, OperationOutcomeError> {
+        Ok(0)
+    }
+
     async fn migrate(
         &self,
         _fhir_version: &SupportedFHIRVersions,
@@ -1170,6 +1177,11 @@ async fn write_resource(pool: &PgPool, method: &str, resource: &str) -> sqlx::Re
 
 /// How many Patients a server's search for the nickname `Bo` finds.
 async fn found_by_nickname(pool: &PgPool) -> usize {
+    found_by(pool, "nickname=Bo&_count=100").await
+}
+
+/// How many Patients of the project a server's search by `query` finds.
+async fn found_by(pool: &PgPool, query: &str) -> usize {
     let fhir_version: SupportedFHIRVersions =
         sqlx::query_scalar("SELECT fhir_version FROM projects WHERE tenant = $1 AND id = $2")
             .bind(TENANT)
@@ -1184,7 +1196,7 @@ async fn found_by_nickname(pool: &PgPool) -> usize {
             &project_id(PROJECT),
             &SearchRequest::Type(FHIRSearchTypeRequest {
                 resource_type: AnyResourceType::Patient,
-                parameters: ParsedParameters::try_from("nickname=Bo&_count=100").expect("parses"),
+                parameters: ParsedParameters::try_from(query).expect("parses"),
             }),
             None,
         )
@@ -1352,4 +1364,104 @@ fn project_concurrency_under_both_names_is_refused() {
         );
         Ok(())
     });
+}
+
+/// A search engine whose writes reach the index late: `index` stops before
+/// it writes, once it has notified `reached`, until `resume` is notified.
+struct Late<Engine> {
+    engine: Arc<Engine>,
+    pause: Pause,
+}
+
+impl<Engine: SearchEngine> SearchEngine for Late<Engine> {
+    async fn search(
+        &self,
+        fhir_version: &SupportedFHIRVersions,
+        tenant: &TenantId,
+        project: &ProjectId,
+        search_request: &SearchRequest,
+        options: Option<SearchOptions>,
+    ) -> Result<SearchReturn, OperationOutcomeError> {
+        self.engine
+            .search(fhir_version, tenant, project, search_request, options)
+            .await
+    }
+
+    async fn check_filter(
+        &self,
+        fhir_version: &SupportedFHIRVersions,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: &AnyResourceType,
+        filter: &AnyOf,
+    ) -> Result<(), OperationOutcomeError> {
+        self.engine
+            .check_filter(fhir_version, tenant, project, resource_type, filter)
+            .await
+    }
+
+    async fn index(
+        &self,
+        fhir_version: SupportedFHIRVersions,
+        resources: Vec<IndexResource>,
+        own_parameters: Option<&SearchParametersIndex>,
+    ) -> Result<IndexOutcome, OperationOutcomeError> {
+        self.pause.reached.notify_one();
+        self.pause.resume.notified().await;
+        self.engine
+            .index(fhir_version, resources, own_parameters)
+            .await
+    }
+
+    async fn forget_deletes(&self, remembered_for: Duration) -> Result<u64, OperationOutcomeError> {
+        self.engine.forget_deletes(remembered_for).await
+    }
+
+    async fn migrate(
+        &self,
+        fhir_version: &SupportedFHIRVersions,
+    ) -> Result<(), OperationOutcomeError> {
+        self.engine.migrate(fhir_version).await
+    }
+}
+
+/// A worker's write reaches the search index after its lease has lapsed
+/// and the worker that took the project over has indexed further: the
+/// delete of the Patient the late write holds a version of. The index
+/// remembers the delete and does not write the older version, so the
+/// Patient is not brought back; the late worker finds its lease gone when it
+/// acknowledges, so the cursor stays where the second worker left it and
+/// nothing is parked.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_write_that_lands_after_its_resources_delete_was_indexed_is_not_written(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    const PATIENT: &str = r#"{"resourceType":"Patient","id":"gone","name":[{"family":"Late"}]}"#;
+    project_with_a_search_index(&pool).await?;
+    let late = Arc::new(Late {
+        engine: pg_engine(&pool),
+        pause: Pause::default(),
+    });
+    let slow = worker(&pool, late.clone(), "worker-a", LEASE_DURATION, 1000, 10);
+
+    write_resource(&pool, "create", PATIENT).await?;
+    let batch = {
+        let slow = slow.clone();
+        tokio::spawn(async move { one_pass(&slow).await })
+    };
+    late.pause.reached.notified().await;
+
+    lapse(&pool).await?;
+    write_resource(&pool, "delete", PATIENT).await?;
+    assert_eq!(one_pass(&pg_worker(&pool, "worker-b", 1000)).await, 2);
+    assert_eq!(found_by(&pool, "family=Late").await, 0);
+    let position = cursor(&pool, PROJECT).await?;
+
+    late.pause.resume.notify_one();
+    assert_eq!(batch.await.expect("the pass finished"), 0);
+
+    assert_eq!(found_by(&pool, "family=Late").await, 0);
+    assert_eq!(cursor(&pool, PROJECT).await?, position);
+    assert_eq!(parked(&pool).await?, 0);
+    Ok(())
 }

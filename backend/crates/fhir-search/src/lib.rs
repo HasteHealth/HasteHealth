@@ -23,6 +23,8 @@ mod search_ranges;
 
 #[cfg(test)]
 mod proptests;
+#[cfg(test)]
+mod tests;
 
 /// The page size of a search that doesn't set `_count`.
 pub const DEFAULT_COUNT: u64 = 50;
@@ -233,12 +235,36 @@ pub trait SearchEngine: Send + Sync {
     /// `SearchParameter`s as of these rows, which
     /// [`ParametersByProject::of_batch`](project_parameters::ParametersByProject::of_batch)
     /// reads from the repository. `None`: it has none.
+    ///
+    /// A write that comes late or out of order leaves the index as it is,
+    /// and counts as indexed. An index holds each resource at the sequence
+    /// of the row it was last written from, a deleted resource included, and
+    /// writes a row only at that sequence or a later one. So a version or a
+    /// delete older than what is indexed is not written, whichever worker
+    /// sends it and however many write at once; the same version is written
+    /// again. A delete is remembered for a while and not for good: see
+    /// [`SearchEngine::forget_deletes`].
     fn index(
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
     ) -> impl Future<Output = Result<IndexOutcome, OperationOutcomeError>> + Send;
+
+    /// Forgets the deletes the index has remembered for longer than
+    /// `remembered_for`, and returns how many.
+    ///
+    /// An index remembers a delete so that a version of the resource written
+    /// before it, arriving after it, is not indexed. Nothing bounds how late
+    /// a write can be, so a version that arrives after its resource's delete
+    /// is forgotten is indexed: `remembered_for` is how late a write may be
+    /// and still be refused. The Postgres index keeps a row for each
+    /// remembered delete, which this removes. Elasticsearch forgets by
+    /// itself, after its indexes' `index.gc_deletes`.
+    fn forget_deletes(
+        &self,
+        remembered_for: std::time::Duration,
+    ) -> impl Future<Output = Result<u64, OperationOutcomeError>> + Send;
 
     fn migrate(
         &self,

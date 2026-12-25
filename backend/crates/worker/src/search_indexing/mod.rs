@@ -524,6 +524,39 @@ const DEFAULT_LEASE_SECONDS: u64 = 30;
 /// or the claim could not be read): no reason to look again soon.
 const ERROR_BACKOFF: Duration = Duration::from_secs(1);
 
+/// How long the search index remembers a delete, and so how late a version
+/// written before the delete may reach the index and still be refused. A
+/// worker abandons a batch once its lease has run out by its own clock, so a
+/// write this late comes from one that was stopped mid-batch for as long and
+/// then went on with its connection still open. A remembered delete costs
+/// the Postgres index one small row, which is what keeps this from being
+/// longer.
+const DELETES_REMEMBERED_FOR: Duration = Duration::from_hours(1);
+
+/// How often a worker has the search index forget the deletes it has
+/// remembered for [`DELETES_REMEMBERED_FOR`].
+const FORGET_DELETES_EVERY: Duration = Duration::from_mins(1);
+
+/// Has `engine` forget its old deletes every [`FORGET_DELETES_EVERY`], for as
+/// long as it is polled. Every worker does: the index skips what another is
+/// already forgetting. A failure is logged and the next round is due.
+async fn forget_deletes<Engine: SearchEngine>(engine: Arc<Engine>) {
+    let mut ticks = tokio::time::interval(FORGET_DELETES_EVERY);
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        match engine.forget_deletes(DELETES_REMEMBERED_FOR).await {
+            Ok(0) => {}
+            Ok(forgotten) => tracing::debug!(
+                "The search index forgot {forgotten} deletes older than {DELETES_REMEMBERED_FOR:?}"
+            ),
+            Err(error) => tracing::warn!(
+                "The search index failed to forget its old deletes, will retry: {error:?}"
+            ),
+        }
+    }
+}
+
 pub struct IndexingWorker {
     max_concurrent_limit: Option<u64>,
     project_concurrency: Option<u64>,
@@ -685,10 +718,13 @@ impl Worker for IndexingWorker {
                     }
                 }
             };
-            // One task, so the renewals stop with the passes.
+            let forgetting = forget_deletes(indexing.engine.clone());
+            // One task, so the renewals and the forgetting stop with the
+            // passes.
             tokio::select! {
                 () = passes => {}
                 () = renewals => {}
+                () = forgetting => {}
             }
         });
 

@@ -319,6 +319,13 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         .await
     }
 
+    async fn forget_deletes(
+        &self,
+        remembered_for: std::time::Duration,
+    ) -> Result<u64, OperationOutcomeError> {
+        indexing::forget_deletes(&self.pool, remembered_for).await
+    }
+
     /// The engine changes nothing: the PG search schema is sqlx migrations,
     /// which `haste-migrations` holds and `admin migrate search` applies.
     /// This checks the database has what they create.

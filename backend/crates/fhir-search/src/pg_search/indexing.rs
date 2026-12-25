@@ -7,6 +7,13 @@
 //!    single transaction (~15 statements for 1000 resources). Postgres aborts
 //!    the transaction on any error, so a failure here fails the batch and the
 //!    worker retries it.
+//!
+//! A resource's anchor row holds the sequence it was last written at, and is
+//! only written at that sequence or a later one. A delete keeps the row and
+//! marks it ([`DELETED_AT`]), so the same holds once the resource is deleted:
+//! a version written before the delete and arriving after it is not indexed.
+//! Nothing else orders writers, so any number write a project at once.
+//! [`forget_deletes`] removes the marked rows once they are old.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -15,14 +22,15 @@ use std::sync::Arc;
 use haste_fhir_model::{FHIRRelease, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
-use haste_repository::types::FHIRMethod;
+use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
 
 use super::{
     PgSearchError, keys, resource_to_search_index,
     schema::{
-        ColumnDef, ColumnType, ParamColumns, ResourceTypeSchema, SHARED_TABLES, SchemaRegistry,
-        SharedTable, column_index, resource_table_name, shared_table_name, shared_value_columns,
+        ColumnDef, ColumnType, DELETED_AT, ParamColumns, ResourceTypeSchema, SHARED_TABLES,
+        SchemaRegistry, SharedTable, column_index, resource_table_name, shared_table_name,
+        shared_value_columns,
     },
 };
 use crate::{
@@ -44,7 +52,7 @@ const MAX_BIND_PARAMS: usize = 65535;
 const TYPE_TABLE_FIXED_COLUMNS: usize = 2;
 
 /// The anchor's fixed columns, before its generated ones. `res_key` is
-/// allocated by the table.
+/// allocated by the table, and [`DELETED_AT`] is set by a delete alone.
 const ANCHOR_FIXED_COLUMNS: [&str; 6] = [
     "tenant",
     "project",
@@ -950,10 +958,10 @@ struct AnchorKey {
 
 /// Lays the batch out as shared-table rows and per-type rows.
 fn assemble_rows<'a>(
-    writes: &[&'a Converted],
+    converted: &'a [Converted],
     anchors: &HashMap<ResourceKey, AnchorKey>,
 ) -> (SharedRows, HashMap<&'a str, Vec<TypeRow<'a>>>) {
-    writes
+    converted
         .iter()
         .filter_map(|entry| Some((entry, entry.write.as_ref()?, anchors.get(&entry.key)?)))
         .fold(
@@ -989,42 +997,35 @@ fn assemble_rows<'a>(
 /// Writes the batch in one transaction.
 ///
 /// The anchor goes first: its upsert allocates or keeps each `res_key` and
-/// reports which resources already existed. Only those and deletes have old
-/// rows to clear. Any failure aborts the transaction.
+/// reports which resources were already there. Only those have old rows to
+/// clear. Any failure aborts the transaction.
 ///
-/// `converted` is sorted by key: one lock order for every writer, so
-/// overlapping batches queue instead of deadlocking.
+/// `converted` is sorted by key, and the anchor rows are the first rows a
+/// writer locks: one lock order for every writer, so overlapping batches
+/// queue instead of deadlocking.
 async fn write_batch(
     pool: &Pool<Postgres>,
     schema_registry: &SchemaRegistry,
     converted: &[Converted],
 ) -> Result<(), OperationOutcomeError> {
-    let (deletes, writes): (Vec<&Converted>, Vec<&Converted>) =
-        converted.iter().partition(|entry| entry.write.is_none());
-
     let mut tx = pool
         .begin()
         .await
         .map_err(|e| write_error("Failed to begin PG search transaction", e))?;
 
-    let removed = delete_anchors(tx.as_mut(), schema_registry, &deletes).await?;
-    let anchors = upsert_anchors(tx.as_mut(), schema_registry, &writes).await?;
+    let anchors = upsert_anchors(tx.as_mut(), schema_registry, converted).await?;
 
-    // Deleted resources, plus re-indexed ones' previous rows.
-    let stale: Vec<(i64, String)> = removed
-        .into_iter()
-        .chain(
-            anchors
-                .values()
-                .filter(|anchor| anchor.existed)
-                .map(|anchor| (anchor.res_key, anchor.resource_type.clone())),
-        )
+    // Deleted resources' rows, plus re-indexed ones' previous rows.
+    let stale: Vec<(i64, String)> = anchors
+        .values()
+        .filter(|anchor| anchor.existed)
+        .map(|anchor| (anchor.res_key, anchor.resource_type.clone()))
         .collect();
     clear_rows(tx.as_mut(), schema_registry, &stale).await?;
 
-    // A resource missing from `anchors` has a newer version already indexed
-    // and keeps its rows.
-    let (shared_rows, type_rows) = assemble_rows(&writes, &anchors);
+    // A resource missing from `anchors` has a newer version, or a newer
+    // delete, already indexed and keeps its rows. A delete has no rows.
+    let (shared_rows, type_rows) = assemble_rows(converted, &anchors);
 
     for (resource_type, rows) in &type_rows {
         if let Some(schema) = schema_registry.schemas.get(*resource_type) {
@@ -1112,86 +1113,101 @@ fn write_error(step: &str, error: sqlx::Error) -> OperationOutcomeError {
         .with_source(error)
 }
 
-/// Deletes the anchor rows of deleted resources and returns their
-/// `(res_key, resource_type)`. A delete older than the indexed version is a
-/// replay and is ignored.
-async fn delete_anchors(
-    conn: &mut sqlx::PgConnection,
-    schema_registry: &SchemaRegistry,
-    deletes: &[&Converted],
-) -> Result<Vec<(i64, String)>, OperationOutcomeError> {
-    if deletes.is_empty() {
-        return Ok(Vec::new());
+/// How many marked rows one statement of [`forget_deletes`] removes: few
+/// enough that it holds its locks and writes for a moment only.
+const FORGOTTEN_AT_ONCE: u64 = 10_000;
+
+/// Removes the anchor rows marked deleted for longer than `remembered_for`,
+/// in every release's anchor, and returns how many. A marked row has no
+/// other rows: they were cleared when it was marked.
+///
+/// Oldest first, [`FORGOTTEN_AT_ONCE`] a statement. The statement locks the
+/// rows it removes and skips a locked one. That is a row another call is
+/// removing, so any number of workers may call this at once, or a row a
+/// writer is making a resource again: waiting for it could deadlock with a
+/// batch that writes several, and the row is no longer one to remove.
+pub async fn forget_deletes(
+    pool: &Pool<Postgres>,
+    remembered_for: std::time::Duration,
+) -> Result<u64, OperationOutcomeError> {
+    let mut forgotten = 0;
+    for version in SupportedFHIRVersions::ALL {
+        // The rows are named by an array so that they are looked up by
+        // `res_key`, however many the planner expects.
+        let sql = format!(
+            "DELETE FROM {table} WHERE res_key = ANY(ARRAY(\
+                 SELECT res_key FROM {table} \
+                 WHERE {DELETED_AT} < now() - make_interval(secs => $1) \
+                 ORDER BY {DELETED_AT} LIMIT {FORGOTTEN_AT_ONCE} \
+                 FOR UPDATE SKIP LOCKED))",
+            table = resource_table_name(version.release()),
+        );
+        loop {
+            let removed = sqlx::query(AssertSqlSafe(sql.clone()))
+                .bind(remembered_for.as_secs_f64())
+                .execute(pool)
+                .await
+                .map_err(|e| write_error("Failed to forget deletes", e))?
+                .rows_affected();
+            forgotten += removed;
+            if removed < FORGOTTEN_AT_ONCE {
+                break;
+            }
+        }
     }
-
-    let column = |field: fn(&ResourceKey) -> &str| -> Vec<&str> {
-        deletes.iter().map(|entry| field(&entry.key)).collect()
-    };
-    let sequence: Vec<i64> = deletes.iter().map(|entry| entry.sequence).collect();
-
-    let sql = format!(
-        "DELETE FROM {anchor} sr \
-         USING unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::int8[]) \
-             AS k(tenant, project, resource_type, resource_id, sequence) \
-         WHERE sr.tenant = k.tenant AND sr.project = k.project \
-             AND sr.resource_type = k.resource_type AND sr.resource_id = k.resource_id \
-             AND sr.sequence <= k.sequence \
-         RETURNING sr.res_key, sr.resource_type",
-        anchor = resource_table_name(schema_registry.release),
-    );
-
-    let rows = sqlx::query(AssertSqlSafe(sql))
-        .bind(column(|key| &key.tenant))
-        .bind(column(|key| &key.project))
-        .bind(column(|key| &key.resource_type))
-        .bind(column(|key| &key.resource_id))
-        .bind(sequence)
-        .fetch_all(conn)
-        .await
-        .map_err(|e| write_error("Failed to delete anchor rows", e))?;
-
-    Ok(rows
-        .iter()
-        .map(|row| (row.get("res_key"), row.get("resource_type")))
-        .collect())
+    Ok(forgotten)
 }
 
-/// Upserts the anchor rows of written resources and returns each `res_key`.
+/// Upserts the anchor row of every resource of the batch, written or
+/// deleted, and returns each `res_key`.
 ///
-/// An existing resource keeps its key. The update is skipped (and the resource
-/// left out of the result) when a newer version is already indexed, so replays
-/// can't roll back; the same version passes, so a full reindex rewrites
-/// everything.
+/// A written resource's row holds its version. A deleted resource's row is
+/// kept, marked ([`DELETED_AT`]) at the delete's sequence with its generated
+/// columns emptied, and one with no row gets a marked one: the delete is then
+/// ordered against other writes of the resource as a version is, by
+/// `sequence` and under the row's lock, so a version written before it and
+/// arriving after it is refused. A search leaves a marked row out, and so
+/// do the indexes a search reads.
+///
+/// An existing resource keeps its key, one whose row is marked included: a
+/// later version writes over the mark and the row is a resource again. The
+/// update is skipped (and the resource left out of the result) when what is
+/// indexed is newer, so replays can't roll back; the same version passes, so
+/// a full reindex rewrites everything.
 async fn upsert_anchors(
     conn: &mut sqlx::PgConnection,
     schema_registry: &SchemaRegistry,
-    writes: &[&Converted],
+    converted: &[Converted],
 ) -> Result<HashMap<ResourceKey, AnchorKey>, OperationOutcomeError> {
-    let mut anchors = HashMap::with_capacity(writes.len());
-    if writes.is_empty() {
+    let mut anchors = HashMap::with_capacity(converted.len());
+    if converted.is_empty() {
         return Ok(anchors);
     }
 
     let anchor = &schema_registry.anchor;
-    let per_row = ANCHOR_FIXED_COLUMNS.len() + anchor.columns.len();
+    // The fixed columns, whether the row is a delete, the generated columns.
+    let per_row = ANCHOR_FIXED_COLUMNS.len() + 1 + anchor.columns.len();
+    let deleted: Vec<Option<ColumnValue>> = anchor.columns.iter().map(|_| None).collect();
 
-    let column_list =
-        anchor
-            .columns
-            .iter()
-            .fold(ANCHOR_FIXED_COLUMNS.join(", "), |mut list, column| {
-                let _ = write!(list, ", \"{}\"", column.name);
-                list
-            });
+    let column_list = anchor.columns.iter().fold(
+        format!("{}, {DELETED_AT}", ANCHOR_FIXED_COLUMNS.join(", ")),
+        |mut list, column| {
+            let _ = write!(list, ", \"{}\"", column.name);
+            list
+        },
+    );
     let updates = anchor.columns.iter().fold(
-        String::from("version_id = EXCLUDED.version_id, sequence = EXCLUDED.sequence"),
+        format!(
+            "version_id = EXCLUDED.version_id, sequence = EXCLUDED.sequence, \
+             {DELETED_AT} = EXCLUDED.{DELETED_AT}"
+        ),
         |mut updates, column| {
             let _ = write!(updates, ", \"{0}\" = EXCLUDED.\"{0}\"", column.name);
             updates
         },
     );
 
-    for chunk in writes.chunks((MAX_BIND_PARAMS / per_row).max(1)) {
+    for chunk in converted.chunks((MAX_BIND_PARAMS / per_row).max(1)) {
         let sql = format!(
             "INSERT INTO {table} ({column_list}) VALUES {values} \
              ON CONFLICT (tenant, project, resource_type, resource_id) DO UPDATE SET {updates} \
@@ -1199,7 +1215,7 @@ async fn upsert_anchors(
              RETURNING tenant, project, resource_type, resource_id, res_key, \
                  (xmax = 0) AS inserted",
             table = anchor.table_name,
-            values = values_clause(chunk.len(), per_row),
+            values = anchor_values(chunk.len(), per_row),
         );
 
         let query = chunk
@@ -1211,11 +1227,13 @@ async fn upsert_anchors(
                     .bind(&entry.key.resource_type)
                     .bind(&entry.key.resource_id)
                     .bind(&entry.version_id)
-                    .bind(entry.sequence);
-                match &entry.write {
-                    Some(write) => bind_columns(query, &write.anchor_row, &anchor.columns),
-                    None => query,
-                }
+                    .bind(entry.sequence)
+                    .bind(entry.write.is_none());
+                let row = entry
+                    .write
+                    .as_ref()
+                    .map_or(&deleted, |write| &write.anchor_row);
+                bind_columns(query, row, &anchor.columns)
             });
 
         let rows = query.fetch_all(&mut *conn).await.map_err(|e| {
@@ -1229,6 +1247,29 @@ async fn upsert_anchors(
     }
 
     Ok(anchors)
+}
+
+/// [`values_clause`] for the anchor: the placeholder after the fixed columns
+/// is whether the row is a delete, and [`DELETED_AT`] is then the time the
+/// transaction began.
+fn anchor_values(rows: usize, per_row: usize) -> String {
+    let deleted = ANCHOR_FIXED_COLUMNS.len();
+    (0..rows).fold(String::new(), |values, row| {
+        let separator = if row > 0 { ", " } else { "" };
+        let values = (0..per_row).fold(values + separator + "(", |mut values, offset| {
+            if offset > 0 {
+                values.push_str(", ");
+            }
+            let placeholder = row * per_row + offset + 1;
+            let _ = if offset == deleted {
+                write!(values, "CASE WHEN ${placeholder} THEN now() END")
+            } else {
+                write!(values, "${placeholder}")
+            };
+            values
+        });
+        values + ")"
+    })
 }
 
 fn anchor_entry(row: &PgRow) -> (ResourceKey, AnchorKey) {
@@ -1489,7 +1530,6 @@ mod tests {
                 .await
                 .unwrap();
         assert!(failed.is_empty());
-        let writes: Vec<&Converted> = converted.iter().collect();
         let anchors: HashMap<ResourceKey, AnchorKey> = converted
             .iter()
             .enumerate()
@@ -1505,7 +1545,7 @@ mod tests {
         let mut samples: Vec<_> = (0..41)
             .map(|_| {
                 let start = std::time::Instant::now();
-                std::hint::black_box(assemble_rows(&writes, &anchors));
+                std::hint::black_box(assemble_rows(&converted, &anchors));
                 start.elapsed()
             })
             .collect();

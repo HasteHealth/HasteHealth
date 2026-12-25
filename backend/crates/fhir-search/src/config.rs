@@ -205,6 +205,16 @@ impl SearchEngine for SearchEngineBackend {
         }
     }
 
+    async fn forget_deletes(
+        &self,
+        remembered_for: std::time::Duration,
+    ) -> Result<u64, OperationOutcomeError> {
+        match self {
+            SearchEngineBackend::Elasticsearch(e) => e.forget_deletes(remembered_for).await,
+            SearchEngineBackend::Postgres(e) => e.forget_deletes(remembered_for).await,
+        }
+    }
+
     async fn migrate(
         &self,
         fhir_version: &haste_repository::types::SupportedFHIRVersions,

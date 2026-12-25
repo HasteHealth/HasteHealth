@@ -70,6 +70,22 @@ until it runs out, so that project is retried after up to `lease_seconds`. A
 shorter lease recovers sooner; one shorter than a few seconds risks losing
 projects to a slow renewal.
 
+A worker that has lost a project may still have a write on its way to the
+search index. The index holds each resource at the sequence of the last of its
+rows it was given, and does not write an older one:
+
+- The Postgres index keeps a deleted resource's row, marked as deleted and
+  left out of every search, so that a version from before the delete is older
+  than what the index holds and writes nothing. A worker removes these rows an
+  hour after their delete: a version of a deleted resource that reaches the
+  index later than that is indexed again. Until then each takes about 360
+  bytes.
+- Elasticsearch takes each document with its row's sequence as the document's
+  version and refuses an older one. It remembers the version of a deleted
+  document for `index.gc_deletes`, which the server sets to 5 minutes on its
+  indexes: a version of a deleted resource that reaches the index later than
+  that is indexed again.
+
 #### `[repo]` — resource storage backend
 
 Tagged by `backend`; only `postgres` exists today.

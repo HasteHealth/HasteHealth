@@ -373,6 +373,8 @@ impl SearchEngine for MemorySearch {
     /// are system-level, so the tenant and project aren't recorded, and a
     /// search evaluates the release's parameters on them: nothing is
     /// extracted here, with a project's own parameters or any other.
+    /// Sequences are not compared: what is held here is written by its one
+    /// holder, in order.
     fn index(
         &self,
         _fhir_version: SupportedFHIRVersions,
@@ -393,6 +395,15 @@ impl SearchEngine for MemorySearch {
             succeeded,
             failed: Vec::new(),
         }))
+    }
+
+    /// Nothing to forget: a delete removes its resource and is not
+    /// remembered.
+    fn forget_deletes(
+        &self,
+        _remembered_for: std::time::Duration,
+    ) -> impl Future<Output = Result<u64, OperationOutcomeError>> + Send {
+        std::future::ready(Ok(0))
     }
 
     /// Nothing to migrate: there is no index.
