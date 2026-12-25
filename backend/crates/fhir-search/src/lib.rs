@@ -197,52 +197,6 @@ pub struct IndexOutcome {
     pub failed: Vec<IndexFailure>,
 }
 
-/// Why [`SearchEngine::index`] wrote none of a batch: the index has been
-/// written to under a later lease of the project's cursor than the batch's,
-/// so the batch's worker no longer holds the cursor. It is the source of the
-/// error `index` returns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LeaseSuperseded {
-    /// The epoch of the lease the batch came under.
-    pub held: i64,
-    /// The highest epoch the index has been written to under.
-    pub seen: i64,
-}
-
-impl std::fmt::Display for LeaseSuperseded {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "the search index has been written to under lease epoch {}, later than this batch's {}",
-            self.seen, self.held
-        )
-    }
-}
-
-impl std::error::Error for LeaseSuperseded {}
-
-impl LeaseSuperseded {
-    /// The lease that superseded a batch's, if that is why `error` was
-    /// returned.
-    #[must_use]
-    pub fn cause_of(error: &OperationOutcomeError) -> Option<Self> {
-        error
-            .causes()
-            .find_map(|cause| cause.downcast_ref::<Self>())
-            .copied()
-    }
-}
-
-impl From<LeaseSuperseded> for OperationOutcomeError {
-    fn from(superseded: LeaseSuperseded) -> Self {
-        OperationOutcomeError::error(
-            haste_fhir_model::terminology::IssueType::conflict(),
-            format!("Nothing was indexed: {superseded}."),
-        )
-        .with_source(superseded)
-    }
-}
-
 pub trait SearchEngine: Send + Sync {
     fn search(
         &self,
@@ -282,29 +236,35 @@ pub trait SearchEngine: Send + Sync {
     /// [`ParametersByProject::of_batch`](project_parameters::ParametersByProject::of_batch)
     /// reads from the repository. `None`: it has none.
     ///
-    /// A write that comes late or out of order leaves the index as it is:
-    ///
-    /// - A version older than the one indexed for its resource is not
-    ///   written, and counts as indexed. The same version is written again.
-    /// - `lease_epoch` is the epoch of the lease the caller holds on the
-    ///   project's cursor. Every claim of a cursor has a higher epoch than
-    ///   the claims before it, so a batch under an epoch lower than one the
-    ///   index has been written to under comes from a worker that has lost
-    ///   the cursor. The Postgres index writes none of such a batch.
-    ///   Elasticsearch has no transaction to check an epoch in and relies on
-    ///   the versions alone.
-    ///
-    /// # Errors
-    ///
-    /// The batch could not be written, or its lease was superseded: then
-    /// [`LeaseSuperseded::cause_of`] the error says by which.
+    /// A write that comes late or out of order leaves the index as it is,
+    /// and counts as indexed. An index holds each resource at the sequence
+    /// of the row it was last written from, a deleted resource included, and
+    /// writes a row only at that sequence or a later one. So a version or a
+    /// delete older than what is indexed is not written, whichever worker
+    /// sends it and however many write at once; the same version is written
+    /// again. A delete is remembered for a while and not for good: see
+    /// [`SearchEngine::forget_deletes`].
     fn index(
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
-        lease_epoch: i64,
     ) -> impl Future<Output = Result<IndexOutcome, OperationOutcomeError>> + Send;
+
+    /// Forgets the deletes the index has remembered for longer than
+    /// `remembered_for`, and returns how many.
+    ///
+    /// An index remembers a delete so that a version of the resource written
+    /// before it, arriving after it, is not indexed. Nothing bounds how late
+    /// a write can be, so a version that arrives after its resource's delete
+    /// is forgotten is indexed: `remembered_for` is how late a write may be
+    /// and still be refused. The Postgres index keeps a row for each
+    /// remembered delete, which this removes. Elasticsearch forgets by
+    /// itself, after its indexes' `index.gc_deletes`.
+    fn forget_deletes(
+        &self,
+        remembered_for: std::time::Duration,
+    ) -> impl Future<Output = Result<u64, OperationOutcomeError>> + Send;
 
     fn migrate(
         &self,

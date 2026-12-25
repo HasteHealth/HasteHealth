@@ -158,7 +158,6 @@ impl SearchEngine for RecordingEngine {
         _fhir_version: SupportedFHIRVersions,
         mut resources: Vec<IndexResource>,
         _own_parameters: Option<&SearchParametersIndex>,
-        _lease_epoch: i64,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         if let Some(pause) = &self.pause {
             pause.reached.notify_one();
@@ -189,6 +188,13 @@ impl SearchEngine for RecordingEngine {
             succeeded: resources.len(),
             failed,
         })
+    }
+
+    async fn forget_deletes(
+        &self,
+        _remembered_for: Duration,
+    ) -> Result<u64, OperationOutcomeError> {
+        Ok(0)
     }
 
     async fn migrate(
@@ -1415,13 +1421,16 @@ impl<Engine: SearchEngine> SearchEngine for Late<Engine> {
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
-        lease_epoch: i64,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         self.pause.reached.notify_one();
         self.pause.resume.notified().await;
         self.engine
-            .index(fhir_version, resources, own_parameters, lease_epoch)
+            .index(fhir_version, resources, own_parameters)
             .await
+    }
+
+    async fn forget_deletes(&self, remembered_for: Duration) -> Result<u64, OperationOutcomeError> {
+        self.engine.forget_deletes(remembered_for).await
     }
 
     async fn migrate(
@@ -1435,10 +1444,12 @@ impl<Engine: SearchEngine> SearchEngine for Late<Engine> {
 /// A worker's write reaches the search index after its lease has lapsed
 /// and the worker that took the project over has indexed further: the
 /// delete of the Patient the late write holds a version of. The index
-/// refuses the write, so the Patient is not brought back, the cursor stays
-/// where the second worker left it and nothing is parked.
+/// remembers the delete and does not write the older version, so the
+/// Patient is not brought back; the late worker finds its lease gone when it
+/// acknowledges, so the cursor stays where the second worker left it and
+/// nothing is parked.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn a_write_that_lands_after_a_later_lease_has_written_is_refused(
+async fn a_write_that_lands_after_its_resources_delete_was_indexed_is_not_written(
     pool: PgPool,
 ) -> sqlx::Result<()> {
     const PATIENT: &str = r#"{"resourceType":"Patient","id":"gone","name":[{"family":"Late"}]}"#;

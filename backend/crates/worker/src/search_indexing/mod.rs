@@ -6,7 +6,7 @@ use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
 use haste_fhir_search::project_parameters::{BatchRows, ParametersByProject};
-use haste_fhir_search::{IndexOutcome, IndexResource, LeaseSuperseded, SearchEngine};
+use haste_fhir_search::{IndexOutcome, IndexResource, SearchEngine};
 use haste_fhirpath::FHIRPathError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use haste_repository::config::{RepoConfig, create_repo};
@@ -198,9 +198,6 @@ enum Unacknowledged {
     ReadFailed(IndexingWorkerError),
     /// The search index may hold part of the batch, or still be writing it.
     WriteFailed(IndexingWorkerError),
-    /// The search index wrote none of the batch: it has been written to
-    /// under a later lease of the cursor than this one.
-    Superseded(LeaseSuperseded),
     /// Another worker may have the cursor by now.
     LeaseLost,
 }
@@ -309,12 +306,10 @@ static TOTAL_INDEXED: std::sync::LazyLock<Mutex<usize>> =
 /// Reads the next batch of the leased cursor, indexes it and acknowledges
 /// it, with no transaction open: the lease alone keeps other workers off
 /// the cursor meanwhile. The batch is indexed with the parameters of the
-/// project's release and the project's own as of its rows, under the
-/// lease's epoch, so the search index can refuse it once a later lease has
-/// written. The cursor moves to the batch's last row, in the statement that
-/// parks the rows that did not decode and the ones the search engine failed
-/// on and ends the lease, and only if the lease still holds it. Returns the
-/// rows acknowledged.
+/// project's release and the project's own as of its rows. The cursor moves
+/// to the batch's last row, in the statement that parks the rows that did
+/// not decode and the ones the search engine failed on and ends the lease,
+/// and only if the lease still holds it. Returns the rows acknowledged.
 async fn index_batch<Engine: SearchEngine>(
     indexing: &Indexing<Engine>,
     lease: &Lease,
@@ -374,15 +369,9 @@ async fn index_batch<Engine: SearchEngine>(
             lease.fhir_version.clone(),
             resources,
             own_parameters.as_deref(),
-            lease.epoch,
         )
         .await
-        .map_err(|error| {
-            LeaseSuperseded::cause_of(&error).map_or_else(
-                || Unacknowledged::write_failed(error),
-                Unacknowledged::Superseded,
-            )
-        })?;
+        .map_err(Unacknowledged::write_failed)?;
     let succeeded = outcome.succeeded;
     let mut failures =
         failed_records(lease, decoded, outcome).map_err(Unacknowledged::write_failed)?;
@@ -451,9 +440,7 @@ async fn release<Engine>(indexing: &Indexing<Engine>, lease: &Lease) {
 /// A batch that never reached the search index gives its lease back, to be
 /// tried again at once. One that failed in the write, or after it, keeps its
 /// lease until it lapses, so that a write the search backend may still be
-/// carrying out lands before another worker writes the project. One the
-/// search index refused has lost its lease to the worker that wrote since,
-/// and has nothing to give back.
+/// carrying out lands before another worker writes the project.
 async fn index_leased<Engine: SearchEngine>(
     indexing: Arc<Indexing<Engine>>,
     lease: Lease,
@@ -495,16 +482,6 @@ async fn index_leased<Engine: SearchEngine>(
                 lease.project.as_ref(),
                 indexing.holder.lease_duration,
                 error
-            );
-            0
-        }
-        Err(Unacknowledged::Superseded(superseded)) => {
-            tracing::warn!(
-                "Indexed nothing for tenant '{}' project '{}': {}. The worker that holds the {} lease now indexes the batch. If none does, the index's lease epochs are ahead of the repository's: see 'Leases' in the worker configuration.",
-                lease.tenant,
-                lease.project.as_ref(),
-                superseded,
-                indexing.holder.consumer
             );
             0
         }
@@ -575,6 +552,39 @@ const DEFAULT_LEASE_SECONDS: u64 = 30;
 /// How long the loop waits after a pass that failed outright (the watermark
 /// or the claim could not be read): no reason to look again soon.
 const ERROR_BACKOFF: Duration = Duration::from_secs(1);
+
+/// How long the search index remembers a delete, and so how late a version
+/// written before the delete may reach the index and still be refused. A
+/// worker abandons a batch once its lease has run out by its own clock, so a
+/// write this late comes from one that was stopped mid-batch for as long and
+/// then went on with its connection still open. A remembered delete costs
+/// the Postgres index one small row, which is what keeps this from being
+/// longer.
+const DELETES_REMEMBERED_FOR: Duration = Duration::from_hours(1);
+
+/// How often a worker has the search index forget the deletes it has
+/// remembered for [`DELETES_REMEMBERED_FOR`].
+const FORGET_DELETES_EVERY: Duration = Duration::from_mins(1);
+
+/// Has `engine` forget its old deletes every [`FORGET_DELETES_EVERY`], for as
+/// long as it is polled. Every worker does: the index skips what another is
+/// already forgetting. A failure is logged and the next round is due.
+async fn forget_deletes<Engine: SearchEngine>(engine: Arc<Engine>) {
+    let mut ticks = tokio::time::interval(FORGET_DELETES_EVERY);
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        match engine.forget_deletes(DELETES_REMEMBERED_FOR).await {
+            Ok(0) => {}
+            Ok(forgotten) => tracing::debug!(
+                "The search index forgot {forgotten} deletes older than {DELETES_REMEMBERED_FOR:?}"
+            ),
+            Err(error) => tracing::warn!(
+                "The search index failed to forget its old deletes, will retry: {error:?}"
+            ),
+        }
+    }
+}
 
 pub struct IndexingWorker {
     max_concurrent_limit: Option<u64>,
@@ -737,10 +747,13 @@ impl Worker for IndexingWorker {
                     }
                 }
             };
-            // One task, so the renewals stop with the passes.
+            let forgetting = forget_deletes(indexing.engine.clone());
+            // One task, so the renewals and the forgetting stop with the
+            // passes.
             tokio::select! {
                 () = passes => {}
                 () = renewals => {}
+                () = forgetting => {}
             }
         });
 

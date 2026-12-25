@@ -345,16 +345,28 @@ pub fn shared_table_for(param_type: &BoundCode<SearchParamType>) -> Option<Share
     .find_map(|(candidate, table)| (param_type == &candidate).then_some(table))
 }
 
-/// For each project, the highest epoch of a lease the index has been written
-/// to under. One table for every release: a project is of one release, and
-/// the epochs of its cursor's leases are the same whichever tables its rows
-/// are in.
-pub const LEASE_EPOCHS_TABLE: &str = "search_index_lease_epochs";
-
-/// `r4_resource_idx`: the anchor, one row per indexed resource.
+/// `r4_resource_idx`: the anchor, one row per indexed resource and one per
+/// delete the index still remembers.
 #[must_use]
 pub fn resource_table_name(release: FHIRRelease) -> String {
     format!("{}_resource_idx", release.name())
+}
+
+/// The anchor column that marks a row as a remembered delete, not a
+/// resource: when the index was told of the delete, by the database's clock.
+/// `NULL` on a resource's row. Nothing but the anchor row is kept of a
+/// deleted resource, at the delete's `sequence`, so that an older version
+/// arriving later is refused as it would be for a resource still indexed.
+/// Every read of the anchor leaves the marked rows out ([`is_indexed`]), and
+/// the indexes of the anchor's parameter columns do not hold them.
+pub const DELETED_AT: &str = "deleted_at";
+
+/// The condition that the anchor row under `alias` is a resource's and not
+/// a remembered delete's. A read needs it to use the indexes of the anchor's
+/// parameter columns, which are declared over these rows.
+#[must_use]
+pub fn is_indexed(alias: &str) -> String {
+    format!("{alias}.{DELETED_AT} IS NULL")
 }
 
 /// `r4_patient_idx`: one table per resource type.
