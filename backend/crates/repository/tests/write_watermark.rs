@@ -16,7 +16,9 @@ use haste_jwt::{
     scopes::Scopes,
 };
 use haste_repository::{
-    fhir::FHIRRepository, pg::PGConnection, sequence::ResourceSequential,
+    fhir::FHIRRepository,
+    pg::PGConnection,
+    sequence::{ResourceSequential, sequence_of},
     types::SupportedFHIRVersions,
 };
 use sqlx::PgPool;
@@ -93,8 +95,8 @@ async fn consumed(repo: &PGConnection, project: &ProjectId, position: i64, safe:
     repo.get_sequence(&tenant(), project, position.cast_unsigned(), safe, None)
         .await
         .unwrap()
-        .into_iter()
-        .map(|row| row.sequence)
+        .iter()
+        .map(sequence_of)
         .collect()
 }
 

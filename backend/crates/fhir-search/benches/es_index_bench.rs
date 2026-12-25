@@ -15,13 +15,14 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
-    IndexResource, elastic_search::bench_support::bulk_lines,
-    project_parameters::ParametersByProject,
+    IndexResource,
+    elastic_search::bench_support::bulk_lines,
+    project_parameters::{BatchRows, ParametersByProject},
 };
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::{
-    sequence::{ResourcePollingValue, ResourceSequential},
+    sequence::{ResourceSequential, SequenceRow},
     types::FHIRMethod,
 };
 
@@ -97,7 +98,7 @@ impl ResourceSequential for NoParameters {
         _sequence_id: u64,
         _safe_sequence: i64,
         _count: Option<u64>,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         Ok(Vec::new())
     }
 
@@ -107,7 +108,7 @@ impl ResourceSequential for NoParameters {
         _project_id: &ProjectId,
         _resource_type: &AnyResourceType,
         _sequence: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         Ok(Vec::new())
     }
 
@@ -118,7 +119,7 @@ impl ResourceSequential for NoParameters {
         _resource_type: &AnyResourceType,
         _after: i64,
         _up_to: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         Ok(Vec::new())
     }
 }
@@ -138,8 +139,18 @@ fn own_parameters(c: &mut Criterion) {
     c.bench_function("own_parameters/synthea_744", |b| {
         b.iter(|| {
             black_box(
-                rt.block_on(parameters.of_batch(&NoParameters, &tenant, &project, 0, last, &batch))
-                    .unwrap(),
+                rt.block_on(parameters.of_batch(
+                    &NoParameters,
+                    &tenant,
+                    &project,
+                    BatchRows {
+                        after: 0,
+                        up_to: last,
+                        decoded: &batch,
+                        undecoded: &[],
+                    },
+                ))
+                .unwrap(),
             );
         });
     });
