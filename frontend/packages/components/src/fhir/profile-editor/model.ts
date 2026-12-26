@@ -1926,6 +1926,17 @@ export function withUrl(profile: Profile, url: string): Profile {
 }
 
 /**
+ * `profile` derived from `base`, another definition of the type it is of. Its
+ * snapshot was generated from the base it had, so it is not kept: one is
+ * generated from the new base once that is read, and none is saved for a base
+ * that is not found.
+ */
+export function withBase(profile: Profile, base: string): Profile {
+  const { snapshot: _, ...rest } = profile;
+  return { ...rest, baseDefinition: base };
+}
+
+/**
  * `profile` as a profile of `type` derived from `base`. What it said was of the
  * old type's elements, so it starts over; the names the editor gave it follow
  * the type. `kind` is what kind of type that is, when it is known.

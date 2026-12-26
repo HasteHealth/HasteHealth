@@ -33,6 +33,7 @@ import {
   typeSummary,
   valueKey,
   valueSummary,
+  withBase,
   withBinding,
   withCanonicals,
   withDifferential,
@@ -1301,6 +1302,25 @@ describe("what tells a slice apart", () => {
 });
 
 describe("what a profile is of", () => {
+  test("another base of the same type keeps what is said and not the snapshot", () => {
+    const { profile } = patient((d, g) =>
+      constrain(d, g, find(g, "Patient.gender"), { min: 1 }),
+    );
+    const written = {
+      ...profile,
+      snapshot: { element: baseOf("Patient") },
+    } as Profile;
+    const US =
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient";
+    const next = withBase(written, US);
+    assert.equal(next.baseDefinition, US);
+    assert.equal("snapshot" in next, false);
+    assert.equal(next.type, "Patient");
+    assert.deepEqual(next.differential, written.differential);
+    // The profile it was made from is as it was.
+    assert.ok(written.snapshot);
+  });
+
   const resources = new Set(["Patient", "Observation"]);
 
   test("the kind of a type", () => {

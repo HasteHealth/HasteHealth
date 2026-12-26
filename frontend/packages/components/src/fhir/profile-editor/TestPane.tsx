@@ -10,7 +10,7 @@ import {
   XCircleIcon,
 } from "@heroicons/react/24/solid";
 import classNames from "classnames";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { Loading } from "../../base";
 import {
@@ -184,9 +184,16 @@ export function TestPane({
         example.id === id ? { ...example, ...change } : example,
       ),
     );
-  const add = (example: ProfileExample) => {
-    onChange([...examples, example]);
-    onSelect(example.id);
+  // The examples as they are now, for what is added once a read has ended:
+  // they may have been edited while it was under way.
+  const latest = useRef(examples);
+  useEffect(() => {
+    latest.current = examples;
+  }, [examples]);
+  const add = (example: (count: number) => ProfileExample) => {
+    const added = example(latest.current.length);
+    onChange([...latest.current, added]);
+    onSelect(added.id);
   };
   const loadStored = () => {
     if (!load || reference.trim() === "") return;
@@ -194,11 +201,11 @@ export function TestPane({
     setLoadError(undefined);
     load(reference.trim())
       .then((resource) => {
-        add({
-          ...newExample(type, examples.length),
+        add((count) => ({
+          ...newExample(type, count),
           name: reference.trim(),
           resource: JSON.stringify(resource, null, 2),
-        });
+        }));
         setReference("");
       })
       .catch((error) => setLoadError(messageOf(error)))
@@ -298,7 +305,7 @@ export function TestPane({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <AddButton onClick={() => add(newExample(type, examples.length))}>
+        <AddButton onClick={() => add((count) => newExample(type, count))}>
           Add an example
         </AddButton>
         {load && (

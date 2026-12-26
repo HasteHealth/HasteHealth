@@ -6,7 +6,7 @@ import { XMarkIcon } from "@heroicons/react/20/solid";
 import React, { useId, useState } from "react";
 
 import { CanonicalInput } from "./controls";
-import { kindOf, retyped, withUrl } from "./model";
+import { kindOf, retyped, withBase, withUrl } from "./model";
 import type { TypeNames } from "./server";
 import type { Profile } from "./types";
 import {
@@ -87,9 +87,16 @@ function Contexts({
             disabled={readOnly}
             value={context.expression}
             placeholder="Patient"
+            // As it is typed, spaces and all: a FHIRPath expression has them.
             onChange={(event) =>
-              update(index, { expression: event.target.value.trim() })
+              update(index, { expression: event.target.value })
             }
+            onBlur={() => {
+              const trimmed = context.expression.trim();
+              if (trimmed !== context.expression) {
+                update(index, { expression: trimmed });
+              }
+            }}
             className="min-w-0 flex-1"
           />
           {!readOnly && contexts.length > 1 && (
@@ -248,7 +255,7 @@ export function DetailsPane({
               onClick={() =>
                 changed
                   ? retype(type.trim(), base.trim())
-                  : set({ baseDefinition: base.trim() })
+                  : onChange(withBase(profile, base.trim()))
               }
             >
               {changed ? `Make it a profile of ${type}` : "Change the base"}
