@@ -378,7 +378,13 @@ export function ProfileEditor({
   const snapshot = useSnapshot(profile, loaded);
   const { constraint, base, baseMissing, generated } = snapshot;
   const editable = !givenReadOnly && constraint;
-  const markEdited = useSnapshotWriter(profile, generated, editable, onChange);
+  const markEdited = useSnapshotWriter(
+    profile,
+    generated,
+    editable,
+    onChange,
+    loaded.unavailable,
+  );
   const history = useHistory(profile, onChange, markEdited);
   const { change } = history;
 

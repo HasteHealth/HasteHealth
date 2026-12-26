@@ -51,6 +51,15 @@ export function isSlice(id: string): boolean {
 }
 
 /**
+ * What the slice `id` is called among the slices beside it: for a slice of a
+ * slice, the part after the name of the slice it is of (`inner` of `:outer/inner`).
+ */
+export function ownSliceName(id: string): string | undefined {
+  const { slice } = lastSegment(id);
+  return slice?.slice(slice.lastIndexOf("/") + 1);
+}
+
+/**
  * The element that holds `id` in the tree: the sliced element for a slice, the
  * outer slice for a slice of a slice, the parent otherwise.
  */
@@ -384,11 +393,15 @@ function sharedChildren(
   return children;
 }
 
-/** The children the definition of the type of `parent` gives it. */
+/**
+ * The children the definition of the type of `parent` gives it. A profile stored
+ * without a snapshot gives the ones its differential makes of what it derives from.
+ */
 function typeChildren(
   parent: Element,
   types: readonly ElementType[],
   definitions: Definitions,
+  seen?: ReadonlySet<string>,
 ): Children {
   if (types.length === 0) return { reason: "it has no type" };
   if (types.length > 1) {
@@ -398,9 +411,9 @@ function typeChildren(
   }
   const canonical = typeCanonical(types[0]);
   if (!canonical) return { reason: `${types[0].code} is a primitive type` };
-  const definition = definitions.get(canonical);
-  if (!definition) return { missing: canonical };
-  const source = withIds(definition.snapshot?.element ?? []);
+  const found = snapshotOf(canonical, definitions, seen);
+  if ("missing" in found) return found;
+  const source = found.elements;
   if (source.length < 2) return { reason: `${canonical} defines no children` };
   const root = source[0];
   return {
@@ -419,13 +432,15 @@ function typeChildren(
  *
  * A slice starts with the children of the element it slices as the profile found
  * them (`origin`): what the profile says of that element holds for every slice
- * without being repeated in each.
+ * without being repeated in each. `seen` is the profiles whose snapshot this is
+ * part of generating.
  */
 export function childrenOf(
   snapshot: readonly Element[],
   parent: Element,
   definitions: Definitions,
   origin?: Origin,
+  seen?: ReadonlySet<string>,
 ): Children {
   if (parent.contentReference) {
     return referencedChildren(snapshot, parent, parent.contentReference);
@@ -441,7 +456,7 @@ export function childrenOf(
       return { elements: placedUnder(parent, children, holder, parent.path) };
     }
   }
-  return typeChildren(parent, types, definitions);
+  return typeChildren(parent, types, definitions, seen);
 }
 
 /**
@@ -644,14 +659,21 @@ class Generation {
   readonly wanted = new Set<string>();
   private readonly described = new Set<string>();
   private readonly definitions: Definitions;
+  /** The profiles this is generated for: none of them is generated again in it. */
+  private readonly seen: ReadonlySet<string> | undefined;
   private readonly byId = new Map<string, Element>();
   /** The choices whose slicing by type no profile states. */
   private readonly impliedChoices = new Set<string>();
   /** Why the element last looked for could not be made. */
   private reason: string | undefined;
 
-  constructor(base: readonly Element[], definitions: Definitions) {
+  constructor(
+    base: readonly Element[],
+    definitions: Definitions,
+    seen?: ReadonlySet<string>,
+  ) {
     this.definitions = definitions;
+    this.seen = seen;
     this.elements = withIds(base).map((element) => clone(element));
     for (const element of this.elements) {
       this.byId.set(element.id as string, element);
@@ -690,7 +712,7 @@ class Generation {
   describe(slice: Element, url: string): void {
     const id = slice.id as string;
     if (!this.added.has(id) || this.described.has(id)) return;
-    const found = snapshotOf(url, this.definitions);
+    const found = snapshotOf(url, this.definitions, this.seen);
     if ("missing" in found) {
       this.wanted.add(found.missing);
       return;
@@ -830,7 +852,13 @@ class Generation {
 
   /** Gives `parent` the children its type defines. */
   private expand(parent: Element): void {
-    const children = childrenOf(this.elements, parent, this.definitions, this);
+    const children = childrenOf(
+      this.elements,
+      parent,
+      this.definitions,
+      this,
+      this.seen,
+    );
     if ("missing" in children) {
       this.missing.add(children.missing);
       this.reason = `the definition of its parent (${children.missing}) is not loaded`;
@@ -903,14 +931,15 @@ function typeNamed(
  * the type of its parent (`Patient.identifier.system` from `Identifier`), which
  * `definitions` supplies. A type it does not hold is reported in `missing`, and
  * the elements that needed it in `problems`, so the caller can load it and
- * generate again.
+ * generate again. `seen` is the profiles this snapshot is generated for.
  */
 export function generateSnapshot(
   base: readonly Element[],
   differential: readonly Element[],
   definitions: Definitions,
+  seen?: ReadonlySet<string>,
 ): Generated {
-  const generation = new Generation(base, definitions);
+  const generation = new Generation(base, definitions, seen);
   const constrained = new Map<string, number>();
   const targets: (string | undefined)[] = [];
   const problems: Problem[] = [];
@@ -1010,8 +1039,25 @@ export function snapshotIsStale(
 }
 
 /**
+ * Whether `generated` would come out otherwise once what was asked for arrives:
+ * it lacks a definition it needs, or one it would say more with (the definition
+ * of an extension) that is not known to be `unavailable`.
+ */
+export function awaitsDefinitions(
+  generated: Generated,
+  unavailable: ReadonlySet<string>,
+): boolean {
+  return (
+    generated.missing.length > 0 ||
+    generated.wanted.some((url) => !unavailable.has(url))
+  );
+}
+
+/**
  * The snapshot of the definition at `canonical`: its own, or for a profile saved
- * without one, generated from what it derives from.
+ * without one, generated from what it derives from. One that takes its own
+ * snapshot to generate (`seen`: it derives from itself, or an element of it is
+ * typed by it) has none.
  */
 export function snapshotOf(
   canonical: string,
@@ -1024,16 +1070,14 @@ export function snapshotOf(
   const own = definition.snapshot?.element;
   if (own?.length) return { elements: withIds(own) };
   if (!definition.baseDefinition || seen.has(url)) return { elements: [] };
-  const base = snapshotOf(
-    definition.baseDefinition,
-    definitions,
-    new Set([...seen, url]),
-  );
+  const within = new Set([...seen, url]);
+  const base = snapshotOf(definition.baseDefinition, definitions, within);
   if ("missing" in base) return base;
   const generated = generateSnapshot(
     base.elements,
     withIds(definition.differential?.element ?? []),
     definitions,
+    within,
   );
   return generated.missing.length > 0
     ? { missing: generated.missing[0] }
@@ -1243,23 +1287,27 @@ export function removeSlicing(
   return result;
 }
 
-/** The differential with the slice `id` named `name` instead. */
+/**
+ * The differential with the slice `id` called `name` among the slices beside it
+ * instead. A slice of a slice (`:outer/inner`) stays a slice of the same one.
+ */
 export function renameSlice(
   differential: readonly Element[],
   id: string,
   name: string,
 ): Element[] {
-  const { slice } = lastSegment(id);
-  if (slice === undefined) return differential.slice();
-  const renamed = `${id.slice(0, id.length - slice.length)}${name}`;
+  const own = ownSliceName(id);
+  if (own === undefined) return differential.slice();
+  const renamed = `${id.slice(0, id.length - own.length)}${name}`;
+  const sliceName = lastSegment(renamed).slice as string;
   return differential.map((element) => {
     const raw = element.id ?? element.path;
-    if (raw === id) return { ...element, id: renamed, sliceName: name };
+    if (raw === id) return { ...element, id: renamed, sliceName };
     if (!isUnder(raw, id)) return element;
     const next = { ...element, id: renamed + raw.slice(id.length) };
     // A slice of the renamed slice is named after it.
     if (raw.charAt(id.length) === "/" && !raw.slice(id.length).includes(".")) {
-      next.sliceName = name + raw.slice(id.length);
+      next.sliceName = sliceName + raw.slice(id.length);
     }
     return next;
   });

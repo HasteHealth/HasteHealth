@@ -9,6 +9,7 @@ import {
 } from "./examples";
 import {
   type RowOptions,
+  awaitsDefinitions,
   buildRows,
   generateSnapshot,
   holderId,
@@ -311,7 +312,10 @@ export function useHistory(
 /**
  * Keeps the stored snapshot of a profile edited here as generated: it is written
  * when the profile has none, and when a definition an edit needed arrives after
- * the edit. A stored snapshot is otherwise left as it is until the profile is
+ * the edit. It is written once the definitions it is made from have arrived, or
+ * are known to be `unavailable`: one written before the definition of an
+ * extension would describe the extension's slice without it, and stay so. A
+ * stored snapshot is otherwise left as it is until the profile is
  * edited here, unless it leaves out what the differential says: a profile whose
  * differential was changed as JSON would be saved, and validated against, as it
  * was before. Returns what marks the profile as edited here, or as not: another
@@ -322,11 +326,13 @@ export function useSnapshotWriter(
   generated: Generated | undefined,
   enabled: boolean,
   onChange: (profile: Profile) => void,
+  unavailable: ReadonlySet<string>,
 ): (edited: boolean) => void {
   const edited = useRef<string>(undefined);
   const identity = profile.id ?? "";
   useEffect(() => {
-    if (!enabled || !generated || generated.missing.length > 0) return;
+    if (!enabled || !generated) return;
+    if (awaitsDefinitions(generated, unavailable)) return;
     const stored = profile.snapshot?.element;
     if (
       stored &&
@@ -337,7 +343,7 @@ export function useSnapshotWriter(
     }
     if (JSON.stringify(stored) === JSON.stringify(generated.elements)) return;
     onChange({ ...profile, snapshot: { element: generated.elements } });
-  }, [profile, generated, enabled, onChange, identity]);
+  }, [profile, generated, enabled, onChange, identity, unavailable]);
   return useCallback(
     (on: boolean) => {
       edited.current = on ? identity : undefined;

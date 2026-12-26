@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 
 import {
   addSlice,
+  awaitsDefinitions,
   buildRows,
   cardinality,
   childrenOf,
@@ -18,6 +19,7 @@ import {
   lastSegment,
   lintProfile,
   newProfile,
+  ownSliceName,
   removeConstraints,
   removeSlicing,
   renameSlice,
@@ -334,6 +336,95 @@ describe("snapshot generation", () => {
       missing: "http://example.org/none",
     });
   });
+
+  test("an element typed by a profile saved without a snapshot has what that profile makes of its children", () => {
+    const url = "http://example.org/StructureDefinition/mrn";
+    const mrn: Profile = {
+      resourceType: "StructureDefinition",
+      url,
+      type: "Identifier",
+      baseDefinition: `${CORE}Identifier`,
+      derivation: "constraint",
+      differential: {
+        element: [
+          { id: "Identifier.system", path: "Identifier.system", min: 1 },
+        ],
+      },
+    };
+    const differential: Element[] = [
+      { id: "Patient", path: "Patient" },
+      {
+        id: "Patient.identifier",
+        path: "Patient.identifier",
+        type: [{ code: "Identifier", profile: [url] }],
+      },
+      {
+        id: "Patient.identifier.system",
+        path: "Patient.identifier.system",
+        fixedUri: "http://example.org/mrn",
+      },
+    ];
+    const generated = generateSnapshot(baseOf("Patient"), differential, {
+      get: (other) => (other === url ? mrn : definitions.get(other)),
+    });
+    assert.deepEqual(generated.problems, []);
+    assert.deepEqual(generated.missing, []);
+    const system = find(generated, "Patient.identifier.system");
+    assert.equal(system.min, 1);
+    assert.equal(system.fixedUri, "http://example.org/mrn");
+
+    // What that profile derives from is asked for when it is not loaded.
+    const unloaded = generateSnapshot(baseOf("Patient"), differential, {
+      get: (other) => {
+        if (other === url) return mrn;
+        return other === mrn.baseDefinition
+          ? undefined
+          : definitions.get(other);
+      },
+    });
+    assert.deepEqual(unloaded.missing, [mrn.baseDefinition]);
+  });
+
+  test("a profile saved without a snapshot that types an element by itself is generated without itself", () => {
+    const url = "http://example.org/StructureDefinition/nested";
+    const nested: Profile = {
+      resourceType: "StructureDefinition",
+      url,
+      type: "Extension",
+      baseDefinition: `${CORE}Extension`,
+      derivation: "constraint",
+      differential: {
+        element: [
+          {
+            id: "Extension.extension",
+            path: "Extension.extension",
+            type: [{ code: "Extension", profile: [url] }],
+          },
+          {
+            id: "Extension.extension.url",
+            path: "Extension.extension.url",
+            min: 1,
+          },
+        ],
+      },
+    };
+    const held = {
+      get: (other: string) => (other === url ? nested : definitions.get(other)),
+    };
+    // Its own snapshot is not there to give the element children while it is made.
+    const snapshot = snapshotOf(url, held);
+    assert.ok("elements" in snapshot);
+    const ids = (elements: Element[]) => elements.map((element) => element.id);
+    assert.ok(!ids(snapshot.elements).includes("Extension.extension.url"));
+    // Once made, it does.
+    const holder = snapshot.elements.find(
+      (element) => element.id === "Extension.extension",
+    );
+    assert.ok(holder);
+    const children = childrenOf(snapshot.elements, holder, held);
+    assert.ok("elements" in children);
+    assert.ok(ids(children.elements).includes("Extension.extension.url"));
+  });
 });
 
 describe("constraining", () => {
@@ -543,6 +634,53 @@ describe("slicing", () => {
         ["Patient.identifier", undefined],
         ["Patient.identifier:medicalRecord", "medicalRecord"],
         ["Patient.identifier:medicalRecord.system", undefined],
+      ],
+    );
+  });
+
+  test("renaming a slice of a slice keeps it in the slice it is of", () => {
+    const element = (id: string, sliceName?: string): Element => ({
+      id,
+      path: id.replace(/:[^.]+/g, ""),
+      ...(sliceName ? { sliceName } : {}),
+    });
+    const differential = [
+      element("Patient"),
+      element("Patient.identifier"),
+      element("Patient.identifier:mrn", "mrn"),
+      element("Patient.identifier:mrn/local", "mrn/local"),
+      element("Patient.identifier:mrn/local.system"),
+      element("Patient.identifier:mrn/local/ward", "mrn/local/ward"),
+      element("Patient.identifier:mrn/other", "mrn/other"),
+    ];
+    assert.equal(ownSliceName("Patient.identifier:mrn"), "mrn");
+    assert.equal(ownSliceName("Patient.identifier:mrn/local"), "local");
+    assert.equal(
+      ownSliceName("Patient.identifier:mrn/local.system"),
+      undefined,
+    );
+    const named = (renamed: Element[]) =>
+      renamed.slice(2).map((one) => [one.id, one.sliceName]);
+
+    assert.deepEqual(
+      named(renameSlice(differential, "Patient.identifier:mrn/local", "site")),
+      [
+        ["Patient.identifier:mrn", "mrn"],
+        ["Patient.identifier:mrn/site", "mrn/site"],
+        ["Patient.identifier:mrn/site.system", undefined],
+        ["Patient.identifier:mrn/site/ward", "mrn/site/ward"],
+        ["Patient.identifier:mrn/other", "mrn/other"],
+      ],
+    );
+    // The slices of a renamed slice are named after it.
+    assert.deepEqual(
+      named(renameSlice(differential, "Patient.identifier:mrn", "record")),
+      [
+        ["Patient.identifier:record", "record"],
+        ["Patient.identifier:record/local", "record/local"],
+        ["Patient.identifier:record/local.system", undefined],
+        ["Patient.identifier:record/local/ward", "record/local/ward"],
+        ["Patient.identifier:record/other", "record/other"],
       ],
     );
   });
@@ -1396,5 +1534,29 @@ describe("profiles of profiles", () => {
     const row = told.rows.find((one) => one.id === "Patient.extension:mine");
     assert.equal(row?.pending, false);
     assert.equal(row?.unavailable, missing);
+  });
+
+  test("a snapshot awaits the definition of an extension until the project is known to lack it", () => {
+    const extension = (url: string) =>
+      patient((d, g) =>
+        addSlice(d, find(g, "Patient.extension"), "mine", {
+          type: [{ code: "Extension", profile: [url] }],
+        }),
+      ).generated;
+    const missing = "http://example.org/fhir/StructureDefinition/not-installed";
+    const without = extension(missing);
+    assert.deepEqual(without.missing, []);
+    assert.deepEqual(without.wanted, [missing]);
+    assert.equal(awaitsDefinitions(without, new Set()), true);
+    assert.equal(awaitsDefinitions(without, new Set([missing])), false);
+
+    // Described by its definition, there is nothing more to wait for.
+    const race = extension(`${US}us-core-race`);
+    assert.deepEqual(race.wanted, []);
+    assert.equal(awaitsDefinitions(race, new Set()), false);
+    assert.notEqual(
+      find(race, "Patient.extension:mine").short,
+      find(without, "Patient.extension:mine").short,
+    );
   });
 });

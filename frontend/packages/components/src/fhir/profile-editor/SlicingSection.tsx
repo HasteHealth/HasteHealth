@@ -21,6 +21,7 @@ import {
   isSlice,
   lastSegment,
   maxOf,
+  ownSliceName,
   removeConstraints,
   removeSlicing,
   renameSlice,
@@ -673,14 +674,15 @@ export function SliceSection() {
   if (row.kind !== "slice") return null;
   const id = row.id;
   const holder = holderId(id) as string;
-  const name = lastSegment(id).slice as string;
+  // Of a slice of a slice, the part that is its own: it stays in the slice it is of.
+  const name = ownSliceName(id) as string;
   const siblings = new Set(
     generated.elements
       .filter(
         (element) =>
           holderId(element.id as string) === holder && element.id !== id,
       )
-      .map((element) => lastSegment(element.id as string).slice),
+      .map((element) => ownSliceName(element.id as string)),
   );
 
   return (
