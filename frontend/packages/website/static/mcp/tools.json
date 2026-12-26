@@ -1477,6 +1477,37 @@
     }
   },
   {
+    "name": "fhir_op_validate_resource",
+    "description": "Validate a resource against a profile without storing either: a stored profile on its instance, or a draft StructureDefinition given as `profile` on the type. The answer is the one a write of the resource claiming the profile would get. (FHIR operation $validate-resource on StructureDefinition)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Logical ID of the resource to invoke the operation on. Omit to invoke the operation at the type or system level."
+        },
+        "profile": {
+          "type": "object",
+          "description": "A draft profile to validate against in place of a stored one, when the operation is invoked on the type: a StructureDefinition whose derivation is constraint, with its snapshot. It is not stored. The profiles and value sets it names are the project's.",
+          "x-fhir-type": "StructureDefinition"
+        },
+        "resource": {
+          "type": "object",
+          "description": "The resource to validate. It is not stored, and need not name the profile in its meta.profile.",
+          "x-fhir-type": "Resource"
+        }
+      },
+      "required": [
+        "resource"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "ValidateResource"
+  },
+  {
     "name": "fhir_op_hl7v2_parse",
     "description": "Parse HL7v2 messages. (FHIR operation $hl7v2-parse)",
     "inputSchema": {

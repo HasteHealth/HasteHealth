@@ -8,6 +8,7 @@
 import "./AccessPolicyV2";
 import "./AccessPolicyV3";
 import "./OperationDefinition";
+import "./StructureDefinition";
 import "./ViewDefinition";
 
 export { typeTemplate } from "./templates";
