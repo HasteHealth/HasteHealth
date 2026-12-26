@@ -18,7 +18,7 @@ use haste_jwt::{
 use haste_repository::{
     fhir::FHIRRepository,
     pg::PGConnection,
-    sequence::{ResourceSequential, sequence_of},
+    sequence::{ReadLimit, ResourceSequential, sequence_of},
     types::SupportedFHIRVersions,
 };
 use sqlx::PgPool;
@@ -92,12 +92,19 @@ async fn last_sequence_value(pool: &PgPool) -> sqlx::Result<i64> {
 
 /// The sequences a consumer at `position` reads from `project` up to `safe`.
 async fn consumed(repo: &PGConnection, project: &ProjectId, position: i64, safe: i64) -> Vec<i64> {
-    repo.get_sequence(&tenant(), project, position.cast_unsigned(), safe, None)
-        .await
-        .unwrap()
-        .iter()
-        .map(sequence_of)
-        .collect()
+    repo.get_sequence(
+        &tenant(),
+        project,
+        position.cast_unsigned(),
+        safe,
+        ReadLimit::rows(100),
+    )
+    .await
+    .unwrap()
+    .rows
+    .iter()
+    .map(sequence_of)
+    .collect()
 }
 
 /// A write is stopped after its row took a sequence value and before it

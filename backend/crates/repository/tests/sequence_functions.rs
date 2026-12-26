@@ -16,7 +16,9 @@ use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{
     fhir::FHIRRepository,
     pg::PGConnection,
-    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow, sequence_of},
+    sequence::{
+        ReadLimit, ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow, sequence_of,
+    },
     types::FHIRMethod,
 };
 use sqlx::PgPool;
@@ -482,6 +484,91 @@ async fn both_read_on_a_transaction(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
+/// A read of the sequence stops at whichever of its limits it meets first.
+/// A row is read while the rows before it are below the byte limit: the
+/// first row whatever its size, and the row that reaches the limit. The
+/// read says how many bytes it holds, and another project's rows count for
+/// nothing.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_read_stops_at_its_rows_or_its_bytes(pool: PgPool) -> sqlx::Result<()> {
+    projects(&pool).await?;
+    for n in 0..6 {
+        let (id, version) = (format!("o{n}"), format!("v{n}"));
+        write(
+            &pool,
+            "one",
+            FHIRMethod::Create,
+            "Organization",
+            &id,
+            &version,
+        )
+        .await?;
+        write(
+            &pool,
+            "two",
+            FHIRMethod::Create,
+            "Organization",
+            &id,
+            &version,
+        )
+        .await?;
+    }
+    let sizes: Vec<i32> = sqlx::query_scalar(
+        "SELECT pg_column_size(resource) FROM resources
+         WHERE tenant = $1 AND project = 'one' ORDER BY sequence",
+    )
+    .bind(TENANT)
+    .fetch_all(&pool)
+    .await?;
+    let sizes: Vec<u64> = sizes
+        .into_iter()
+        .map(i32::unsigned_abs)
+        .map(u64::from)
+        .collect();
+    let repo = PGConnection::pool(pool.clone());
+    let (tenant, project) = (tenant(), project("one"));
+    let read = async |most: ReadLimit| {
+        let chunk = repo
+            .get_sequence(&tenant, &project, 0, i64::MAX, most)
+            .await
+            .unwrap();
+        (versions(&chunk.rows).join(" "), chunk.bytes)
+    };
+
+    let all: u64 = sizes.iter().sum();
+    assert_eq!(
+        read(ReadLimit::rows(100)).await,
+        ("v0 v1 v2 v3 v4 v5".to_owned(), all)
+    );
+    assert_eq!(
+        read(ReadLimit::rows(2)).await,
+        ("v0 v1".to_owned(), sizes[0] + sizes[1])
+    );
+
+    // The first row alone, though it is larger than the limit.
+    let bytes = |bytes| ReadLimit { rows: 100, bytes };
+    assert_eq!(read(bytes(1)).await, ("v0".to_owned(), sizes[0]));
+    assert_eq!(read(bytes(sizes[0])).await, ("v0".to_owned(), sizes[0]));
+    // One byte short of three rows: the third is read, and no fourth.
+    let three = sizes[0] + sizes[1] + sizes[2];
+    assert_eq!(read(bytes(three - 1)).await, ("v0 v1 v2".to_owned(), three));
+    assert_eq!(read(bytes(three)).await, ("v0 v1 v2".to_owned(), three));
+    assert_eq!(
+        read(bytes(three + 1)).await,
+        ("v0 v1 v2 v3".to_owned(), three + sizes[3])
+    );
+    // Whichever is met first.
+    assert_eq!(
+        read(ReadLimit {
+            rows: 2,
+            bytes: three,
+        })
+        .await,
+        ("v0 v1".to_owned(), sizes[0] + sizes[1])
+    );
+    Ok(())
+}
+
 /// A row whose body is not a resource of its type, and one whose type no
 /// release has, are returned in their places as rows that did not decode,
 /// with what identifies them. The rows around them are read as ever.
@@ -509,9 +596,10 @@ async fn a_row_that_does_not_decode_is_returned_in_its_place(pool: PgPool) -> sq
     let (tenant, project) = (tenant(), project("one"));
 
     let rows = repo
-        .get_sequence(&tenant, &project, 0, i64::MAX, None)
+        .get_sequence(&tenant, &project, 0, i64::MAX, ReadLimit::rows(100))
         .await
-        .unwrap();
+        .unwrap()
+        .rows;
     assert_eq!(
         rows.iter().map(sequence_of).collect::<Vec<_>>(),
         [first, body, unknown, last]
@@ -609,7 +697,13 @@ async fn a_row_of_a_version_the_server_lacks_fails_the_read(pool: PgPool) -> sql
     let repo = PGConnection::pool(pool);
 
     let read = repo
-        .get_sequence(&tenant(), &project("one"), 0, i64::MAX, None)
+        .get_sequence(
+            &tenant(),
+            &project("one"),
+            0,
+            i64::MAX,
+            ReadLimit::rows(100),
+        )
         .await;
     assert!(read.is_err());
     Ok(())

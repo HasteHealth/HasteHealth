@@ -10,7 +10,10 @@ use haste_fhir_model::{AnyResourceType, Resource, sqlx::FHIRJson, terminology::I
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::{
-    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow},
+    sequence::{
+        ReadLimit, ResourcePollingValue, ResourceSequential, SequenceChunk, SequenceRow,
+        UndecodedRow,
+    },
     types::FHIRMethod,
 };
 use tokio::sync::oneshot;
@@ -222,8 +225,8 @@ impl ResourceSequential for Log {
         _project_id: &ProjectId,
         _sequence_id: u64,
         _safe_sequence: i64,
-        _count: Option<u64>,
-    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
+        _most: ReadLimit,
+    ) -> Result<SequenceChunk, OperationOutcomeError> {
         unreachable!("a batch is given, not read")
     }
 

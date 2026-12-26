@@ -6,7 +6,10 @@ use sqlx::{PgConnection, Row, postgres::PgRow};
 
 use crate::{
     pg::{PGConnection, StoreError, parse_resource},
-    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow},
+    sequence::{
+        ReadLimit, ResourcePollingValue, ResourceSequential, SequenceChunk, SequenceRow,
+        UndecodedRow,
+    },
 };
 
 /// The watermark half of a sequence poll; see
@@ -26,34 +29,55 @@ async fn max_safe_sequence_helper(
     Ok(safe_sequence.unwrap_or(0))
 }
 
-// 1. Concrete helper function accepting an explicit reference to remove HRTB issues entirely
+/// See [`ResourceSequential::get_sequence`]. The rows come from
+/// `resources_project_sequence_idx` in order, and the read stops at the row
+/// limit.
+/// The size of a resource is read from its stored form, so no row past the
+/// byte limit is decompressed or sent.
 async fn get_sequence_helper(
     executor: &mut PgConnection,
     tenant_id: &TenantId,
     project_id: &ProjectId,
     cur_sequence: u64,
     safe_sequence: i64,
-    count: Option<u64>,
-) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
-    sqlx::query(
+    most: ReadLimit,
+) -> Result<SequenceChunk, OperationOutcomeError> {
+    let mut bytes = 0;
+    let rows = sqlx::query(
         r"
             SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
-                fhir_version
-            FROM resources
-            WHERE tenant = $1 AND project = $2 AND sequence > $3 AND sequence <= $4
+                fhir_version, size
+            FROM (
+                SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence,
+                    resource, fhir_version,
+                    pg_column_size(resource) AS size,
+                    sum(pg_column_size(resource))
+                        OVER (ORDER BY sequence ROWS UNBOUNDED PRECEDING) AS read
+                FROM resources
+                WHERE tenant = $1 AND project = $2 AND sequence > $3 AND sequence <= $4
+                ORDER BY sequence
+                LIMIT $5
+            ) rows
+            WHERE read - size < $6
             ORDER BY sequence
-            LIMIT $5
         ",
     )
     .bind(tenant_id.as_ref())
     .bind(project_id.as_ref())
     .bind(cur_sequence.cast_signed())
     .bind(safe_sequence)
-    .bind(count.unwrap_or(100).cast_signed())
-    .try_map(|row| polling_value(&row))
+    .bind(i64::try_from(most.rows).unwrap_or(i64::MAX))
+    .bind(i64::try_from(most.bytes).unwrap_or(i64::MAX))
+    .try_map(|row: PgRow| {
+        let size: i32 = row.try_get("size")?;
+        bytes += u64::from(size.unsigned_abs());
+        polling_value(&row)
+    })
     .fetch_all(executor)
     .await
-    .map_err(|e| StoreError::from(e).into())
+    .map_err(StoreError::from)?;
+
+    Ok(SequenceChunk { rows, bytes })
 }
 
 /// A `resources` row as a reader of the sequence takes it. The query selects
@@ -212,8 +236,8 @@ impl ResourceSequential for PGConnection {
         project_id: &ProjectId,
         sequence_id: u64,
         safe_sequence: i64,
-        count: Option<u64>,
-    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
+        most: ReadLimit,
+    ) -> Result<SequenceChunk, OperationOutcomeError> {
         match self {
             PGConnection::Pool(pool, _) => {
                 let mut conn = pool.acquire().await.map_err(StoreError::from)?;
@@ -223,20 +247,19 @@ impl ResourceSequential for PGConnection {
                     project_id,
                     sequence_id,
                     safe_sequence,
-                    count,
+                    most,
                 )
                 .await
             }
             PGConnection::Transaction(tx, _, _) => {
                 let mut conn = tx.lock().await;
-                // Pass the mutable reference to the underlying PgConnection handle
                 get_sequence_helper(
                     &mut conn,
                     tenant_id,
                     project_id,
                     sequence_id,
                     safe_sequence,
-                    count,
+                    most,
                 )
                 .await
             }

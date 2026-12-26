@@ -4,8 +4,8 @@
 //! A lease is the cursor's `owner` and `epoch` until `lease_expires_at`, by
 //! the database's clock. Every claim sets a new epoch, so once another worker
 //! has claimed a cursor whose lease lapsed, the old lease renews, releases
-//! and acknowledges nothing. Each function is one statement, except an
-//! acknowledgement that parks failures, which is one short transaction.
+//! and moves nothing. Each function is one statement, except a move of the
+//! cursor that parks failures, which is one short transaction.
 
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::{ProjectId, TenantId};
@@ -54,55 +54,6 @@ pub struct Leaseholder {
     pub lease_duration: Duration,
 }
 
-/// The cursors that are free (never leased, released, or their lease lapsed)
-/// and have a row above their position at or below the watermark `$4`, the
-/// ones claimed longest ago first, so that a project with constant work
-/// cannot keep the others waiting. The row lock makes the claim exclusive:
-/// a cursor another claim is taking is skipped, and one it has just taken is
-/// checked again as it now stands and no longer free.
-const CLAIM: &str = r"
-    WITH free AS (
-        SELECT c.tenant, c.project, p.fhir_version
-        FROM feed_cursors c
-        JOIN projects p ON p.tenant = c.tenant AND p.id = c.project
-        WHERE c.consumer = $1
-          AND (c.owner IS NULL OR c.lease_expires_at < now())
-          AND EXISTS (
-              SELECT 1 FROM resources r
-              WHERE r.tenant = c.tenant AND r.project = c.project
-                AND r.sequence > c.position AND r.sequence <= $4)
-        ORDER BY c.epoch
-        LIMIT $5
-        FOR NO KEY UPDATE OF c SKIP LOCKED
-    )
-    UPDATE feed_cursors c
-    SET owner = $2,
-        lease_expires_at = now() + make_interval(secs => $3),
-        epoch = nextval('feed_cursors_epoch_seq')
-    FROM free
-    WHERE c.tenant = free.tenant AND c.project = free.project AND c.consumer = $1
-    RETURNING c.tenant, c.project, free.fhir_version, c.position, c.epoch
-";
-
-const RENEW: &str = r"
-    UPDATE feed_cursors c
-    SET lease_expires_at = now() + make_interval(secs => $3)
-    FROM unnest($4::text[], $5::text[], $6::bigint[]) AS held (tenant, project, epoch)
-    WHERE c.tenant = held.tenant AND c.project = held.project AND c.consumer = $1
-      AND c.owner = $2 AND c.epoch = held.epoch
-    RETURNING c.epoch
-";
-
-const RELEASE: &str = r"
-    UPDATE feed_cursors SET owner = NULL, lease_expires_at = NULL
-    WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
-";
-
-const ACKNOWLEDGE: &str = r"
-    UPDATE feed_cursors SET position = $6, owner = NULL, lease_expires_at = NULL
-    WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
-";
-
 impl Leaseholder {
     /// A claimant of `consumer`'s cursors named for this process: host,
     /// process id and a random part, so that no two workers share a name.
@@ -137,15 +88,46 @@ impl Leaseholder {
         safe_sequence: i64,
         limit: i64,
     ) -> Result<Vec<Lease>, OperationOutcomeError> {
-        let leases = sqlx::query_as::<_, Lease>(CLAIM)
-            .bind(self.consumer)
-            .bind(&self.owner)
-            .bind(self.lease_duration.as_secs_f64())
-            .bind(safe_sequence)
-            .bind(limit)
-            .fetch_all(pool(repo)?)
-            .await
-            .map_err(FeedCursorError::from)?;
+        // The cursors that are free (never leased, released, or their lease
+        // lapsed) and have a row above their position at or below the
+        // watermark, the ones claimed longest ago first, so that a project
+        // with constant work cannot keep the others waiting. The row lock
+        // makes the claim exclusive: a cursor another claim is taking is
+        // skipped, and one it has just taken is checked again as it now
+        // stands and no longer free.
+        let leases = sqlx::query_as::<_, Lease>(
+            r"
+                WITH free AS (
+                    SELECT c.tenant, c.project, p.fhir_version
+                    FROM feed_cursors c
+                    JOIN projects p ON p.tenant = c.tenant AND p.id = c.project
+                    WHERE c.consumer = $1
+                      AND (c.owner IS NULL OR c.lease_expires_at < now())
+                      AND EXISTS (
+                          SELECT 1 FROM resources r
+                          WHERE r.tenant = c.tenant AND r.project = c.project
+                            AND r.sequence > c.position AND r.sequence <= $4)
+                    ORDER BY c.epoch
+                    LIMIT $5
+                    FOR NO KEY UPDATE OF c SKIP LOCKED
+                )
+                UPDATE feed_cursors c
+                SET owner = $2,
+                    lease_expires_at = now() + make_interval(secs => $3),
+                    epoch = nextval('feed_cursors_epoch_seq')
+                FROM free
+                WHERE c.tenant = free.tenant AND c.project = free.project AND c.consumer = $1
+                RETURNING c.tenant, c.project, free.fhir_version, c.position, c.epoch
+            ",
+        )
+        .bind(self.consumer)
+        .bind(&self.owner)
+        .bind(self.lease_duration.as_secs_f64())
+        .bind(safe_sequence)
+        .bind(limit)
+        .fetch_all(pool(repo)?)
+        .await
+        .map_err(FeedCursorError::from)?;
         Ok(leases)
     }
 
@@ -167,16 +149,25 @@ impl Leaseholder {
             .map(|(_, project, _)| project.as_ref())
             .collect();
         let epochs: Vec<i64> = held.iter().map(|(.., epoch)| *epoch).collect();
-        let renewed = sqlx::query_scalar::<_, i64>(RENEW)
-            .bind(self.consumer)
-            .bind(&self.owner)
-            .bind(self.lease_duration.as_secs_f64())
-            .bind(tenants)
-            .bind(projects)
-            .bind(epochs)
-            .fetch_all(pool(repo)?)
-            .await
-            .map_err(FeedCursorError::from)?;
+        let renewed = sqlx::query_scalar::<_, i64>(
+            r"
+                UPDATE feed_cursors c
+                SET lease_expires_at = now() + make_interval(secs => $3)
+                FROM unnest($4::text[], $5::text[], $6::bigint[]) AS held (tenant, project, epoch)
+                WHERE c.tenant = held.tenant AND c.project = held.project AND c.consumer = $1
+                  AND c.owner = $2 AND c.epoch = held.epoch
+                RETURNING c.epoch
+            ",
+        )
+        .bind(self.consumer)
+        .bind(&self.owner)
+        .bind(self.lease_duration.as_secs_f64())
+        .bind(tenants)
+        .bind(projects)
+        .bind(epochs)
+        .fetch_all(pool(repo)?)
+        .await
+        .map_err(FeedCursorError::from)?;
         Ok(renewed)
     }
 
@@ -191,26 +182,57 @@ impl Leaseholder {
         repo: &PGConnection,
         lease: &Lease,
     ) -> Result<(), OperationOutcomeError> {
-        sqlx::query(RELEASE)
-            .bind(lease.tenant.as_ref())
-            .bind(lease.project.as_ref())
-            .bind(self.consumer)
-            .bind(&self.owner)
-            .bind(lease.epoch)
-            .execute(pool(repo)?)
-            .await
-            .map_err(FeedCursorError::from)?;
+        sqlx::query(
+            r"
+                UPDATE feed_cursors SET owner = NULL, lease_expires_at = NULL
+                WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
+            ",
+        )
+        .bind(lease.tenant.as_ref())
+        .bind(lease.project.as_ref())
+        .bind(self.consumer)
+        .bind(&self.owner)
+        .bind(lease.epoch)
+        .execute(pool(repo)?)
+        .await
+        .map_err(FeedCursorError::from)?;
         Ok(())
     }
 
-    /// Moves the cursor of `lease` to `position`, parks `failures` and ends
-    /// the lease, all or nothing. Returns `false`, having changed nothing,
-    /// if the lease no longer holds the cursor: its batch belongs to whoever
-    /// claimed the cursor since.
+    /// Moves the cursor of `lease` to `position` and parks `failures`, all
+    /// or nothing, and keeps the lease. Returns `false`, having changed
+    /// nothing, if the lease no longer holds the cursor: its rows belong to
+    /// whoever claimed the cursor since.
     ///
     /// # Errors
     ///
     /// Fails if a statement fails; the cursor has then not moved.
+    pub async fn advance(
+        &self,
+        repo: &PGConnection,
+        lease: &Lease,
+        position: i64,
+        failures: &[FailedIndexRecord],
+    ) -> Result<bool, OperationOutcomeError> {
+        self.move_cursor(
+            r"
+                UPDATE feed_cursors SET position = $6
+                WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
+            ",
+            repo,
+            lease,
+            position,
+            failures,
+        )
+        .await
+    }
+
+    /// [`advance`](Self::advance), and ends the lease in the same statement.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a statement fails; the cursor has then not moved, and the
+    /// lease has not ended.
     pub async fn acknowledge(
         &self,
         repo: &PGConnection,
@@ -218,8 +240,32 @@ impl Leaseholder {
         position: i64,
         failures: &[FailedIndexRecord],
     ) -> Result<bool, OperationOutcomeError> {
+        self.move_cursor(
+            r"
+                UPDATE feed_cursors SET position = $6, owner = NULL, lease_expires_at = NULL
+                WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
+            ",
+            repo,
+            lease,
+            position,
+            failures,
+        )
+        .await
+    }
+
+    /// Runs `statement`, [`advance`](Self::advance)'s or
+    /// [`acknowledge`](Self::acknowledge)'s, and parks `failures` if it
+    /// moved the cursor.
+    async fn move_cursor(
+        &self,
+        statement: &'static str,
+        repo: &PGConnection,
+        lease: &Lease,
+        position: i64,
+        failures: &[FailedIndexRecord],
+    ) -> Result<bool, OperationOutcomeError> {
         let pool = pool(repo)?;
-        let acknowledge = sqlx::query(ACKNOWLEDGE)
+        let move_cursor = sqlx::query(statement)
             .bind(lease.tenant.as_ref())
             .bind(lease.project.as_ref())
             .bind(self.consumer)
@@ -228,7 +274,7 @@ impl Leaseholder {
             .bind(position);
 
         if failures.is_empty() {
-            let moved = acknowledge
+            let moved = move_cursor
                 .execute(pool)
                 .await
                 .map_err(FeedCursorError::from)?;
@@ -240,7 +286,7 @@ impl Leaseholder {
         let PGConnection::Transaction(connection, ..) = &tx else {
             return Err(FeedCursorError::InTransaction.into());
         };
-        let moved = acknowledge
+        let moved = move_cursor
             .execute(&mut **connection.lock().await)
             .await
             .map_err(FeedCursorError::from)?
