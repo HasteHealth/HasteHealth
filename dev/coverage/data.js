@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798271249732,
+  "lastUpdate": 1798307331409,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5490,6 +5490,36 @@ window.BENCHMARK_DATA = {
             "value": 57.5,
             "unit": "%",
             "extra": "50316 of 87482 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "57495e944e6121cad1af5e5a1a2ad29f221668b8",
+          "message": "Attempt limits on the password and TOTP sign-in forms (#1792)",
+          "timestamp": "2026-12-26T11:34:17-06:00",
+          "tree_id": "b558b5c5a0972a3c2ed6ee3df063a12840485b67",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/57495e944e6121cad1af5e5a1a2ad29f221668b8"
+        },
+        "date": 1798307330504,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57.5,
+            "unit": "%",
+            "extra": "50401 of 87603 lines"
           }
         ]
       }
