@@ -23,6 +23,7 @@ import {
   hierarchyProperty,
   importConcepts,
   indentConcept,
+  canRetire,
   isRetired,
   keyOf,
   lintCodeSystem,
@@ -439,6 +440,7 @@ function ConceptPane({
       problems={problems.get(row.key) ?? []}
       readOnly={readOnly}
       retired={isRetired(codeSystem, row.concept)}
+      retirable={canRetire(codeSystem)}
       onChange={(patch) => concepts.change(row.path, patch)}
       onAddChild={() => concepts.add(row.path)}
       onMove={(move) => concepts.move(row.path, move)}

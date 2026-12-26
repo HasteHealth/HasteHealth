@@ -500,6 +500,21 @@ export function hierarchyProperty(
   );
 }
 
+const DATE = /^(?!0000)\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/;
+const DAY = /^(?!0000)\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const TIME =
+  /^([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?(Z|[+-]((0\d|1[0-3]):[0-5]\d|14:00))$/;
+
+/**
+ * Whether `text` is a dateTime as FHIR writes one and the server reads it: a
+ * year, a month or a day, or a day and a time to the second with its zone.
+ */
+export function isDateTime(text: string): boolean {
+  const at = text.indexOf("T");
+  if (at === -1) return DATE.test(text);
+  return DAY.test(text.slice(0, at)) && TIME.test(text.slice(at + 1));
+}
+
 /** What a `status` property says of a concept no longer in use. */
 const RETIRED = new Set(["retired", "inactive", "deprecated"]);
 
@@ -508,17 +523,38 @@ interface Retirement {
   definition: PropertyDefinition;
   /** The value that says it. */
   value: unknown;
+  /** The code system does not define the property yet. */
+  added?: true;
 }
 
+/** FHIR's two properties that say it, the one used first where both can be. */
+const RETIREMENTS = [
+  { standard: "inactive", type: "boolean", value: true },
+  { standard: "status", type: "code", value: "retired" },
+] as const;
+
+/**
+ * How the code system says it: with the property it has for it, or with one
+ * that is defined for it. A property is not defined under a code the code
+ * system has given to another, which its values would be taken for: with both
+ * codes taken there is no way, `undefined`.
+ */
 function retirementOf(codeSystem: CodeSystem): Retirement | undefined {
-  const inactive = standardProperty(codeSystem, "inactive");
-  if (inactive?.type === "boolean") {
-    return { definition: inactive, value: true };
+  for (const { standard, type, value } of RETIREMENTS) {
+    const definition = standardProperty(codeSystem, standard);
+    if (definition?.type === type) return { definition, value };
   }
-  const status = standardProperty(codeSystem, "status");
-  return status?.type === "code"
-    ? { definition: status, value: "retired" }
-    : undefined;
+  for (const { standard, value } of RETIREMENTS) {
+    const definition = STANDARD_PROPERTIES.find((one) => one.code === standard);
+    const taken = codeSystem.property?.some((one) => one.code === standard);
+    if (definition && !taken) return { definition, value, added: true };
+  }
+  return undefined;
+}
+
+/** Whether a concept of the code system can be said to be no longer in use. */
+export function canRetire(codeSystem: CodeSystem): boolean {
+  return retirementOf(codeSystem) !== undefined;
 }
 
 /** Whether `property` is one of the code system's ways to say "no longer in use". */
@@ -544,7 +580,8 @@ export function isRetired(codeSystem: CodeSystem, concept: Concept): boolean {
  * Says the concept at `path` is no longer in use, or that it is again. A code
  * that has been used is not removed: what was recorded with it still means
  * it. It is said with the property the code system has for it (`inactive`, or
- * `status`), and `inactive` is defined first when it has neither.
+ * `status`), and one of them is defined first when it has neither. Where it
+ * cannot be said (`canRetire`), the code system is left as it is.
  */
 export function retireConcept(
   codeSystem: CodeSystem,
@@ -561,15 +598,12 @@ export function retireConcept(
     });
   }
   const how = retirementOf(codeSystem);
-  if (how) {
-    return setConcept(codeSystem, path, {
-      property: withPropertyValue(concept, how.definition, 0, how.value),
-    });
-  }
-  const inactive = STANDARD_PROPERTIES.find((one) => one.code === "inactive");
-  if (!inactive) return codeSystem;
-  return setConcept(addProperty(codeSystem, inactive), path, {
-    property: withPropertyValue(concept, inactive, 0, true),
+  if (!how) return codeSystem;
+  const defined = how.added
+    ? addProperty(codeSystem, how.definition)
+    : codeSystem;
+  return setConcept(defined, path, {
+    property: withPropertyValue(concept, how.definition, 0, how.value),
   });
 }
 

@@ -14,6 +14,7 @@ import React from "react";
 
 import {
   type ConceptRow,
+  isDateTime,
   propertyValues,
   withPropertyValue,
 } from "./codeSystem";
@@ -178,23 +179,13 @@ function Designations({
 
 const INTEGER = /^-?\d+$/;
 const DECIMAL = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
-const DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
-
-/** A date, or a day and a time with its zone, as FHIR writes a dateTime. */
-function dateTime(text: string): boolean {
-  const at = text.indexOf("T");
-  if (at === -1) return DATE.test(text);
-  return DAY.test(text.slice(0, at)) && TIME.test(text.slice(at + 1));
-}
 
 /** Whether what is typed is a value of the type, or nothing: no value. */
 function typed(type: PropertyDefinition["type"], text: string): boolean {
   if (text === "") return true;
   if (type === "integer") return INTEGER.test(text);
   if (type === "decimal") return DECIMAL.test(text);
-  if (type === "dateTime") return dateTime(text);
+  if (type === "dateTime") return isDateTime(text);
   return type !== "code" || !/\s/.test(text);
 }
 
@@ -338,7 +329,7 @@ function PropertyField(props: Readonly<PropertyFieldProps>) {
             }
             title={
               type === "dateTime"
-                ? "A date, or a date and time with its zone: 2026-01-31T09:30:00Z"
+                ? "A year, a month or a day, or a day and a time to the second with its zone: 2026-01-31T09:30:00Z"
                 : undefined
             }
             value={written(value)}
@@ -352,6 +343,14 @@ function PropertyField(props: Readonly<PropertyFieldProps>) {
   );
 }
 
+/** What the button that retires a concept, or takes that back, does. */
+function retireLabel(retired: boolean, retirable: boolean): string {
+  if (retired) return "Say the concept is in use again";
+  return retirable
+    ? "Say the concept is no longer in use: what was recorded with the code still means it"
+    : "A concept is said to be no longer in use with a property coded inactive or status, and this code system uses both codes for something else";
+}
+
 export interface ConceptInspectorProps {
   row: ConceptRow;
   /** The properties the code system defines. */
@@ -360,6 +359,8 @@ export interface ConceptInspectorProps {
   readOnly: boolean;
   /** The code system says the concept is no longer in use. */
   retired: boolean;
+  /** The code system has a way to say a concept is no longer in use. */
+  retirable: boolean;
   onChange: (patch: Partial<Concept>) => void;
   onAddChild: () => void;
   onMove: (move: Move) => void;
@@ -376,6 +377,7 @@ export function ConceptInspector({
   problems,
   readOnly,
   retired,
+  retirable,
   onChange,
   onAddChild,
   onMove,
@@ -425,11 +427,8 @@ export function ConceptInspector({
               <ArrowLeftIcon className="h-4 w-4" />
             </IconButton>
             <IconButton
-              label={
-                retired
-                  ? "Say the concept is in use again"
-                  : "Say the concept is no longer in use: what was recorded with the code still means it"
-              }
+              label={retireLabel(retired, retirable)}
+              disabled={!retired && !retirable}
               onClick={() => onRetire(!retired)}
             >
               {retired ? (

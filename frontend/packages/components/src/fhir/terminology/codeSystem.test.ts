@@ -6,30 +6,32 @@ import {
   addConcept,
   addProperty,
   allExpanded,
+  pathOf,
+  canRetire,
   conceptAt,
   conceptRows,
   countConcepts,
   freeCode,
+  hierarchyProperty,
   importConcepts,
   indentConcept,
+  isDateTime,
+  isRetired,
   keyOf,
   lintCodeSystem,
   moveConcept,
   newCodeSystem,
   outdentConcept,
-  pathOf,
-  propertyUse,
-  propertyValues,
   removeConcept,
   removeProperty,
   reopened,
+  retireConcept,
   revealed,
+  propertyUse,
+  propertyValues,
   setConcept,
   setProperty,
   STANDARD_PROPERTIES,
-  hierarchyProperty,
-  isRetired,
-  retireConcept,
   walk,
   withContent,
   withPropertyValue,
@@ -385,6 +387,91 @@ test("a property is not given the code of another, or none", () => {
     setProperty(base, 1, { code: "wild" }).property?.[1].code,
     "wild",
   );
+});
+
+test("a dateTime is one the server reads", () => {
+  for (const text of [
+    "2026",
+    "2026-01",
+    "2026-01-31",
+    "2026-01-31T09:30:00Z",
+    "2026-01-31T09:30:00.125+05:30",
+    "2026-12-31T23:59:60-14:00",
+  ]) {
+    assert.equal(isDateTime(text), true, text);
+  }
+  for (const text of [
+    "",
+    "0000",
+    "26",
+    "2026-13",
+    "2026-00-10",
+    "2026-01-32",
+    "2026-1-5",
+    // A time is to the second, with its zone, and of a day.
+    "2026-01-31T09:30Z",
+    "2026-01-31T09:30:00",
+    "2026-01T09:30:00Z",
+    "2026-01-31T24:00:00Z",
+    "2026-01-31T09:60:00Z",
+    "2026-01-31T09:30:00+15:00",
+    "2026-01-31T09:30:00Z ",
+  ]) {
+    assert.equal(isDateTime(text), false, text);
+  }
+});
+
+test("a property is not defined under a code the code system uses for another", () => {
+  const INACTIVE = "http://hl7.org/fhir/concept-properties#inactive";
+  const STATUS = "http://hl7.org/fhir/concept-properties#status";
+  const codes = (codeSystem: ReturnType<typeof animals>) =>
+    (codeSystem.property ?? []).map((one) => `${one.code} ${one.uri ?? ""}`);
+
+  // `inactive` is not a boolean here: FHIR's `status` is defined and says it.
+  const coded = addProperty(animals(), { code: "inactive", type: "code" });
+  assert.equal(canRetire(coded), true);
+  const byStatus = retireConcept(coded, [1], true);
+  assert.deepEqual(codes(byStatus), ["inactive ", `status ${STATUS}`]);
+  const bird = conceptAt(byStatus.concept, [1])!;
+  assert.deepEqual(bird.property, [{ code: "status", valueCode: "retired" }]);
+  assert.equal(isRetired(byStatus, bird), true);
+  assert.deepEqual(
+    lintCodeSystem(byStatus).filter((one) =>
+      /Two properties/.test(one.message),
+    ),
+    [],
+  );
+
+  // `inactive` is another property's code, under another URI.
+  const foreign = addProperty(animals(), {
+    code: "inactive",
+    uri: "http://example.org/props#inactive",
+    type: "boolean",
+  });
+  assert.deepEqual(codes(retireConcept(foreign, [1], true)), [
+    "inactive http://example.org/props#inactive",
+    `status ${STATUS}`,
+  ]);
+
+  // `status` is taken and `inactive` is free: FHIR's `inactive` is defined.
+  const stated = addProperty(animals(), {
+    code: "status",
+    uri: "http://example.org/props#status",
+    type: "string",
+  });
+  assert.deepEqual(codes(retireConcept(stated, [1], true)), [
+    "status http://example.org/props#status",
+    `inactive ${INACTIVE}`,
+  ]);
+
+  // Both codes are another property's: there is no way to say it.
+  const both = addProperty(foreign, {
+    code: "status",
+    uri: "http://example.org/props#status",
+    type: "string",
+  });
+  assert.equal(canRetire(both), false);
+  assert.equal(retireConcept(both, [1], true), both);
 });
 
 test("a concept no longer in use is said so with the property the code system has for it", () => {
