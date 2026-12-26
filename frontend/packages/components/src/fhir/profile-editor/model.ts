@@ -571,6 +571,29 @@ function mergeBinding(base: Binding, own: Binding): Binding {
 }
 
 /**
+ * What a profile says of an element's binding once it says `change`: what it
+ * said already (`stated`) with the change, or, where it said nothing, the
+ * strength the base binds with and the change. What `inherited` says beside
+ * that (a description, the name of its value set) is said of the base's value
+ * set and is not made the profile's. Saying only what the base says is saying
+ * nothing: `undefined`.
+ */
+export function withBinding(
+  stated: Binding | undefined,
+  inherited: Binding | undefined,
+  change: Partial<Binding>,
+): Binding | undefined {
+  const next: Binding = {
+    ...stated,
+    strength: stated?.strength ?? inherited?.strength ?? "required",
+    ...change,
+  };
+  if (!next.valueSet) delete next.valueSet;
+  if (!next.description) delete next.description;
+  return inherited && holdsKeys(inherited, next) ? undefined : next;
+}
+
+/**
  * The types a profile states, each with what the base says of that type and the
  * profile does not: that it must be supported, which HL7's publisher keeps too.
  */
@@ -1649,7 +1672,50 @@ function lintDetails(profile: Profile, say: Say): void {
 }
 
 /** A cardinality, or a type, wider than the one the profile found. */
-function lintRange(element: Element, was: Element, say: Say): void {
+/** The type of an element that holds any resource. */
+const ANY_RESOURCE = "Resource";
+
+/**
+ * The type the profile keeps of the type `allowed` of the base, among the types
+ * it leaves the element (`current`): that type, or the resource it narrows
+ * "any resource" to, which is the one type there the base does not name.
+ */
+export function keptType(
+  allowed: ElementType,
+  base: readonly ElementType[],
+  current: readonly ElementType[],
+): ElementType | undefined {
+  const named = current.find((type) => type.code === allowed.code);
+  if (named || allowed.code !== ANY_RESOURCE) return named;
+  return current.find((type) => !base.some((was) => was.code === type.code));
+}
+
+/**
+ * Whether an element the base allows the types `allowed` may be of the type
+ * `name`: one of them, or a resource where the base allows any resource
+ * (`Bundle.entry.resource` narrowed to `Composition`). Until the names of the
+ * resource types are known (`resources` is empty), nothing is said against a
+ * type there.
+ */
+function allowsType(
+  allowed: ReadonlySet<string>,
+  name: string,
+  resources: ReadonlySet<string>,
+): boolean {
+  if (allowed.has(name)) return true;
+  if (!allowed.has(ANY_RESOURCE)) return false;
+  // `DomainResource` is no one resource's type: any that has a narrative.
+  return (
+    resources.size === 0 || resources.has(name) || name === "DomainResource"
+  );
+}
+
+function lintRange(
+  element: Element,
+  was: Element,
+  say: Say,
+  resources: ReadonlySet<string>,
+): void {
   const id = element.id as string;
   const min = element.min ?? 0;
   if (min > maxOf(element.max)) {
@@ -1668,7 +1734,7 @@ function lintRange(element: Element, was: Element, say: Say): void {
   if (!was.type?.length) return;
   const allowed = new Set(was.type.map(typeName));
   for (const type of element.type ?? []) {
-    if (!allowed.has(typeName(type))) {
+    if (!allowsType(allowed, typeName(type), resources)) {
       say("error", `${typeName(type)} is not a type the base allows here.`, id);
     }
   }
@@ -1695,9 +1761,14 @@ function lintInvariants(element: Element, was: Element, say: Say): void {
 }
 
 /** What an element says that a profile may not say of `was`, what it found. */
-function lintElement(element: Element, was: Element, say: Say): void {
+function lintElement(
+  element: Element,
+  was: Element,
+  say: Say,
+  resources: ReadonlySet<string>,
+): void {
   const id = element.id as string;
-  lintRange(element, was, say);
+  lintRange(element, was, say, resources);
   const strength = STRENGTH[element.binding?.strength ?? ""] ?? -1;
   const wasStrength = STRENGTH[was.binding?.strength ?? ""];
   if (wasStrength !== undefined && strength < wasStrength) {
@@ -1756,13 +1827,18 @@ function lintSlices(
   }
 }
 
+const NO_NAMES: ReadonlySet<string> = new Set();
+
 /**
  * What is wrong with a profile as it stands: what it leaves out, and constraints
  * a profile may not make of its base (a profile narrows, it never widens).
+ * `resources` is the names of the resource types, once they are known: an
+ * element that holds any resource may be narrowed to one of them.
  */
 export function lintProfile(
   profile: Profile,
   generated: Generated | undefined,
+  resources: ReadonlySet<string> = NO_NAMES,
 ): Problem[] {
   const problems: Problem[] = [];
   const say: Say = (severity, message, element) =>
@@ -1782,7 +1858,7 @@ export function lintProfile(
       slices.set(holder, [...(slices.get(holder) ?? []), element]);
     }
     const was = generated.inherited.get(id);
-    if (was) lintElement(element, was, say);
+    if (was) lintElement(element, was, say, resources);
   }
   for (const [holder, held] of slices) {
     const element = byId.get(holder);

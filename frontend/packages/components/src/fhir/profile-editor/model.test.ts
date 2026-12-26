@@ -15,6 +15,7 @@ import {
   heldValue,
   holderId,
   isSlice,
+  keptType,
   kindOf,
   lastSegment,
   lintProfile,
@@ -32,6 +33,7 @@ import {
   typeSummary,
   valueKey,
   valueSummary,
+  withBinding,
   withCanonicals,
   withDifferential,
   withIds,
@@ -553,6 +555,83 @@ describe("constraining", () => {
   });
 });
 
+describe("binding", () => {
+  const VALUE_SET = "http://example.org/fhir/ValueSet/my-marital-status";
+  const bind = (...changes: Parameters<typeof withBinding>[2][]) =>
+    patient((d, g) => {
+      const element = find(g, "Patient.maritalStatus");
+      let differential = d;
+      for (const change of changes) {
+        const stated = differential.find((one) => one.id === element.id);
+        differential = constrain(differential, g, element, {
+          binding: withBinding(stated?.binding, element.binding, change),
+        });
+      }
+      return differential;
+    });
+  const stated = (differential: Element[]) =>
+    differential.find((one) => one.id === "Patient.maritalStatus")?.binding;
+
+  test("what the base says of its value set is not made the profile's", () => {
+    const base = find(patient().generated, "Patient.maritalStatus").binding;
+    assert.ok(base?.description && base.extension);
+
+    const { differential, generated } = bind({ valueSet: VALUE_SET });
+    assert.deepEqual(stated(differential), {
+      strength: "extensible",
+      valueSet: VALUE_SET,
+    });
+    assert.deepEqual(find(generated, "Patient.maritalStatus").binding, {
+      strength: "extensible",
+      valueSet: VALUE_SET,
+    });
+  });
+
+  test("a stronger binding to the base's value set states the strength alone", () => {
+    const { differential, generated } = bind({ strength: "required" });
+    assert.deepEqual(stated(differential), { strength: "required" });
+    assert.deepEqual(find(generated, "Patient.maritalStatus").binding, {
+      strength: "required",
+      valueSet: "http://hl7.org/fhir/ValueSet/marital-status",
+    });
+  });
+
+  test("what the profile says already is kept, and its own words", () => {
+    const { differential } = bind(
+      { valueSet: VALUE_SET },
+      { description: "How the registry records it." },
+      { strength: "required" },
+    );
+    assert.deepEqual(stated(differential), {
+      strength: "required",
+      valueSet: VALUE_SET,
+      description: "How the registry records it.",
+    });
+  });
+
+  test("saying what the base says is saying nothing", () => {
+    const { differential } = bind(
+      { strength: "required" },
+      { strength: "extensible" },
+    );
+    assert.equal(stated(differential), undefined);
+    assert.equal(
+      differential.some((one) => one.id === "Patient.maritalStatus"),
+      false,
+    );
+  });
+
+  test("an element the base does not bind is bound as required", () => {
+    assert.deepEqual(
+      withBinding(undefined, undefined, { valueSet: VALUE_SET }),
+      {
+        strength: "required",
+        valueSet: VALUE_SET,
+      },
+    );
+  });
+});
+
 describe("slicing", () => {
   const sliced = () =>
     patient((d, g) => {
@@ -859,6 +938,43 @@ describe("problems", () => {
     ]);
   });
 
+  test("an element that holds any resource may be narrowed to one", () => {
+    const resources = new Set(["Patient", "Organization"]);
+    const contained = (code: string) =>
+      patient((d) => [
+        ...d,
+        {
+          id: "Patient.contained",
+          path: "Patient.contained",
+          type: [{ code }],
+        },
+      ]);
+    const said = ({ profile, generated }: ReturnType<typeof contained>) =>
+      lintProfile(profile, generated, resources).map(
+        (problem) => `${problem.element}: ${problem.message}`,
+      );
+    assert.deepEqual(said(contained("Organization")), []);
+    assert.deepEqual(said(contained("DomainResource")), []);
+    assert.deepEqual(said(contained("HumanName")), [
+      "Patient.contained: HumanName is not a type the base allows here.",
+    ]);
+    // Nothing is said against a type until the resource types are known.
+    const unknown = contained("HumanName");
+    assert.deepEqual(lintProfile(unknown.profile, unknown.generated), []);
+    // Another type is narrowed to itself alone.
+    const active = patient((d) => [
+      ...d,
+      {
+        id: "Patient.active",
+        path: "Patient.active",
+        type: [{ code: "Patient" }],
+      },
+    ]);
+    assert.deepEqual(said(active), [
+      "Patient.active: Patient is not a type the base allows here.",
+    ]);
+  });
+
   test("slices need a way to be told apart, and room", () => {
     const { profile, generated } = patient((d, g) => {
       const telecom = find(g, "Patient.telecom");
@@ -906,6 +1022,23 @@ const required = { extension: [{ url: SUPPORT, valueBoolean: true }] };
 
 describe("the types of an element", () => {
   const US = "http://hl7.org/fhir/us/core/StructureDefinition/";
+
+  test("the resource a profile narrows any resource to is the type it keeps", () => {
+    const any: ElementType = { code: "Resource" };
+    const composition: ElementType = {
+      code: "Composition",
+      profile: [
+        "http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips",
+      ],
+    };
+    assert.equal(keptType(any, [any], [composition]), composition);
+    assert.equal(keptType(any, [any], [any]), any);
+    // Of a choice, only what the base does not name is the narrowed resource.
+    const text: ElementType = { code: "string" };
+    assert.equal(keptType(any, [text, any], [text]), undefined);
+    assert.equal(keptType(any, [text, any], [text, composition]), composition);
+    assert.equal(keptType(text, [text, any], [composition]), undefined);
+  });
   const reference: ElementType = {
     code: "Reference",
     targetProfile: [`${US}us-core-patient`, `${CORE}Group`, `${CORE}Device`],

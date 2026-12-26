@@ -8,7 +8,13 @@ import React, { useState } from "react";
 
 import { FHIRPathEditor } from "../fhirpath/FHIRPathEditor";
 import { CanonicalInput, CommitInput, useEditing } from "./controls";
-import { cardinality, maxOf, resetElement, typeName } from "./model";
+import {
+  cardinality,
+  maxOf,
+  resetElement,
+  typeName,
+  withBinding,
+} from "./model";
 import { MatchSection, SliceSection, SlicingSection } from "./SlicingSection";
 import { TypeSection } from "./TypeSection";
 import type { Binding, BindingStrength, Invariant, Problem } from "./types";
@@ -128,7 +134,7 @@ const BINDABLE = new Set([
 ]);
 
 function BindingSection() {
-  const { element, inherited, set, readOnly } = useEditing();
+  const { element, inherited, stated, set, readOnly } = useEditing();
   const binding = element.binding;
   const [adding, setAdding] = useState(false);
   const bindable =
@@ -141,17 +147,10 @@ function BindingSection() {
     (strength) => strength.value === inherited.binding?.strength,
   );
   const strengths = least === -1 ? STRENGTHS : STRENGTHS.slice(0, least + 1);
-  const update = (change: Partial<Binding>) => {
-    // What has no field here (an additional binding, say) stays as it is.
-    const next: Binding = {
-      ...binding,
-      strength: binding?.strength ?? "required",
-      ...change,
-    };
-    if (!next.valueSet) delete next.valueSet;
-    if (!next.description) delete next.description;
-    set({ binding: next });
-  };
+  // What the profile says with no field here (an additional binding, say)
+  // stays as it is; what the base says of its own value set stays the base's.
+  const update = (change: Partial<Binding>) =>
+    set({ binding: withBinding(stated?.binding, inherited.binding, change) });
 
   if (!binding && !adding) {
     return (

@@ -390,7 +390,12 @@ export function ProfileEditor({
 
   const tree = useTree(profile.id, generated, loaded);
   const [pane, setPane] = useState<Pane>("element");
-  const { problems, byElement } = useProblems(profile, generated);
+  const types = useTypeNames(fhirVersion);
+  const { problems, byElement } = useProblems(
+    profile,
+    generated,
+    types.resources,
+  );
 
   const { reveal: show } = tree;
   const reveal = useCallback(
@@ -444,7 +449,6 @@ export function ProfileEditor({
     [profile, generated, constraint],
   );
   const validation = useValidation(draft, examples, server.validate);
-  const types = useTypeNames(fhirVersion);
 
   const unavailable =
     baseMissing !== undefined && loaded.unavailable.has(baseMissing);

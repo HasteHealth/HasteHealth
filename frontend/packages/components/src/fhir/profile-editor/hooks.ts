@@ -356,9 +356,10 @@ export function useSnapshotWriter(
 export function useProblems(
   profile: Profile,
   generated: Generated | undefined,
+  resources: ReadonlySet<string>,
 ): { problems: Problem[]; byElement: ReadonlyMap<string, Problem[]> } {
   return useMemo(() => {
-    const problems = lintProfile(profile, generated);
+    const problems = lintProfile(profile, generated, resources);
     const byElement = new Map<string, Problem[]>();
     for (const problem of problems) {
       if (!problem.element) continue;
@@ -368,7 +369,7 @@ export function useProblems(
       ]);
     }
     return { problems, byElement };
-  }, [profile, generated]);
+  }, [profile, generated, resources]);
 }
 
 export type Show = NonNullable<RowOptions["show"]>;

@@ -11,6 +11,7 @@ import { CanonicalInput, useEditing } from "./controls";
 import {
   type CanonicalList,
   isSlice,
+  keptType,
   typeMustSupport,
   typeName,
   withCanonicals,
@@ -464,11 +465,12 @@ export function TypeSection() {
   if (allowed.length === 0) return null;
 
   const choice = allowed.length > 1;
-  const has = (code: string) => current.some((type) => type.code === code);
+  // Where the base allows any resource, the profile may keep one resource's type.
+  const keptOf = (type: ElementType) => keptType(type, allowed, current);
   const toggle = (code: string) => {
     const next = allowed
-      .filter((type) => (type.code === code ? !has(code) : has(type.code)))
-      .map((type) => current.find((kept) => kept.code === type.code) ?? type);
+      .filter((type) => (type.code === code) !== (keptOf(type) !== undefined))
+      .map((type) => keptOf(type) ?? type);
     if (next.length > 0) set({ type: next });
   };
   const update = (code: string, next: ElementType) =>
@@ -487,7 +489,8 @@ export function TypeSection() {
     >
       <div className="flex flex-col gap-3">
         {allowed.map((type) => {
-          const kept = current.find((other) => other.code === type.code);
+          const kept = keptOf(type);
+          const narrowed = kept !== undefined && kept.code !== type.code;
           const supported = kept !== undefined && typeMustSupport(kept);
           return (
             <div key={type.code} className="flex flex-col gap-2">
@@ -509,7 +512,7 @@ export function TypeSection() {
                       on={supported}
                       of={type.code}
                       onChange={(on) =>
-                        update(type.code, withTypeMustSupport(kept, on))
+                        update(kept.code, withTypeMustSupport(kept, on))
                       }
                     />
                   )}
@@ -524,7 +527,13 @@ export function TypeSection() {
                 </div>
               ) : (
                 <span className="font-mono text-xs text-ink">
-                  {typeName(type)}
+                  {typeName(kept ?? type)}
+                </span>
+              )}
+              {narrowed && (
+                <span className="text-xs text-ink-muted">
+                  The base allows any resource here: the profile allows this
+                  one.
                 </span>
               )}
               {kept && (
@@ -535,9 +544,10 @@ export function TypeSection() {
                   })}
                 >
                   <TypeConstraints
-                    allowed={type}
+                    // A resource the profile narrows to is held to nothing by the base.
+                    allowed={narrowed ? { code: kept.code } : type}
                     kept={kept}
-                    onChange={(next) => update(type.code, next)}
+                    onChange={(next) => update(kept.code, next)}
                   />
                 </div>
               )}
