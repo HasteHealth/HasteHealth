@@ -5,9 +5,11 @@
 //!    Per-resource failures are caught here and reported against that
 //!    resource.
 //! 2. **Write**: one set-based statement per table for the whole batch, in a
-//!    single transaction (~15 statements for 1000 resources). Postgres aborts
-//!    the transaction on any error, so a failure here fails the batch and the
-//!    worker retries it.
+//!    single transaction (~15 statements for 1000 resources). Every statement
+//!    binds an array a column, so its text is the same whatever the batch
+//!    holds: Postgres parses it once a connection, and a batch has no limit
+//!    of rows. Postgres aborts the transaction on any error, so a failure
+//!    here fails the batch and the worker retries it.
 //!
 //! A resource's anchor row holds the sequence it was last written at, and is
 //! only written at that sequence or a later one. A delete keeps the row and
@@ -45,23 +47,24 @@ use crate::{
     project_parameters::indexed_with,
 };
 
-/// Postgres's bind limit per statement. Only the `VALUES` inserts can reach
-/// it; the `unnest` inserts bind a fixed number of arrays.
-const MAX_BIND_PARAMS: usize = 65535;
-
 /// `res_key, scope`, before a type table's generated columns.
-const TYPE_TABLE_FIXED_COLUMNS: usize = 2;
+const TYPE_TABLE_FIXED_COLUMNS: [&str; 2] = ["res_key", "scope"];
 
-/// The anchor's fixed columns, before its generated ones. `res_key` is
-/// allocated by the table, and [`DELETED_AT`] is set by a delete alone.
-const ANCHOR_FIXED_COLUMNS: [&str; 6] = [
-    "tenant",
-    "project",
-    "resource_type",
-    "resource_id",
-    "version_id",
-    "sequence",
+/// The anchor's fixed columns, before its generated ones, each with the type
+/// of the array its values are bound as. `res_key` is allocated by the
+/// table, and [`DELETED_AT`] is set by a delete alone.
+const ANCHOR_FIXED_COLUMNS: [(&str, &str); 6] = [
+    ("tenant", "text"),
+    ("project", "text"),
+    ("resource_type", "text"),
+    ("resource_id", "text"),
+    ("version_id", "text"),
+    ("sequence", "int8"),
 ];
+
+/// Whether a row of the anchor's upsert is a delete: bound after the fixed
+/// columns, and what [`DELETED_AT`] is set from.
+const ANCHOR_IS_DELETE: &str = "is_delete";
 
 /// Leading columns of every shared-table insert, bound as `$1`, `$2`.
 const SHARED_KEY_COLUMNS: [&str; 2] = ["res_key", "param_identity"];
@@ -1178,23 +1181,80 @@ async fn upsert_anchors(
     schema_registry: &SchemaRegistry,
     converted: &[Converted],
 ) -> Result<HashMap<ResourceKey, AnchorKey>, OperationOutcomeError> {
-    let mut anchors = HashMap::with_capacity(converted.len());
     if converted.is_empty() {
-        return Ok(anchors);
+        return Ok(HashMap::new());
     }
 
     let anchor = &schema_registry.anchor;
-    // The fixed columns, whether the row is a delete, the generated columns.
-    let per_row = ANCHOR_FIXED_COLUMNS.len() + 1 + anchor.columns.len();
-    let deleted: Vec<Option<ColumnValue>> = anchor.columns.iter().map(|_| None).collect();
+    let key = |of: fn(&ResourceKey) -> &String| -> Vec<&str> {
+        converted
+            .iter()
+            .map(|entry| of(&entry.key).as_str())
+            .collect()
+    };
+    let rows: Vec<Option<&[Option<ColumnValue>]>> = converted
+        .iter()
+        .map(|entry| {
+            entry
+                .write
+                .as_ref()
+                .map(|write| write.anchor_row.as_slice())
+        })
+        .collect();
 
-    let column_list = anchor.columns.iter().fold(
-        format!("{}, {DELETED_AT}", ANCHOR_FIXED_COLUMNS.join(", ")),
-        |mut list, column| {
-            let _ = write!(list, ", \"{}\"", column.name);
-            list
-        },
-    );
+    let query = sqlx::query(AssertSqlSafe(anchor_upsert_sql(anchor)))
+        .bind(key(|key| &key.tenant))
+        .bind(key(|key| &key.project))
+        .bind(key(|key| &key.resource_type))
+        .bind(key(|key| &key.resource_id))
+        .bind(
+            converted
+                .iter()
+                .map(|entry| entry.version_id.as_str())
+                .collect::<Vec<_>>(),
+        )
+        .bind(
+            converted
+                .iter()
+                .map(|entry| entry.sequence)
+                .collect::<Vec<_>>(),
+        )
+        .bind(
+            converted
+                .iter()
+                .map(|entry| entry.write.is_none())
+                .collect::<Vec<_>>(),
+        );
+
+    let rows = bind_column_arrays(query, &anchor.columns, &rows)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(|e| {
+            write_error(
+                &format!("Failed to upsert anchor rows into {}", anchor.table_name),
+                e,
+            )
+        })?;
+
+    Ok(rows.iter().map(anchor_entry).collect())
+}
+
+/// The anchor's upsert: a row for each element of the arrays bound, the
+/// fixed columns' first, then whether the row is a delete, then the
+/// generated columns'. [`DELETED_AT`] of a delete is the time the
+/// transaction began.
+fn anchor_upsert_sql(anchor: &ResourceTypeSchema) -> String {
+    let fixed = ANCHOR_FIXED_COLUMNS.map(|(name, _)| name).join(", ");
+    let generated = quoted_columns(&anchor.columns);
+    let arrays = ANCHOR_FIXED_COLUMNS
+        .iter()
+        .map(|(_, sql_type)| *sql_type)
+        .chain(["bool"])
+        .chain(anchor.columns.iter().map(|column| array_type(column)))
+        .enumerate()
+        .map(|(at, sql_type)| format!("${}::{sql_type}[]", at + 1))
+        .collect::<Vec<_>>()
+        .join(", ");
     let updates = anchor.columns.iter().fold(
         format!(
             "version_id = EXCLUDED.version_id, sequence = EXCLUDED.sequence, \
@@ -1206,69 +1266,35 @@ async fn upsert_anchors(
         },
     );
 
-    for chunk in converted.chunks((MAX_BIND_PARAMS / per_row).max(1)) {
-        let sql = format!(
-            "INSERT INTO {table} ({column_list}) VALUES {values} \
-             ON CONFLICT (tenant, project, resource_type, resource_id) DO UPDATE SET {updates} \
-             WHERE {table}.sequence <= EXCLUDED.sequence \
-             RETURNING tenant, project, resource_type, resource_id, res_key, \
-                 (xmax = 0) AS inserted",
-            table = anchor.table_name,
-            values = anchor_values(chunk.len(), per_row),
-        );
-
-        let query = chunk
-            .iter()
-            .fold(sqlx::query(AssertSqlSafe(sql)), |query, entry| {
-                let query = query
-                    .bind(&entry.key.tenant)
-                    .bind(&entry.key.project)
-                    .bind(&entry.key.resource_type)
-                    .bind(&entry.key.resource_id)
-                    .bind(&entry.version_id)
-                    .bind(entry.sequence)
-                    .bind(entry.write.is_none());
-                let row = entry
-                    .write
-                    .as_ref()
-                    .map_or(&deleted, |write| &write.anchor_row);
-                bind_columns(query, row, &anchor.columns)
-            });
-
-        let rows = query.fetch_all(&mut *conn).await.map_err(|e| {
-            write_error(
-                &format!("Failed to upsert anchor rows into {}", anchor.table_name),
-                e,
-            )
-        })?;
-
-        anchors.extend(rows.iter().map(anchor_entry));
-    }
-
-    Ok(anchors)
+    format!(
+        "INSERT INTO {table} ({fixed}, {DELETED_AT}{generated}) \
+         SELECT {fixed}, CASE WHEN {ANCHOR_IS_DELETE} THEN now() END{generated} \
+         FROM unnest({arrays}) AS batch ({fixed}, {ANCHOR_IS_DELETE}{generated}) \
+         ON CONFLICT (tenant, project, resource_type, resource_id) DO UPDATE SET {updates} \
+         WHERE {table}.sequence <= EXCLUDED.sequence \
+         RETURNING tenant, project, resource_type, resource_id, res_key, \
+             (xmax = 0) AS inserted",
+        table = anchor.table_name,
+    )
 }
 
-/// [`values_clause`] for the anchor: the placeholder after the fixed columns
-/// is whether the row is a delete, and [`DELETED_AT`] is then the time the
-/// transaction began.
-fn anchor_values(rows: usize, per_row: usize) -> String {
-    let deleted = ANCHOR_FIXED_COLUMNS.len();
-    (0..rows).fold(String::new(), |values, row| {
-        let separator = if row > 0 { ", " } else { "" };
-        let values = (0..per_row).fold(values + separator + "(", |mut values, offset| {
-            if offset > 0 {
-                values.push_str(", ");
-            }
-            let placeholder = row * per_row + offset + 1;
-            let _ = if offset == deleted {
-                write!(values, "CASE WHEN ${placeholder} THEN now() END")
-            } else {
-                write!(values, "${placeholder}")
-            };
-            values
-        });
-        values + ")"
+/// `, "a", "b"`: the generated columns after a statement's fixed ones.
+/// Column names are `[a-z0-9_]` (see `code_to_column_base`); no escaping
+/// needed.
+fn quoted_columns(columns: &[ColumnDef]) -> String {
+    columns.iter().fold(String::new(), |mut list, column| {
+        let _ = write!(list, ", \"{}\"", column.name);
+        list
     })
+}
+
+/// The element type of the array a column's values are bound as.
+const fn array_type(column: &ColumnDef) -> &'static str {
+    match column.column_type {
+        ColumnType::Text | ColumnType::ExactText => "text",
+        ColumnType::BigInt => "int8",
+        ColumnType::Double => "float8",
+    }
 }
 
 fn anchor_entry(row: &PgRow) -> (ResourceKey, AnchorKey) {
@@ -1338,41 +1364,66 @@ async fn delete_by_res_key(
     Ok(())
 }
 
-/// Binds one row's column values in schema order. A missing value is still
-/// bound as a typed NULL so Postgres can infer the parameter type.
-fn bind_columns<'q>(
+/// Binds an array for each of `columns`, in schema order: the column's value
+/// in every one of `rows`, each a row's slots (`None`: a row with no
+/// values). A value of another type than its column's is not one the
+/// converter lays out, and is bound as none.
+fn bind_column_arrays<'q>(
     query: PgQuery<'q>,
-    slots: &'q [Option<ColumnValue>],
     columns: &[ColumnDef],
+    rows: &[Option<&'q [Option<ColumnValue>]>],
 ) -> PgQuery<'q> {
-    slots
+    columns
         .iter()
-        .zip(columns)
-        .fold(query, |query, (slot, column)| match slot {
-            Some(ColumnValue::Text(value)) => query.bind(value),
-            Some(ColumnValue::BigInt(value)) => query.bind(*value),
-            Some(ColumnValue::Double(value)) => query.bind(*value),
-            None => match column.column_type {
-                ColumnType::Text | ColumnType::ExactText => query.bind(None::<String>),
-                ColumnType::BigInt => query.bind(None::<i64>),
-                ColumnType::Double => query.bind(None::<f64>),
-            },
+        .enumerate()
+        .fold(query, |query, (at, column)| {
+            let slots = rows.iter().map(|row| row.and_then(|row| row[at].as_ref()));
+            match column.column_type {
+                ColumnType::Text | ColumnType::ExactText => query.bind(
+                    slots
+                        .map(|slot| match slot {
+                            Some(ColumnValue::Text(value)) => Some(value.as_str()),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                ColumnType::BigInt => query.bind(
+                    slots
+                        .map(|slot| match slot {
+                            Some(ColumnValue::BigInt(value)) => Some(*value),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                ColumnType::Double => query.bind(
+                    slots
+                        .map(|slot| match slot {
+                            Some(ColumnValue::Double(value)) => Some(*value),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+            }
         })
 }
 
-/// `($1, $2, ...), ($n, ...)` for a multi-row `VALUES`.
-fn values_clause(rows: usize, per_row: usize) -> String {
-    (0..rows).fold(String::new(), |values, row| {
-        let separator = if row > 0 { ", " } else { "" };
-        let values = (0..per_row).fold(values + separator + "(", |mut values, offset| {
-            if offset > 0 {
-                values.push_str(", ");
-            }
-            let _ = write!(values, "${}", row * per_row + offset + 1);
-            values
-        });
-        values + ")"
-    })
+/// A type table's insert: a row for each element of the arrays bound,
+/// `res_key` and `scope` first.
+fn type_insert_sql(schema: &ResourceTypeSchema) -> String {
+    let arrays = ["int8", "int8"]
+        .into_iter()
+        .chain(schema.columns.iter().map(|column| array_type(column)))
+        .enumerate()
+        .map(|(at, sql_type)| format!("${}::{sql_type}[]", at + 1))
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    format!(
+        "INSERT INTO {} ({}{}) SELECT * FROM unnest({arrays})",
+        schema.table_name,
+        TYPE_TABLE_FIXED_COLUMNS.join(", "),
+        quoted_columns(&schema.columns),
+    )
 }
 
 async fn insert_type_rows(
@@ -1380,35 +1431,20 @@ async fn insert_type_rows(
     schema: &ResourceTypeSchema,
     rows: &[TypeRow<'_>],
 ) -> Result<(), OperationOutcomeError> {
-    let per_row = TYPE_TABLE_FIXED_COLUMNS + schema.columns.len();
-    // Column names are `[a-z0-9_]` (see `code_to_column_base`); no escaping
-    // needed.
-    let column_list =
-        schema
-            .columns
-            .iter()
-            .fold(String::from("res_key, scope"), |mut list, column| {
-                let _ = write!(list, ", \"{}\"", column.name);
-                list
-            });
-
-    for chunk in rows.chunks((MAX_BIND_PARAMS / per_row).max(1)) {
-        let sql = format!(
-            "INSERT INTO {} ({column_list}) VALUES {}",
-            schema.table_name,
-            values_clause(chunk.len(), per_row),
+    let slots: Vec<Option<&[Option<ColumnValue>]>> =
+        rows.iter().map(|row| Some(row.slots)).collect();
+    let query = sqlx::query(AssertSqlSafe(type_insert_sql(schema)))
+        .bind(rows.iter().map(|row| row.res_key).collect::<Vec<_>>())
+        .bind(
+            rows.iter()
+                .map(|row| keys::scope_key(&row.key.tenant, &row.key.project))
+                .collect::<Vec<_>>(),
         );
 
-        let query = chunk
-            .iter()
-            .fold(sqlx::query(AssertSqlSafe(sql)), |query, row| {
-                let query = query
-                    .bind(row.res_key)
-                    .bind(keys::scope_key(&row.key.tenant, &row.key.project));
-                bind_columns(query, row.slots, &schema.columns)
-            });
-
-        query.execute(&mut *conn).await.map_err(|e| {
+    bind_column_arrays(query, &schema.columns, &slots)
+        .execute(&mut *conn)
+        .await
+        .map_err(|e| {
             write_error(
                 &format!(
                     "Failed to insert system search columns into {}",
@@ -1417,7 +1453,6 @@ async fn insert_type_rows(
                 e,
             )
         })?;
-    }
 
     Ok(())
 }
@@ -1490,6 +1525,68 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The anchor's upsert and a type table's insert name their table's
+    /// columns and bind an array for each, at the column's type. Their text
+    /// does not depend on the batch, so Postgres parses each once.
+    #[test]
+    fn the_anchor_and_type_statements_bind_an_array_for_each_column() {
+        let registry = crate::pg_search::schema_registry(FHIRRelease::R4);
+        let quoted = |schema: &ResourceTypeSchema| -> Vec<String> {
+            schema
+                .columns
+                .iter()
+                .map(|column| format!("\"{}\"", column.name))
+                .collect()
+        };
+        let binds = |sql: &str, at: usize, sql_type: &str| {
+            sql.matches(&format!("${at}::{sql_type}[]")).count() == 1
+        };
+
+        for schema in registry.schemas.values() {
+            let sql = type_insert_sql(schema);
+            let fixed = TYPE_TABLE_FIXED_COLUMNS.map(str::to_string);
+            assert_eq!(
+                inserted_columns(&sql),
+                [fixed.as_slice(), &quoted(schema)].concat(),
+                "{}",
+                schema.table_name
+            );
+            assert!(binds(&sql, 1, "int8") && binds(&sql, 2, "int8"));
+            for (at, column) in schema.columns.iter().enumerate() {
+                assert!(
+                    binds(&sql, at + fixed.len() + 1, array_type(column)),
+                    "{}: {}",
+                    schema.table_name,
+                    column.name
+                );
+            }
+            assert!(!sql.contains(&format!("${}", schema.columns.len() + fixed.len() + 1)));
+        }
+
+        let anchor = &registry.anchor;
+        let sql = anchor_upsert_sql(anchor);
+        let fixed: Vec<String> = ANCHOR_FIXED_COLUMNS
+            .iter()
+            .map(|(name, _)| (*name).to_string())
+            .collect();
+        assert_eq!(
+            inserted_columns(&sql),
+            [fixed.as_slice(), &[DELETED_AT.to_string()], &quoted(anchor)].concat()
+        );
+        for (at, (_, sql_type)) in ANCHOR_FIXED_COLUMNS.iter().enumerate() {
+            assert!(binds(&sql, at + 1, sql_type));
+        }
+        assert!(binds(&sql, fixed.len() + 1, "bool"));
+        for (at, column) in anchor.columns.iter().enumerate() {
+            assert!(
+                binds(&sql, at + fixed.len() + 2, array_type(column)),
+                "{}",
+                column.name
+            );
+        }
+        assert!(!sql.contains(&format!("${}", anchor.columns.len() + fixed.len() + 2)));
     }
 
     #[tokio::test(flavor = "multi_thread")]
