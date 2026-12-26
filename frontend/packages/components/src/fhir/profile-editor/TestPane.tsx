@@ -155,6 +155,8 @@ export interface TestPaneProps {
   validation: ValidationState;
   /** There is a server to validate with. */
   available: boolean;
+  /** The profile is of a resource type: only then can test data be of it. */
+  ofResource: boolean;
   selected: string | undefined;
   onSelect: (id: string | undefined) => void;
   /** Shows the element a finding names. */
@@ -169,6 +171,7 @@ export function TestPane({
   onChange,
   validation,
   available,
+  ofResource,
   selected,
   onSelect,
   onElement,
@@ -214,7 +217,14 @@ export function TestPane({
 
   return (
     <div className="flex flex-col gap-3">
-      {!available && (
+      {!ofResource && (
+        <Note tone="warning">
+          Test data is a resource, and <span className="font-mono">{type}</span>{" "}
+          is not a resource type: only a profile of one is checked against test
+          data. Examples are kept but not checked.
+        </Note>
+      )}
+      {ofResource && !available && (
         <Note tone="warning">
           There is no server to validate with, so the examples are kept but not
           checked.
