@@ -367,7 +367,8 @@ function Filters({
           <TextInput
             mono
             aria-label="Value"
-            list={TAKES_A_CODE.has(filter.op) ? codes : undefined}
+            // Each filter's own list: the codes that match what it holds.
+            list={TAKES_A_CODE.has(filter.op) ? `${codes}-${index}` : undefined}
             disabled={readOnly}
             value={filter.value}
             placeholder={OPERATORS[filter.op]?.value ?? "value"}
@@ -375,7 +376,7 @@ function Filters({
             className="min-w-0 flex-1 placeholder:font-sans"
           />
           {TAKES_A_CODE.has(filter.op) && (
-            <datalist id={codes}>
+            <datalist id={`${codes}-${index}`}>
               {suggestions(known, filter.value).map((concept) => (
                 <option key={concept.code} value={concept.code}>
                   {concept.display}
