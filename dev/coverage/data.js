@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798324655007,
+  "lastUpdate": 1798327111232,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5610,6 +5610,36 @@ window.BENCHMARK_DATA = {
             "value": 57.5,
             "unit": "%",
             "extra": "50474 of 87791 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "628bfceab487ccc4bcf6ca065c1d331c863e8a1c",
+          "message": "CPU Thread for extraction from IO pool (#1796)",
+          "timestamp": "2026-12-26T17:03:35-06:00",
+          "tree_id": "58a3c308a5c1b492781415cd19f093d2d601c7d4",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/628bfceab487ccc4bcf6ca065c1d331c863e8a1c"
+        },
+        "date": 1798327109802,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57.6,
+            "unit": "%",
+            "extra": "50632 of 87952 lines"
           }
         ]
       }
