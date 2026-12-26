@@ -7,7 +7,9 @@
  */
 import "./AccessPolicyV2";
 import "./AccessPolicyV3";
+import "./CodeSystem";
 import "./OperationDefinition";
+import "./ValueSet";
 import "./ViewDefinition";
 
 export { typeTemplate } from "./templates";
