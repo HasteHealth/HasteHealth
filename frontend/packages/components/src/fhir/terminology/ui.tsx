@@ -1,6 +1,6 @@
 /** Small pieces the terminology editors' panes share. */
 import classNames from "classnames";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 import { TextInput } from "../access-policy-v3/ui";
 import { useRemaining } from "./hooks";
@@ -62,14 +62,17 @@ export function DraftInput({
     valid?: (text: string) => boolean;
   }
 >) {
-  const [text, setText] = useState(value);
-  const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!focused) setText(value);
-  }, [value, focused]);
+  // What is typed and not taken yet. With none the field shows the value, so
+  // text that was taken is not taken again for what the value has become: on
+  // Enter the field keeps the focus, and may hold another value after it (the
+  // next one, when the text took this one away).
+  const [draft, setDraft] = useState<string>();
+  const text = draft ?? value;
   const refused = text !== value && !valid(text);
   const commit = () => {
-    if (text !== value && !refused) onCommit(text);
+    if (refused) return;
+    setDraft(undefined);
+    if (text !== value) onCommit(text);
   };
 
   return (
@@ -77,19 +80,18 @@ export function DraftInput({
       {...props}
       value={text}
       aria-invalid={refused || undefined}
-      onFocus={() => setFocused(true)}
       onBlur={() => {
         commit();
-        setFocused(false);
-        if (refused) setText(value);
+        // What was refused is not kept.
+        setDraft(undefined);
       }}
       onKeyDown={(event) => {
         // Enter that ends a composition is not the end of the value.
         if (event.nativeEvent.isComposing) return;
         if (event.key === "Enter") commit();
-        if (event.key === "Escape") setText(value);
+        if (event.key === "Escape") setDraft(undefined);
       }}
-      onChange={(event) => setText(event.target.value)}
+      onChange={(event) => setDraft(event.target.value)}
       className={classNames(className, {
         "border-error focus:border-error focus:ring-error": refused,
       })}
