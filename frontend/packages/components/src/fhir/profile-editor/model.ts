@@ -1977,6 +1977,18 @@ export function kindOf(
   return /^[a-z]/.test(type) ? "primitive-type" : "complex-type";
 }
 
+/**
+ * Whether the profile is of a resource type, by the names of the resource
+ * types once they are known and by what the profile says it is until then.
+ * Test data is a resource: only such a profile can be validated with it.
+ */
+export function isOfResource(
+  profile: Profile,
+  resources: ReadonlySet<string>,
+): boolean {
+  return (kindOf(profile.type ?? "", resources) ?? profile.kind) === "resource";
+}
+
 /** A profile of `type` that constrains nothing yet. */
 export function newProfile(type = "Patient", fhirVersion?: string): Profile {
   return {

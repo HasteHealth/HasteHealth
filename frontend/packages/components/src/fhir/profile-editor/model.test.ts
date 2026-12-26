@@ -14,6 +14,7 @@ import {
   generateSnapshot,
   heldValue,
   holderId,
+  isOfResource,
   isSlice,
   keptType,
   kindOf,
@@ -1302,6 +1303,31 @@ describe("what tells a slice apart", () => {
 });
 
 describe("what a profile is of", () => {
+  test("only a profile of a resource type is one test data can be of", () => {
+    const resources = new Set(["Patient", "Observation"]);
+    const of = (type: string, kind: string) =>
+      ({ ...newProfile(type), kind }) as Profile;
+    assert.equal(isOfResource(of("Patient", "resource"), resources), true);
+    assert.equal(
+      isOfResource(of("Extension", "complex-type"), resources),
+      false,
+    );
+    assert.equal(
+      isOfResource(of("HumanName", "complex-type"), resources),
+      false,
+    );
+    // The names of the resource types say it, whatever the profile says it is.
+    assert.equal(isOfResource(of("Extension", "resource"), resources), false);
+    assert.equal(
+      isOfResource(of("Observation", "complex-type"), resources),
+      true,
+    );
+    // Until they are known, the profile's own word is taken.
+    const unknown = new Set<string>();
+    assert.equal(isOfResource(of("Patient", "resource"), unknown), true);
+    assert.equal(isOfResource(of("Extension", "complex-type"), unknown), false);
+  });
+
   test("another base of the same type keeps what is said and not the snapshot", () => {
     const { profile } = patient((d, g) =>
       constrain(d, g, find(g, "Patient.gender"), { min: 1 }),

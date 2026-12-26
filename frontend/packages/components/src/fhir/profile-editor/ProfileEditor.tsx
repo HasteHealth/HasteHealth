@@ -33,7 +33,7 @@ import {
   useTree,
   useValidation,
 } from "./hooks";
-import { constrain, isSlice, withDifferential } from "./model";
+import { constrain, isSlice, withDifferential, isOfResource } from "./model";
 import { HTTPClient, useServer, useTypeNames } from "./server";
 import { TestPane } from "./TestPane";
 import type { Element, Generated, Problem, Profile, Row } from "./types";
@@ -444,9 +444,15 @@ export function ProfileEditor({
     onExamplesChange?.(next);
   };
   const [example, setExample] = useState<string>();
+  // Test data is a resource, so the definition of an extension or of a data
+  // type has none to be validated with.
+  const ofResource = isOfResource(profile, types.resources);
   const draft = useMemo(
-    () => (generated && constraint ? draftOf(profile, generated) : undefined),
-    [profile, generated, constraint],
+    () =>
+      generated && constraint && ofResource
+        ? draftOf(profile, generated)
+        : undefined,
+    [profile, generated, constraint, ofResource],
   );
   const validation = useValidation(draft, examples, server.validate);
 
@@ -592,6 +598,7 @@ export function ProfileEditor({
                 onChange={setExamples}
                 validation={validation}
                 available={server.validate !== undefined && draft !== undefined}
+                ofResource={ofResource}
                 selected={example}
                 onSelect={setExample}
                 onElement={reveal}
