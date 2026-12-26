@@ -58,6 +58,7 @@ impl<B: Backend> Operations<B> {
             Box::new(custom_operations::endpoint_metadata_op()),
             Box::new(custom_operations::idp_registration_info_op()),
             Box::new(custom_operations::evaluate_policy_op()),
+            Box::new(custom_operations::validate_resource_op()),
             Box::new(custom_operations::r4::valueset_validate_code_op()),
             Box::new(custom_operations::hl7v2_parse_op()),
             Box::new(custom_operations::indexing_errors_op()),
