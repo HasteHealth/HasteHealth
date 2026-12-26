@@ -82,8 +82,9 @@ export interface Support {
 }
 
 /**
- * Asks the server, once, whether its expansion applies filters and exclusions,
- * so that the preview can say when it shows more than the rules select.
+ * Asks the server, once, whether its expansion applies filters, exclusions and
+ * rules that name both a code system and value sets, so that the preview can
+ * say when it shows more than the rules select.
  */
 export function useSupport(expand: TerminologyServer["expand"]): Support {
   const [support, setSupport] = useState<Support>({});

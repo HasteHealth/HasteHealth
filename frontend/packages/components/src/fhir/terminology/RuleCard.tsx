@@ -651,9 +651,9 @@ function SystemRule({
           />
           {support.intersections === false && (
             <Note tone="warning">
-              This server lists every code of these value sets for this rule,
-              whatever its code system: the preview shows more than the rule
-              selects.
+              This server does not take only the codes that are in both this
+              rule's code system and these value sets: the preview shows more
+              than the rule selects.
             </Note>
           )}
         </div>

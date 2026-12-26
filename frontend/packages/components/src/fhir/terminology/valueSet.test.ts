@@ -361,7 +361,7 @@ test("the code systems of a value set are each named once", () => {
   assert.deepEqual(systemsOf(newValueSet()), []);
 });
 
-test("a probe shows a server applies filters or exclusions by the code it leaves out", () => {
+test("the expansion of a probe shows what a server applies", () => {
   const all = ["male", "female", "other", "unknown"].map((code) => ({
     code,
     depth: 0,
@@ -378,9 +378,21 @@ test("a probe shows a server applies filters or exclusions by the code it leaves
   );
   // An expansion that came back empty shows nothing.
   assert.equal(probed("filters", []), false);
-  // A server that lists a value set of another system has not looked at the
-  // rule's code system.
+  // A server that takes what is in both a rule's code system and its value
+  // set lists the one code the probe names beside that rule.
+  assert.equal(probed("intersections", [{ code: "male", depth: 0 }]), true);
+  // One that lists the value set has not looked at the rule's code system.
+  assert.equal(
+    probed("intersections", [
+      { code: "male", depth: 0 },
+      { code: "draft", depth: 0 },
+    ]),
+    false,
+  );
   assert.equal(probed("intersections", [{ code: "draft", depth: 0 }]), false);
+  // One that lists the code system has not looked at the rule's value set.
+  assert.equal(probed("intersections", all), false);
+  assert.equal(probed("intersections", []), false);
   // The probes are value sets a server can expand as they are.
   for (const probe of Object.values(PROBES)) {
     assert.deepEqual(previewOf(probe), probe);

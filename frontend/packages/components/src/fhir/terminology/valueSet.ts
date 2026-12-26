@@ -352,10 +352,11 @@ export function systemsOf(valueSet: ValueSet): string[] {
 const PROBE_SYSTEM = "http://hl7.org/fhir/administrative-gender";
 
 /**
- * Value sets whose expansion shows whether a server applies filters and
- * exclusions: they use a code system every FHIR server holds, and a server
- * that applies them leaves `female` out of the first and `male` out of the
- * second.
+ * Value sets whose expansion shows what a server applies: they use a code
+ * system every FHIR server holds. A server that applies filters leaves `female`
+ * out of the first, one that applies exclusions leaves `male` out of the second,
+ * and one that takes what is in both a rule's code system and its value sets
+ * lists `male` alone for the third.
  */
 export const PROBES: Record<
   "filters" | "exclusions" | "intersections",
@@ -383,12 +384,15 @@ export const PROBES: Record<
   },
   // A rule with a code system and a value set selects the codes of the system
   // that are in the value set: here none, the value set being of another
-  // system. A server that lists `draft` has listed the value set as it is.
+  // system. A server that lists `draft` has listed the value set as it is, and
+  // one that lists `female` the code system as it is. The first rule's `male`
+  // tells a server that selects none from one that expands nothing.
   intersections: {
     resourceType: "ValueSet",
     status: "draft",
     compose: {
       include: [
+        { system: PROBE_SYSTEM, concept: [{ code: "male" }] },
         {
           system: PROBE_SYSTEM,
           valueSet: ["http://hl7.org/fhir/ValueSet/publication-status"],
@@ -398,17 +402,21 @@ export const PROBES: Record<
   },
 };
 
-/** Whether the expansion of a probe shows the server applied what it probes. */
+/** The code a server that applies filters, or exclusions, leaves out of its probe. */
+const LEFT_OUT = { filters: "female", exclusions: "male" } as const;
+
+/**
+ * Whether the expansion of a probe shows the server applied what it probes. An
+ * expansion that came back empty shows nothing.
+ */
 export function probed(
   probe: keyof typeof PROBES,
   rows: readonly ExpansionRow[],
 ): boolean {
-  const left = {
-    filters: "female",
-    exclusions: "male",
-    intersections: "draft",
-  };
-  return rows.length > 0 && !rows.some((row) => row.code === left[probe]);
+  if (rows.length === 0) return false;
+  if (probe === "intersections")
+    return rows.every((row) => row.code === "male");
+  return !rows.some((row) => row.code === LEFT_OUT[probe]);
 }
 
 /** The filter operators of a release. */

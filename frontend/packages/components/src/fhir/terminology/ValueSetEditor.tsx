@@ -111,7 +111,7 @@ function limitsOf(valueSet: ValueSet, support: Support): string[] {
     all.some((rule) => rule.system && rule.valueSet?.length)
   ) {
     notes.push(
-      "This server reads a rule with a code system and value sets as the value sets alone: every code of theirs is listed, whatever its system.",
+      "This server does not take only the codes that are in both a rule's code system and its value sets: for such a rule, codes that are in one of the two alone are listed.",
     );
   }
   if (support.filters === false && filtered) {
