@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798307331409,
+  "lastUpdate": 1798323941349,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5520,6 +5520,36 @@ window.BENCHMARK_DATA = {
             "value": 57.5,
             "unit": "%",
             "extra": "50401 of 87603 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "14d8a95af74c4569b45f21f122d9f5bcd8b501a4",
+          "message": "Profile editor for StructureDefinition profiles (#1793)",
+          "timestamp": "2026-12-26T16:02:51-06:00",
+          "tree_id": "7b4e0b85aa9063bd54b5f7fdc236100e481644b4",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/14d8a95af74c4569b45f21f122d9f5bcd8b501a4"
+        },
+        "date": 1798323939070,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57.5,
+            "unit": "%",
+            "extra": "50476 of 87791 lines"
           }
         ]
       }
