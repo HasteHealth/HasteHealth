@@ -1,6 +1,7 @@
 use crate::{
     AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
     SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn, expression_branches,
+    extraction,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
     memory::SearchParametersIndex,
     project_parameters::{indexed_with, is_parameter},
@@ -191,8 +192,6 @@ pub fn create_es_client(
 /// index's `gc_deletes` ([`migration::GC_DELETES`]) and no longer: an older
 /// version written after that is taken as a new document.
 const WRITE_VERSION_TYPE: VersionType = VersionType::ExternalGte;
-
-type Tasks = tokio::task::JoinHandle<(IndexResource, Result<Bytes, OperationOutcomeError>)>;
 
 /// What a batch's resources are indexed with, resolved once for each type it
 /// holds: the release's parameters for the type and the project's own.
@@ -494,12 +493,13 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             search_index_name
         );
 
-        let tasks = self.spawn_index_tasks(release, resources, own, search_index_name);
         let CollectedOperations {
             bulk_lines,
             sent_resources,
             mut failed,
-        } = self.collect_bulk_operations(tasks).await?;
+        } = self
+            .build_bulk_operations(release, resources, own, search_index_name)
+            .await?;
 
         let built_count = bulk_lines.len();
         let batches = batch_by_byte_size(bulk_lines, sent_resources, TARGET_BULK_BATCH_BYTES);
@@ -529,50 +529,57 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         Ok(outcome)
     }
 
-    fn spawn_index_tasks(
+    /// Builds every resource's bulk operation on the extraction threads, and
+    /// separates the resources it was built for from those it failed for. A
+    /// single resource's failure (bad `FHIRPath` expression, unsupported
+    /// method, etc.) is captured with its identity rather than aborting the
+    /// rest of the batch. A chunk that panicked has no resource to attribute
+    /// the failure to, so it aborts the whole call.
+    async fn build_bulk_operations(
         &self,
         release: FHIRRelease,
         resources: Vec<IndexResource>,
         own: Option<&SearchParametersIndex>,
         search_index_name: &'static str,
-    ) -> Vec<Tasks> {
-        let mut parameters = ParametersByType::new(release, own);
-
-        resources
-            .into_iter()
-            .map(|r| {
-                let engine = self.fp_engine.clone();
-                let parameters = parameters.of(r.resource_type);
-
-                tokio::spawn(async move {
-                    Self::build_bulk_operation(engine, &parameters, release, r, search_index_name)
-                        .await
-                })
-            })
-            .collect()
-    }
-
-    /// Awaits every bulk-op-building task, separating resources that built
-    /// successfully from those that failed. A single resource's failure
-    /// (bad `FHIRPath` expression, unsupported method, etc.) is captured with
-    /// its identity rather than aborting the rest of the batch. A `JoinError`
-    /// (the task itself panicked) has no resource to attribute the failure
-    /// to, so it aborts the whole call.
-    async fn collect_bulk_operations(
-        &self,
-        tasks: Vec<Tasks>,
     ) -> Result<CollectedOperations, OperationOutcomeError> {
-        tracing::trace!("Awaiting {} indexing tasks.", tasks.len());
+        tracing::trace!("Building {} bulk operations.", resources.len());
 
-        let mut bulk_lines = Vec::with_capacity(tasks.len());
-        let mut sent_resources = Vec::with_capacity(tasks.len());
+        let mut parameters = ParametersByType::new(release, own);
+        let resources: Vec<(IndexResource, Arc<[ResolvedParameter]>)> = resources
+            .into_iter()
+            .map(|resource| {
+                let parameters = parameters.of(resource.resource_type);
+                (resource, parameters)
+            })
+            .collect();
+
+        let built = extraction::in_chunks(resources, |chunk| {
+            let engine = self.fp_engine.clone();
+
+            async move {
+                let mut built = Vec::with_capacity(chunk.len());
+                for (resource, parameters) in chunk {
+                    built.push(
+                        Self::build_bulk_operation(
+                            engine.clone(),
+                            &parameters,
+                            release,
+                            resource,
+                            search_index_name,
+                        )
+                        .await,
+                    );
+                }
+                built
+            }
+        })
+        .await?;
+
+        let mut bulk_lines = Vec::with_capacity(built.len());
+        let mut sent_resources = Vec::with_capacity(built.len());
         let mut failed = Vec::new();
 
-        for task in tasks {
-            let (resource, result) = task
-                .await
-                .map_err(|e| OperationOutcomeError::fatal(IssueType::exception(), e.to_string()))?;
-
+        for (resource, result) in built {
             match result {
                 Ok(bytes) => {
                     sent_resources.push(resource);

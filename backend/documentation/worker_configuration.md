@@ -53,6 +53,7 @@ This is the same `HASTE_` prefix and TOML file used by the [server](./server_con
 | `lanes_per_run`        | `HASTE_LANES_PER_RUN`        | `8`        | How many writes to the search index one project may have in flight. See [Runs](#runs). |
 | `write_concurrency`    | `HASTE_WRITE_CONCURRENCY`    | see notes  | The most writes to the search index in flight, over every project. Unset, it is one less than `search.max_connections` with the Postgres index, and `16` with Elasticsearch. Each write to the Postgres index holds one of the pool's connections, so more than the pool has only makes writes wait for one. |
 | `max_bytes_in_flight`  | `HASTE_MAX_BYTES_IN_FLIGHT`  | `67108864` | The most the worker holds of rows it has read and not yet acknowledged, over every project, in bytes of their resources as the repository stores them (larger resources are stored compressed, and a resource takes several times this in memory). A read may pass it by its last row. The projects being read share it equally. |
+| `extract_threads`      | `HASTE_EXTRACT_THREADS`      | see notes  | How many threads extract what is indexed from resources. Unset, one for each of the machine's processors; fewer are enough where the worker shares its processors with the search index. See [Runs](#runs). |
 | `lease_seconds`        | `HASTE_LEASE_SECONDS`        | `30`       | How long a claim holds a project for this worker. See [Leases](#leases).              |
 
 #### Runs
@@ -81,6 +82,11 @@ at the same time. A run holds the project's lease and has three parts:
   written whole by one lane, so a project that is written to a little at a
   time has one write in flight and not a small one a lane. The lanes are used
   from the first read that returns more, once those writes are done.
+- A lane's write first extracts what is indexed from its rows: every search
+  parameter's expression is evaluated against every resource. That takes
+  processor time and no waiting, so it runs on `extract_threads` threads of
+  its own, a write's rows split between them. The threads that read, write
+  and renew leases are not held by it.
 - The project's position moves to a row once that row and every row read
   before it is written, whichever lane wrote them.
 

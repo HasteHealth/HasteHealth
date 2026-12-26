@@ -2215,8 +2215,11 @@ fn the_limits_come_from_the_settings() {
 /// The settings of a run are read from the file and from the environment.
 #[test]
 fn the_settings_of_a_run_are_read() {
-    let file = "lanes_per_run = 2\nwrite_concurrency = 5\nmax_bytes_in_flight = 1048576";
-    let limits = settings(file, &[]).expect("settings").limits();
+    let file = "lanes_per_run = 2\nwrite_concurrency = 5\nmax_bytes_in_flight = 1048576\n\
+                extract_threads = 3";
+    let read = settings(file, &[]).expect("settings");
+    assert_eq!(read.extract_threads, Some(3));
+    let limits = read.limits();
     assert_eq!(
         (limits.lanes, limits.writes, limits.bytes_in_flight),
         (2, 5, 1_048_576)
@@ -2226,8 +2229,11 @@ fn the_settings_of_a_run_are_read() {
         ("HASTE_LANES_PER_RUN", "12"),
         ("HASTE_WRITE_CONCURRENCY", "7"),
         ("HASTE_MAX_BYTES_IN_FLIGHT", "4096"),
+        ("HASTE_EXTRACT_THREADS", "6"),
     ];
-    let limits = settings(file, &environment).expect("settings").limits();
+    let read = settings(file, &environment).expect("settings");
+    assert_eq!(read.extract_threads, Some(6));
+    let limits = read.limits();
     assert_eq!(
         (limits.lanes, limits.writes, limits.bytes_in_flight),
         (12, 7, 4096)

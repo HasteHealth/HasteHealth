@@ -6,7 +6,7 @@ use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
 use haste_fhir_search::project_parameters::ParametersByProject;
-use haste_fhir_search::{IndexOutcome, IndexResource, SearchEngine};
+use haste_fhir_search::{IndexOutcome, IndexResource, SearchEngine, extraction};
 use haste_fhirpath::FHIRPathError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use haste_repository::config::{RepoConfig, create_repo};
@@ -820,6 +820,10 @@ pub struct WorkerEnvironment {
     /// them. A read may pass it by its last row. The projects being read
     /// share it equally.
     pub max_bytes_in_flight: Option<u64>,
+    /// How many threads extract what is indexed from resources, apart from
+    /// the threads that read and write. Unset: one for each of the machine's
+    /// processors.
+    pub extract_threads: Option<u64>,
     /// How often a worker looks for projects with rows to index, and for
     /// more rows in the ones it is indexing. Bounds the idle poll rate, and
     /// with it the `max_safe_seq` watermark scans; while rows keep coming it
@@ -842,6 +846,7 @@ impl Default for WorkerEnvironment {
             lanes_per_run: Some(DEFAULT_LANES),
             write_concurrency: None,
             max_bytes_in_flight: Some(DEFAULT_BYTES_IN_FLIGHT),
+            extract_threads: None,
             poll_interval_ms: Some(DEFAULT_POLL_INTERVAL_MS),
             lease_seconds: Some(DEFAULT_LEASE_SECONDS),
             repo: RepoConfig::default(),
@@ -927,6 +932,12 @@ impl IndexingWorker {
         }
 
         search_engine.is_connected().await?;
+
+        // The threads start with the first batch, so the first worker of a
+        // process sets how many there are.
+        if let Some(threads) = config.extract_threads {
+            extraction::set_threads(usize::try_from(threads.max(1)).unwrap_or(usize::MAX));
+        }
 
         Ok(Self {
             limits: config.limits(),
