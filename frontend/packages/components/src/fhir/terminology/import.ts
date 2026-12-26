@@ -65,7 +65,8 @@ function records(text: string): string[] {
   let line = "";
   // Nothing but spaces since the line or the cell began.
   let atStart = true;
-  for (let index = 0; index < text.length; index++) {
+  let index = 0;
+  while (index < text.length) {
     const character = text[index];
     if (character === "\n" || character === "\r") {
       if (character === "\r" && text[index + 1] === "\n") index++;
@@ -82,6 +83,7 @@ function records(text: string): string[] {
       line += character;
       atStart = SEPARATORS.has(character) || (atStart && character === " ");
     }
+    index++;
   }
   lines.push(line);
   return lines.filter((one) => one.trim() !== "");

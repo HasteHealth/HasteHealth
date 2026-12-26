@@ -180,6 +180,14 @@ interface RowProps {
   handlers: RowHandlers;
 }
 
+/*
+ * The table is ARIA's treegrid made of `div`s, not a `table`: each row is a CSS
+ * grid, only the rows in view are drawn, and the table, not a row, has the
+ * focus. SonarQube asks for `tr` and `td` wherever it reads a table's role
+ * (S6819), and for a row that takes the focus (S6852), so each such tag is
+ * marked.
+ */
+
 function ConceptRowView({
   id,
   index,
@@ -197,7 +205,7 @@ function ConceptRowView({
   const editing = selected && editable;
   const error = problems?.some((problem) => problem.severity === "error");
   return (
-    <div
+    <div // NOSONAR
       id={id}
       role="row"
       aria-rowindex={index}
@@ -214,7 +222,7 @@ function ConceptRowView({
           : "border-l-transparent hover:bg-surface-muted",
       )}
     >
-      <div
+      <div // NOSONAR
         role="gridcell"
         className="flex min-w-0 items-center gap-1"
         style={{ paddingLeft: `${row.depth}rem` }}
@@ -252,7 +260,10 @@ function ConceptRowView({
           </span>
         )}
       </div>
-      <div role="gridcell" className="min-w-0">
+      <div // NOSONAR
+        role="gridcell"
+        className="min-w-0"
+      >
         {editing ? (
           <EditCell row={row} column="display" handlers={handlers} />
         ) : (
@@ -266,14 +277,14 @@ function ConceptRowView({
         )}
       </div>
       {flat && (
-        <div
+        <div // NOSONAR
           role="gridcell"
           className="min-w-0 truncate font-mono text-ink-muted"
         >
           {row.parent}
         </div>
       )}
-      <div
+      <div // NOSONAR
         role="gridcell"
         className="min-w-0 truncate text-ink-muted"
         title={concept.definition}
@@ -283,7 +294,7 @@ function ConceptRowView({
       {columns.map((column) => {
         const text = propertyValues(concept, column.code).map(shown).join(", ");
         return (
-          <div
+          <div // NOSONAR
             key={column.code}
             role="gridcell"
             className="min-w-0 truncate font-mono text-ink-body"
@@ -426,6 +437,26 @@ function useRowHandlers(props: ConceptGridProps): RowHandlers {
   return handlers.current;
 }
 
+function ColumnHeader({
+  className,
+  title,
+  children,
+}: Readonly<{
+  className?: string;
+  title?: string;
+  children: React.ReactNode;
+}>) {
+  return (
+    <div // NOSONAR
+      role="columnheader"
+      className={className}
+      title={title}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** The names of the columns, which stay in view as the rows scroll. */
 function HeaderRow({
   flat,
@@ -437,25 +468,24 @@ function HeaderRow({
   gridTemplateColumns: string;
 }>) {
   return (
-    <div
+    <div // NOSONAR
       role="row"
       aria-rowindex={1}
       style={{ gridTemplateColumns, height: ROW }}
       className="sticky top-0 z-10 grid items-center gap-x-3 border-b border-l-2 border-line border-l-transparent bg-surface-muted px-2 text-xs font-medium uppercase tracking-wide text-ink-muted"
     >
-      <div role="columnheader">Code</div>
-      <div role="columnheader">Display</div>
-      {flat && <div role="columnheader">Under</div>}
-      <div role="columnheader">Definition</div>
+      <ColumnHeader>Code</ColumnHeader>
+      <ColumnHeader>Display</ColumnHeader>
+      {flat && <ColumnHeader>Under</ColumnHeader>}
+      <ColumnHeader>Definition</ColumnHeader>
       {columns.map((column) => (
-        <div
+        <ColumnHeader
           key={column.code}
-          role="columnheader"
           className="truncate normal-case"
           title={column.description}
         >
           {column.code}
-        </div>
+        </ColumnHeader>
       ))}
     </div>
   );
