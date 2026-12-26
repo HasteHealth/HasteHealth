@@ -1479,12 +1479,22 @@ async fn a_worker_stops_indexing_with_a_parameter_another_indexed_the_delete_of(
 }
 
 /// The worker's settings as `haste-health worker` reads them: `haste.toml`,
-/// then the environment over it.
-fn settings() -> Result<WorkerEnvironment, figment::Error> {
-    use figment::providers::{Env, Format as _, Toml};
-    figment::Figment::new()
-        .merge(Toml::file("haste.toml"))
-        .merge(Env::prefixed("HASTE_"))
+/// then the environment over it, a variable `HASTE_<NAME>` being the setting
+/// `<name>`. Both are handed in. The tests beside these read the process's
+/// environment as they start (`DATABASE_URL`), so no test changes it.
+fn settings(file: &str, environment: &[(&str, &str)]) -> Result<WorkerEnvironment, figment::Error> {
+    use figment::providers::{Format as _, Serialized, Toml};
+    environment
+        .iter()
+        .fold(
+            figment::Figment::new().merge(Toml::string(file)),
+            |settings, (name, value)| {
+                let name = name.strip_prefix("HASTE_").expect("a setting's variable");
+                // As figment reads a variable's value.
+                let value: figment::value::Value = value.parse().expect("any text is a value");
+                settings.merge(Serialized::default(&name.to_lowercase(), value))
+            },
+        )
         .extract()
 }
 
@@ -1492,40 +1502,36 @@ fn settings() -> Result<WorkerEnvironment, figment::Error> {
 /// it had before, from the file and from the environment.
 #[test]
 fn project_concurrency_is_read_under_either_name() {
-    figment::Jail::expect_with(|jail| {
-        jail.clear_env();
-        assert_eq!(settings()?.project_concurrency, Some(10));
+    let read = |file: &str, environment: &[(&str, &str)]| {
+        settings(file, environment)
+            .expect("settings")
+            .project_concurrency
+    };
+    assert_eq!(read("", &[]), Some(10));
 
-        for name in ["project_concurrency", "tenant_concurrency"] {
-            jail.create_file("haste.toml", &format!("{name} = 4"))?;
-            assert_eq!(settings()?.project_concurrency, Some(4), "{name}");
-        }
-        jail.create_file("haste.toml", "")?;
-
-        for name in ["HASTE_PROJECT_CONCURRENCY", "HASTE_TENANT_CONCURRENCY"] {
-            jail.clear_env();
-            jail.set_env(name, 6);
-            assert_eq!(settings()?.project_concurrency, Some(6), "{name}");
-        }
-        Ok(())
-    });
+    for name in ["project_concurrency", "tenant_concurrency"] {
+        assert_eq!(read(&format!("{name} = 4"), &[]), Some(4), "{name}");
+    }
+    for name in ["HASTE_PROJECT_CONCURRENCY", "HASTE_TENANT_CONCURRENCY"] {
+        assert_eq!(read("", &[(name, "6")]), Some(6), "{name}");
+    }
 }
 
 /// Both names at once say two things about one setting, so the worker does
 /// not start.
 #[test]
 fn project_concurrency_under_both_names_is_refused() {
-    figment::Jail::expect_with(|jail| {
-        jail.clear_env();
-        jail.create_file("haste.toml", "project_concurrency = 4")?;
-        jail.set_env("HASTE_TENANT_CONCURRENCY", 6);
-        let error = settings().err().expect("refused").to_string();
-        assert!(
-            error.contains("duplicate field `project_concurrency`"),
-            "{error}"
-        );
-        Ok(())
-    });
+    let error = settings(
+        "project_concurrency = 4",
+        &[("HASTE_TENANT_CONCURRENCY", "6")],
+    )
+    .err()
+    .expect("refused")
+    .to_string();
+    assert!(
+        error.contains("duplicate field `project_concurrency`"),
+        "{error}"
+    );
 }
 
 /// A search engine whose writes reach the index late: `index` stops before
@@ -2209,28 +2215,23 @@ fn the_limits_come_from_the_settings() {
 /// The settings of a run are read from the file and from the environment.
 #[test]
 fn the_settings_of_a_run_are_read() {
-    figment::Jail::expect_with(|jail| {
-        jail.clear_env();
-        jail.create_file(
-            "haste.toml",
-            "lanes_per_run = 2\nwrite_concurrency = 5\nmax_bytes_in_flight = 1048576",
-        )?;
-        let limits = settings()?.limits();
-        assert_eq!(
-            (limits.lanes, limits.writes, limits.bytes_in_flight),
-            (2, 5, 1_048_576)
-        );
+    let file = "lanes_per_run = 2\nwrite_concurrency = 5\nmax_bytes_in_flight = 1048576";
+    let limits = settings(file, &[]).expect("settings").limits();
+    assert_eq!(
+        (limits.lanes, limits.writes, limits.bytes_in_flight),
+        (2, 5, 1_048_576)
+    );
 
-        jail.set_env("HASTE_LANES_PER_RUN", 12);
-        jail.set_env("HASTE_WRITE_CONCURRENCY", 7);
-        jail.set_env("HASTE_MAX_BYTES_IN_FLIGHT", 4096);
-        let limits = settings()?.limits();
-        assert_eq!(
-            (limits.lanes, limits.writes, limits.bytes_in_flight),
-            (12, 7, 4096)
-        );
-        Ok(())
-    });
+    let environment = [
+        ("HASTE_LANES_PER_RUN", "12"),
+        ("HASTE_WRITE_CONCURRENCY", "7"),
+        ("HASTE_MAX_BYTES_IN_FLIGHT", "4096"),
+    ];
+    let limits = settings(file, &environment).expect("settings").limits();
+    assert_eq!(
+        (limits.lanes, limits.writes, limits.bytes_in_flight),
+        (12, 7, 4096)
+    );
 }
 
 /// Waits for one of `runs` to end, for as long as a test may take, and

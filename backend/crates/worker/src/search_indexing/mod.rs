@@ -411,9 +411,6 @@ fn log_parked(lease: &Lease, failures: &[FailedIndexRecord]) {
     }
 }
 
-static TOTAL_INDEXED: std::sync::LazyLock<Mutex<usize>> =
-    std::sync::LazyLock::new(|| Mutex::new(0));
-
 /// Ends `lease` so its cursor can be claimed again at once. A failure is
 /// logged: the lease then lapses by itself.
 async fn release<Engine>(indexing: &Indexing<Engine>, lease: &Lease) {
@@ -582,7 +579,6 @@ async fn start_runs_while<Engine: SearchEngine + 'static>(
     poll_interval: Duration,
 ) {
     let mut runs = JoinSet::new();
-    let mut k = *TOTAL_INDEXED.lock().await;
 
     while *running.lock().await {
         while let Some(ended) = runs.try_join_next() {
@@ -617,11 +613,6 @@ async fn start_runs_while<Engine: SearchEngine + 'static>(
                 Some(ERROR_BACKOFF)
             }
         };
-
-        if k != *TOTAL_INDEXED.lock().await {
-            k = *TOTAL_INDEXED.lock().await;
-            tracing::info!("TOTAL INDEXED SO FAR: {}", k);
-        }
 
         if let Some(wait) = wait {
             tokio::time::sleep(wait).await;

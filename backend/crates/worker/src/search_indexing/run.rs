@@ -22,8 +22,8 @@
 //! which the search index takes.
 
 use super::{
-    Indexing, IndexingWorkerError, TOTAL_INDEXED, Unacknowledged, failed_records, log_parked,
-    release, to_index_resource, undecoded_record,
+    Indexing, IndexingWorkerError, Unacknowledged, failed_records, log_parked, release,
+    to_index_resource, undecoded_record,
 };
 use crate::feed_cursor::Lease;
 use haste_fhir_search::{
@@ -71,7 +71,6 @@ struct Chunk {
 struct Written {
     /// How many rows of each chunk it held: `(chunk, rows)`.
     rows: Vec<(usize, usize)>,
-    succeeded: usize,
     /// The rows the search engine failed on, each with its sequence.
     failed: Vec<(i64, FailedIndexRecord)>,
 }
@@ -482,7 +481,6 @@ async fn write<Engine: SearchEngine>(
         .await?;
     Ok(Written {
         rows,
-        succeeded: outcome.succeeded,
         failed: failed_records(lease, total, outcome)?,
     })
 }
@@ -555,9 +553,8 @@ struct Unpassed {
 }
 
 impl Unpassed {
-    /// Takes in what the reader or a lane did, and returns how many rows it
-    /// says the search engine indexed.
-    fn take_in(&mut self, event: Event) -> Result<usize, Unacknowledged> {
+    /// Takes in what the reader or a lane did.
+    fn take_in(&mut self, event: Event) -> Result<(), Unacknowledged> {
         match event {
             Event::Read { chunk, undecoded } => {
                 self.chunks.push_back(chunk);
@@ -566,7 +563,6 @@ impl Unpassed {
                         .into_iter()
                         .map(|row| (row.sequence, undecoded_record(row))),
                 );
-                Ok(0)
             }
             Event::Written(written) => {
                 let written = written.map_err(Unacknowledged::WriteFailed)?;
@@ -574,13 +570,10 @@ impl Unpassed {
                     self.chunks[chunk - self.first].unwritten -= rows;
                 }
                 self.failed.extend(written.failed);
-                Ok(written.succeeded)
             }
-            Event::ReadingStopped => {
-                self.reading = false;
-                Ok(0)
-            }
+            Event::ReadingStopped => self.reading = false,
         }
+        Ok(())
     }
 
     /// How many chunks, from the first, have every row written.
@@ -704,13 +697,10 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
         .map_err(|ended| task_panicked(lease, &ended))?
     {
         // Everything that happened while the cursor last moved, at once.
-        let (mut next, mut indexed) = (Some(event), 0);
+        let mut next = Some(event);
         while let Some(event) = next.take() {
-            indexed += read.take_in(event)?;
+            read.take_in(event)?;
             next = happened.try_recv().ok();
-        }
-        if indexed > 0 {
-            *(TOTAL_INDEXED.lock().await) += indexed;
         }
 
         // Every row the run will read is written: it ends with this move of
