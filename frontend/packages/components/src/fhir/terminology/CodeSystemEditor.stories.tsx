@@ -34,7 +34,8 @@ function Harness({ load, given, ...props }: Readonly<HarnessProps>) {
       : ((given ?? newCodeSystem()) as unknown as FHIRCodeSystem),
   );
   useEffect(() => {
-    load?.().then((loaded) =>
+    // A bundle that does not load leaves the story empty.
+    void load?.().then((loaded) =>
       setCodeSystem(loaded as unknown as FHIRCodeSystem),
     );
   }, [load]);
@@ -73,8 +74,9 @@ export const NewCodeSystem: Story = {};
 /** What is wrong is listed above the table, and marked on the rows it is about. */
 export const WithProblems: Story = { args: { given: WITH_PROBLEMS } };
 
-const loadDICOM = () =>
-  published("valuesets", "http://dicom.nema.org/resources/ontology/DCM");
+// The URI FHIR names DICOM's codes by: an identifier, never requested.
+const DICOM = "http://dicom.nema.org/resources/ontology/DCM"; // NOSONAR
+const loadDICOM = () => published("valuesets", DICOM);
 
 /** Three thousand concepts: only the rows in view are drawn. */
 export const ManyConcepts: Story = { args: { load: loadDICOM } };

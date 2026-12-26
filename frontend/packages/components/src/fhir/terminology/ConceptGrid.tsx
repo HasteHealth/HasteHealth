@@ -203,7 +203,8 @@ function ConceptRowView({
       aria-selected={selected}
       aria-level={row.depth + 1}
       aria-expanded={row.children > 0 && !flat ? row.expanded : undefined}
-      onClick={() => handlers.select(row.key)}
+      // Which row a click in the table is on.
+      data-row={row.key}
       style={{ gridTemplateColumns, height: ROW }}
       className={classNames(
         "grid cursor-pointer items-center gap-x-3 border-b border-l-2 border-b-line px-2 text-xs",
@@ -227,7 +228,8 @@ function ConceptRowView({
               "text-ink-muted line-through": retired,
             })}
             title={retired ? `${concept.code}: no longer in use` : concept.code}
-            onClick={() => handlers.want("code")}
+            // A click here goes on to edit the code.
+            data-column="code"
           >
             {concept.code || <span className="text-ink-subtle">no code</span>}
           </span>
@@ -256,7 +258,7 @@ function ConceptRowView({
           <span
             className="block min-h-4 truncate text-ink-body"
             title={concept.display}
-            onClick={() => handlers.want("display")}
+            data-column="display"
           >
             {concept.display}
           </span>
@@ -456,7 +458,9 @@ function HeaderRow({
  * The concept table. Arrow keys move through it, and Enter goes into the
  * selected row, where Enter again adds a concept below. Alt with an arrow moves
  * the concept: up and down among its siblings and, from the table, right to
- * under the one above it and left to beside what holds it.
+ * under the one above it and left to beside what holds it. The table takes the
+ * clicks as it takes the keys: one on a row selects it, and one on its code or
+ * its display goes on to edit that.
  */
 export function ConceptGrid(props: Readonly<ConceptGridProps>) {
   const { rows, selected, flat, columns, problems, readOnly, focusRef } = props;
@@ -496,6 +500,21 @@ export function ConceptGrid(props: Readonly<ConceptGridProps>) {
     if (gridKey(latest.current, event)) event.preventDefault();
   }, []);
 
+  // What a row's own controls do with a click (open or close it, type in it)
+  // they keep to themselves.
+  const onClick = useCallback(
+    (event: React.MouseEvent<HTMLElement>) => {
+      const target = event.target as Element;
+      const key = target.closest<HTMLElement>("[data-row]")?.dataset.row;
+      if (key === undefined) return;
+      const column =
+        target.closest<HTMLElement>("[data-column]")?.dataset.column;
+      if (column) handlers.want(column as Column);
+      handlers.select(key);
+    },
+    [handlers],
+  );
+
   const gridTemplateColumns = template(flat, columns.length);
   return (
     <div
@@ -512,6 +531,7 @@ export function ConceptGrid(props: Readonly<ConceptGridProps>) {
       }
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onClick={onClick}
       style={{ maxHeight: height ?? "calc(100vh - 18rem)" }}
       className="min-h-40 overflow-auto rounded-md border border-line bg-surface focus:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
     >

@@ -15,14 +15,18 @@ const Lookup = createContext<TerminologyServer["lookup"]>(undefined);
 /** Supplies what canonical fields offer as their URL is typed. */
 export const LookupProvider = Lookup.Provider;
 
-/** Code systems a project rarely holds, yet value sets often draw on. */
+/**
+ * Code systems a project rarely holds, yet value sets often draw on. Each is
+ * named by the URI FHIR fixes for it: an identifier that is offered and never
+ * requested, which SonarQube is told where it takes one for a link.
+ */
 export const KNOWN_SYSTEMS: readonly CanonicalOption[] = [
   { url: "http://snomed.info/sct", label: "SNOMED CT" },
-  { url: "http://loinc.org", label: "LOINC" },
+  { url: "http://loinc.org", label: "LOINC" }, // NOSONAR
   { url: "http://www.nlm.nih.gov/research/umls/rxnorm", label: "RxNorm" },
   { url: "http://hl7.org/fhir/sid/icd-10-cm", label: "ICD-10-CM" },
   { url: "http://hl7.org/fhir/sid/icd-10", label: "ICD-10" },
-  { url: "http://www.ama-assn.org/go/cpt", label: "CPT" },
+  { url: "http://www.ama-assn.org/go/cpt", label: "CPT" }, // NOSONAR
   { url: "http://hl7.org/fhir/sid/cvx", label: "CVX" },
   { url: "http://hl7.org/fhir/sid/ndc", label: "NDC" },
   { url: "http://unitsofmeasure.org", label: "UCUM" },
@@ -81,7 +85,7 @@ export function CanonicalInput({
         list={list}
         value={value}
         disabled={disabled}
-        placeholder={placeholder ?? "http://…"}
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         className={className ?? "w-full"}
       />
