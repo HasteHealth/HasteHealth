@@ -2969,6 +2969,7 @@ name = "haste-testscript-runner"
 version = "0.136.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",

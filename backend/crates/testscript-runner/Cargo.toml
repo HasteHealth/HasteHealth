@@ -27,5 +27,7 @@ tracing = { workspace = true, features = ["attributes"] }
 walkdir = { workspace = true }
 
 [dev-dependencies]
+# The body of a response, which the tests' server has to name.
+bytes = { workspace = true }
 # A runtime for the tests that evaluate a FHIRPath expression.
 tokio = { workspace = true, features = ["macros", "rt"] }
