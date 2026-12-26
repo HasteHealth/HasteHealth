@@ -22,8 +22,8 @@
 //! which the search index takes.
 
 use super::{
-    Indexing, IndexingWorkerError, Unacknowledged, failed_records, log_parked, release,
-    to_index_resource, undecoded_record,
+    BytesInFlight, Indexing, IndexingWorkerError, Unacknowledged, failed_records, log_parked,
+    release, to_index_resource, undecoded_record,
 };
 use crate::feed_cursor::Lease;
 use haste_fhir_search::{
@@ -87,31 +87,64 @@ enum Event {
     ReadingStopped,
 }
 
-/// The bytes a run has read and not yet moved its cursor past.
-#[derive(Default)]
+/// The bytes a run has read and not yet moved its cursor past, which are
+/// among the worker's ([`BytesInFlight`]) for as long.
 struct InFlight {
     bytes: AtomicU64,
     /// Told whenever the cursor has moved.
     freed: Notify,
+    worker: Arc<BytesInFlight>,
 }
 
 impl InFlight {
-    /// Waits until the run holds half of `most` or less, and returns what it
-    /// may read on top: reads are then few and large while the run is
-    /// behind. `most` is asked again after every wait, and a run that holds
-    /// nothing reads whatever it is.
-    async fn room(&self, most: impl Fn() -> u64) -> u64 {
+    fn of(worker: Arc<BytesInFlight>) -> Self {
+        InFlight {
+            bytes: AtomicU64::new(0),
+            freed: Notify::new(),
+            worker,
+        }
+    }
+
+    /// Waits until the run holds half its share of the worker's bytes in
+    /// flight or less and the worker has the rest of the share left, and
+    /// takes what a read may add ([`BytesInFlight::take`]): reads are then
+    /// few and large while the run is behind. The share is asked again
+    /// after every wait.
+    ///
+    /// It waits only while the run holds rows, so the move of its own cursor
+    /// past them always ends the wait, whatever the other runs do: a run
+    /// that holds nothing takes what is left, be it nothing, and reads (see
+    /// [`Taken::limit`]). Bytes another run gives back end the wait sooner.
+    async fn room<Engine>(&self, indexing: &Indexing<Engine>) -> Taken<'_> {
         loop {
-            let (most, held) = (most(), self.bytes.load(Ordering::Relaxed));
-            if held <= most / 2 {
-                return most.saturating_sub(held).max(1);
+            // Listening before it looks, so that bytes given back
+            // meanwhile are not missed.
+            let given_back = self.worker.given_back.notified();
+            tokio::pin!(given_back);
+            given_back.as_mut().enable();
+
+            let share = indexing.share_of_bytes_in_flight();
+            let held = self.bytes.load(Ordering::Relaxed);
+            if held <= share / 2 {
+                let most = indexing.limits.bytes_in_flight;
+                let bytes = self.worker.take(most, share - held, held == 0);
+                if bytes > 0 || held == 0 {
+                    return Taken {
+                        in_flight: self,
+                        bytes,
+                    };
+                }
             }
-            self.freed.notified().await;
+            tokio::select! {
+                () = self.freed.notified() => {}
+                () = given_back => {}
+            }
         }
     }
 
     fn free(&self, bytes: u64) {
         self.bytes.fetch_sub(bytes, Ordering::Relaxed);
+        self.worker.give_back(bytes);
         self.freed.notify_one();
     }
 
@@ -125,6 +158,59 @@ impl InFlight {
         while !self.is_empty() {
             self.freed.notified().await;
         }
+    }
+}
+
+/// A run that ends holding rows, which no cursor then moves past, gives
+/// their bytes back.
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        self.worker.give_back(*self.bytes.get_mut());
+    }
+}
+
+/// What a reader took of the worker's bytes in flight for one read
+/// ([`InFlight::room`]). Given back when dropped, unless the run
+/// [keeps](Self::keep) what it read.
+struct Taken<'a> {
+    in_flight: &'a InFlight,
+    bytes: u64,
+}
+
+impl Taken<'_> {
+    /// The most the read may return. With nothing taken it is one row: a
+    /// run that holds nothing reads on whatever the worker has left, so
+    /// that a claim always moves its cursor and no run waits for another.
+    fn limit(&self) -> u64 {
+        self.bytes.max(1)
+    }
+
+    /// Takes the `bytes` the read returned in place of what was taken for
+    /// it. More is taken whatever the worker has left: the rows are read.
+    fn read(&mut self, bytes: u64) {
+        let worker = &self.in_flight.worker;
+        match bytes.checked_sub(self.bytes) {
+            Some(more) => {
+                worker.held.fetch_add(more, Ordering::Relaxed);
+            }
+            None => worker.give_back(self.bytes - bytes),
+        }
+        self.bytes = bytes;
+    }
+
+    /// Counts what was read among the bytes the run holds, until its cursor
+    /// moves past them.
+    fn keep(self) {
+        self.in_flight
+            .bytes
+            .fetch_add(self.bytes, Ordering::Relaxed);
+        std::mem::forget(self);
+    }
+}
+
+impl Drop for Taken<'_> {
+    fn drop(&mut self) {
+        self.in_flight.worker.give_back(self.bytes);
     }
 }
 
@@ -198,19 +284,22 @@ struct Reader<'a, Engine> {
 
 impl<Engine: SearchEngine> Reader<'_, Engine> {
     /// Reads the next chunk up to `watermark`, once the run holds half its
-    /// share of the worker's bytes in flight or less, and sends its rows to
-    /// their lanes. A lane that is full is waited for: a search index slower
-    /// than the repository stops the reads.
+    /// share of the worker's bytes in flight or less and with what it then
+    /// takes of them, and sends its rows to their lanes. A lane that is
+    /// full is waited for: a search index slower than the repository stops
+    /// the reads.
     async fn chunk(&mut self, watermark: i64) -> Read {
         let Self {
-            indexing, lease, ..
+            indexing,
+            lease,
+            in_flight,
+            ..
         } = *self;
+        // Given back wherever this returns before the chunk is the run's.
+        let mut taken = in_flight.room(indexing).await;
         let most = ReadLimit {
             rows: indexing.limits.batch_size,
-            bytes: self
-                .in_flight
-                .room(|| indexing.share_of_bytes_in_flight())
-                .await,
+            bytes: taken.limit(),
         };
         let read = indexing
             .repo
@@ -229,6 +318,7 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
                 return Read::Stopped;
             }
         };
+        taken.read(bytes);
         let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
             return Read::CaughtUp { found_rows: false };
         };
@@ -285,7 +375,7 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
         }
 
         let one_lane = self.sends_whole(resources.len()).await;
-        self.in_flight.bytes.fetch_add(bytes, Ordering::Relaxed);
+        taken.keep();
         let chunk = Chunk {
             upper,
             rows: total,
@@ -660,7 +750,7 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
 ) -> Result<(), Unacknowledged> {
     let started = Instant::now();
     let (events, mut happened) = mpsc::unbounded_channel();
-    let in_flight = Arc::new(InFlight::default());
+    let in_flight = Arc::new(InFlight::of(indexing.bytes_in_flight.clone()));
 
     // Aborted when this returns or is dropped, which is how a run stops
     // where it stands.
@@ -769,8 +859,243 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
 
 #[cfg(test)]
 mod tests {
+    use super::super::Limits;
     use super::*;
+    use crate::feed_cursor::Leaseholder;
+    use haste_repository::pg::PGConnection;
     use std::time::Duration;
+
+    /// A worker of `runs` run slots whose runs share `bytes_in_flight`,
+    /// with no run. Its repository is never read.
+    fn worker(bytes_in_flight: u64, runs: usize) -> Indexing<()> {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://unused.invalid/none")
+            .expect("a pool that connects when it is used");
+        Indexing::new(
+            Arc::new(PGConnection::pool(pool)),
+            Arc::new(()),
+            Leaseholder::new("test", Duration::from_secs(60)),
+            Limits {
+                batch_size: 1000,
+                runs,
+                lanes: 1,
+                small_chunk_rows: 0,
+                writes: 1,
+                bytes_in_flight,
+                linger: Duration::ZERO,
+                turn: Duration::ZERO,
+            },
+        )
+    }
+
+    fn run_of(worker: &Indexing<()>) -> InFlight {
+        InFlight::of(worker.bytes_in_flight.clone())
+    }
+
+    fn held(worker: &Indexing<()>) -> u64 {
+        worker.bytes_in_flight.held.load(Ordering::SeqCst)
+    }
+
+    /// Has the run read and keep `bytes`, whatever the worker has left.
+    async fn hold(run: &InFlight, worker: &Indexing<()>, bytes: u64) {
+        let taken = tokio::time::timeout(Duration::from_secs(20), run.room(worker));
+        let mut taken = taken.await.expect("the run may read");
+        taken.read(bytes);
+        taken.keep();
+    }
+
+    /// Takes that are made at once never take more between them than there
+    /// is.
+    #[test]
+    fn takes_made_at_once_leave_the_bytes_in_flight_within_their_limit() {
+        let bytes = BytesInFlight::default();
+        std::thread::scope(|threads| {
+            for wanted in 1..=8 {
+                let bytes = &bytes;
+                threads.spawn(move || {
+                    for _ in 0..20_000 {
+                        let taken = bytes.take(100, wanted * 7, wanted % 2 == 0);
+                        assert!(taken <= wanted * 7);
+                        assert!(bytes.held.load(Ordering::SeqCst) <= 100);
+                        bytes.give_back(taken);
+                    }
+                });
+            }
+        });
+        assert_eq!(bytes.held.load(Ordering::SeqCst), 0);
+    }
+
+    /// A take is of what was wanted or of half of what is left, so that
+    /// the takes made before the first is given back each find some left.
+    /// One that wants more than is left takes nothing, unless whatever is
+    /// left will do.
+    #[test]
+    fn a_take_leaves_half_of_what_is_left() {
+        let bytes = BytesInFlight::default();
+        assert_eq!(bytes.take(100, 30, false), 30);
+        assert_eq!(bytes.take(100, 70, false), 35);
+        assert_eq!(bytes.take(100, 36, false), 0);
+        assert_eq!(bytes.take(100, 35, false), 18);
+        let whatever_is_left: Vec<u64> = (0..6).map(|_| bytes.take(100, 250, true)).collect();
+        assert_eq!(whatever_is_left, [9, 4, 2, 1, 1, 0]);
+        assert_eq!(bytes.held.load(Ordering::SeqCst), 100);
+
+        // More is held than there may be: a read passed what it took.
+        bytes.held.fetch_add(7, Ordering::SeqCst);
+        assert_eq!(bytes.take(100, 1, true), 0);
+        bytes.give_back(107);
+        assert_eq!(bytes.take(100, 0, false), 0);
+    }
+
+    /// What a reader takes for a read is the worker's until the read's rows
+    /// are the run's or the read comes to nothing, and the run's until its
+    /// cursor has moved past them or the run ends.
+    #[tokio::test]
+    async fn bytes_taken_are_given_back_however_the_read_and_the_run_end() {
+        let worker = worker(100, 1);
+        let run = run_of(&worker);
+
+        // A read that fails, or is dropped where it stands.
+        let taken = run.room(&worker).await;
+        assert_eq!((taken.limit(), held(&worker)), (50, 50));
+        drop(taken);
+        assert_eq!(held(&worker), 0);
+
+        // A read that returns less than was taken for it, and nothing.
+        let mut taken = run.room(&worker).await;
+        taken.read(30);
+        assert_eq!(held(&worker), 30);
+        taken.read(0);
+        drop(taken);
+        assert_eq!(held(&worker), 0);
+
+        // A read that passes its limit by its last row.
+        let mut taken = run.room(&worker).await;
+        taken.read(130);
+        assert_eq!(held(&worker), 130);
+        taken.keep();
+        assert_eq!(
+            (held(&worker), run.bytes.load(Ordering::SeqCst)),
+            (130, 130)
+        );
+
+        // The cursor moves past some of it, and the run ends with the rest.
+        run.free(100);
+        assert_eq!((held(&worker), run.is_empty()), (30, false));
+        drop(run);
+        assert_eq!(held(&worker), 0);
+    }
+
+    /// A project indexed alone may hold all of the worker's bytes, and one
+    /// read takes half of what is left of them: the reads other runs make
+    /// meanwhile find bytes left. It reads on until it holds more than half
+    /// of them.
+    #[tokio::test]
+    async fn a_read_leaves_bytes_for_the_reads_made_meanwhile() {
+        let worker = worker(100, 4);
+        let (alone, other, another) = (run_of(&worker), run_of(&worker), run_of(&worker));
+
+        let reading = alone.room(&worker).await;
+        let meanwhile = (other.room(&worker).await, another.room(&worker).await);
+        assert_eq!(
+            (reading.limit(), meanwhile.0.limit(), meanwhile.1.limit()),
+            (50, 25, 13)
+        );
+        assert_eq!(held(&worker), 88);
+        drop((reading, meanwhile));
+
+        for (held_before, takes) in [(0, 50), (40, 30), (50, 25)] {
+            assert_eq!(alone.bytes.load(Ordering::SeqCst), held_before);
+            let mut taken = alone.room(&worker).await;
+            assert_eq!(taken.limit(), takes);
+            taken.read(if held_before == 0 { 40 } else { 10 });
+            taken.keep();
+        }
+        let waits = tokio::time::timeout(Duration::from_millis(100), alone.room(&worker));
+        assert!(waits.await.is_err(), "it read on holding 60 of 100");
+    }
+
+    /// A run that holds nothing reads a row though the worker has nothing
+    /// left, and waits for no one. One that holds rows waits.
+    #[tokio::test]
+    async fn a_run_that_holds_nothing_reads_a_row_whatever_is_left() {
+        let worker = worker(100, 1);
+        let (first, second) = (run_of(&worker), run_of(&worker));
+        hold(&first, &worker, 100).await;
+
+        let taken = tokio::time::timeout(Duration::from_secs(20), second.room(&worker));
+        let mut taken = taken.await.expect("it does not wait");
+        assert_eq!((taken.bytes, taken.limit()), (0, 1));
+        taken.read(7);
+        taken.keep();
+        assert_eq!(held(&worker), 107);
+
+        let waits = tokio::time::timeout(Duration::from_millis(100), second.room(&worker));
+        assert!(waits.await.is_err(), "it read on with nothing left");
+    }
+
+    /// A reader that waits because the worker has less left than its run
+    /// may still hold reads on when another run has given that much back,
+    /// and when its own cursor has moved past all the run held.
+    #[tokio::test]
+    async fn a_reader_reads_on_when_any_run_gives_bytes_back() {
+        for own in [false, true] {
+            let worker = Arc::new(worker(100, 1));
+            let (waiting, other) = (Arc::new(run_of(&worker)), run_of(&worker));
+            hold(&waiting, &worker, 10).await;
+            hold(&other, &worker, 90).await;
+
+            let mut reader = {
+                let (worker, waiting) = (worker.clone(), waiting.clone());
+                tokio::spawn(async move { waiting.room(&worker).await.limit() })
+            };
+            let waits = tokio::time::timeout(Duration::from_millis(100), &mut reader);
+            assert!(waits.await.is_err(), "it read with nothing left");
+
+            let limit = if own {
+                // It holds nothing now, and reads with whatever is left.
+                waiting.free(10);
+                5
+            } else {
+                // It may hold 90 more, and 40 are left.
+                other.free(40);
+                let waits = tokio::time::timeout(Duration::from_millis(100), &mut reader);
+                assert!(waits.await.is_err(), "it read with 40 of 90 left");
+                other.free(50);
+                45
+            };
+            let read = tokio::time::timeout(Duration::from_secs(20), reader);
+            assert_eq!(
+                read.await.expect("it reads on").expect("the reader ran"),
+                limit
+            );
+        }
+    }
+
+    /// A reader that waits because its run holds more than half its share
+    /// reads on once its cursor has moved past enough of it.
+    #[tokio::test]
+    async fn a_reader_reads_on_once_its_run_holds_half_its_share() {
+        let worker = Arc::new(worker(100, 1));
+        let run = Arc::new(run_of(&worker));
+        hold(&run, &worker, 60).await;
+
+        let mut reader = {
+            let (worker, run) = (worker.clone(), run.clone());
+            tokio::spawn(async move { run.room(&worker).await.limit() })
+        };
+        let waits = tokio::time::timeout(Duration::from_millis(100), &mut reader);
+        assert!(waits.await.is_err(), "it read holding 60 of 100");
+        run.free(5);
+        let waits = tokio::time::timeout(Duration::from_millis(100), &mut reader);
+        assert!(waits.await.is_err(), "it read holding 55 of 100");
+        run.free(5);
+        let read = tokio::time::timeout(Duration::from_secs(20), reader);
+        assert_eq!(
+            read.await.expect("it reads on").expect("the reader ran"),
+            25
+        );
+    }
 
     /// The wait for the next event ends when a task panics, though another
     /// task, which never ends, still holds the events open.

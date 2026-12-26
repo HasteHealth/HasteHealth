@@ -52,7 +52,7 @@ This is the same `HASTE_` prefix and TOML file used by the [server](./server_con
 | `project_concurrency`  | `HASTE_PROJECT_CONCURRENCY`  | `10`       | How many projects the worker indexes at the same time: each is a [run](#runs). Its earlier name, `tenant_concurrency` (`HASTE_TENANT_CONCURRENCY`), is still read; the worker does not start when both names are given. |
 | `lanes_per_run`        | `HASTE_LANES_PER_RUN`        | `8`        | How many writes to the search index one project may have in flight. See [Runs](#runs). |
 | `write_concurrency`    | `HASTE_WRITE_CONCURRENCY`    | see notes  | The most writes to the search index in flight, over every project. Unset, it is one less than `search.max_connections` with the Postgres index, and `16` with Elasticsearch. Each write to the Postgres index holds one of the pool's connections, so more than the pool has only makes writes wait for one. |
-| `max_bytes_in_flight`  | `HASTE_MAX_BYTES_IN_FLIGHT`  | `67108864` | The most the worker holds of rows it has read and not yet acknowledged, in bytes of their resources as the repository stores them (larger resources are stored compressed, and a resource takes several times this in memory). The projects being read share it equally. |
+| `max_bytes_in_flight`  | `HASTE_MAX_BYTES_IN_FLIGHT`  | `67108864` | The most the worker holds of rows it has read and not yet acknowledged, over every project, in bytes of their resources as the repository stores them (larger resources are stored compressed, and a resource takes several times this in memory). A read may pass it by its last row. The projects being read share it equally. |
 | `lease_seconds`        | `HASTE_LEASE_SECONDS`        | `30`       | How long a claim holds a project for this worker. See [Leases](#leases).              |
 
 #### Runs
@@ -64,7 +64,12 @@ at the same time. A run holds the project's lease and has three parts:
   `max_concurrent_limit` rows at a time. It reads on while the project is
   behind, and stops while the run holds more than half its share of
   `max_bytes_in_flight` or a lane's queue is full, so a search index slower
-  than the repository slows the reads and not the worker's memory.
+  than the repository slows the reads and not the worker's memory. A read
+  takes what it may return from what the worker's runs have left of
+  `max_bytes_in_flight` between them: a project that holds more than its
+  share, because it was read alone and others are read now, leaves them less
+  until it is written. A run that holds nothing reads at least one row
+  whatever is left, so no project waits for another to be written.
 - `lanes_per_run` lanes write the rows to the search index. A resource's lane
   is a hash of its type and id, so every version of a resource is written by
   one lane, in the order written. A lane has one write in flight, and each

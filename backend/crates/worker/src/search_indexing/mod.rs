@@ -20,7 +20,7 @@ use std::{
     collections::HashMap,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -75,8 +75,9 @@ struct Limits {
     /// The most writes to the search index in flight, over every run's
     /// lanes.
     writes: usize,
-    /// The most bytes held between their read and the cursor's move past
-    /// them, shared equally by the runs that are reading.
+    /// The most bytes the worker's runs hold between them, from their read
+    /// to the cursor's move past them ([`BytesInFlight`]). The runs that
+    /// are reading share it equally.
     bytes_in_flight: u64,
     /// How long a run that has caught up waits for more rows before it
     /// gives its lease back. Zero: it does not wait.
@@ -92,6 +93,52 @@ impl Limits {
         usize::try_from(self.batch_size)
             .unwrap_or(usize::MAX)
             .max(1)
+    }
+}
+
+/// The bytes a worker's runs hold between them: read and not yet
+/// acknowledged, or taken for a read being made. A read takes only what is
+/// left of [`Limits::bytes_in_flight`], so the worker holds no more than
+/// that and one row for each read being made: a read passes what it took by
+/// its last row, and a run that holds nothing reads a row whatever is left.
+#[derive(Default)]
+struct BytesInFlight {
+    held: AtomicU64,
+    /// Told whenever bytes are given back.
+    given_back: Notify,
+}
+
+impl BytesInFlight {
+    /// Takes `wanted` of what is left of `most`, or half of what is left if
+    /// that is less, and returns how much. With less than `wanted` left it
+    /// takes nothing, unless `whatever_is_left` will do: a read is then not
+    /// made for a few rows where a later one returns many.
+    ///
+    /// Half, because a read returns far less than a run may hold, and what
+    /// is taken for it is kept from the other runs until it returns: the
+    /// reads they make meanwhile then find half as much each, and not
+    /// nothing.
+    fn take(&self, most: u64, wanted: u64, whatever_is_left: bool) -> u64 {
+        let mut taken = 0;
+        let _ = self
+            .held
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |held| {
+                let left = most.saturating_sub(held);
+                taken = if whatever_is_left || left >= wanted {
+                    wanted.min(left.div_ceil(2))
+                } else {
+                    0
+                };
+                (taken > 0).then(|| held + taken)
+            });
+        taken
+    }
+
+    fn give_back(&self, bytes: u64) {
+        if bytes > 0 {
+            self.held.fetch_sub(bytes, Ordering::Relaxed);
+            self.given_back.notify_waiters();
+        }
     }
 }
 
@@ -124,6 +171,8 @@ struct Indexing<Engine> {
     write_permits: Semaphore,
     /// How many runs are reading.
     reading: AtomicUsize,
+    /// What the runs hold of [`Limits::bytes_in_flight`].
+    bytes_in_flight: Arc<BytesInFlight>,
     stopping: AtomicBool,
 }
 
@@ -149,6 +198,7 @@ impl<Engine> Indexing<Engine> {
             slot_wanted: Notify::new(),
             write_permits: Semaphore::new(permits(limits.writes)),
             reading: AtomicUsize::new(0),
+            bytes_in_flight: Arc::default(),
             stopping: AtomicBool::new(false),
         }
     }
@@ -765,9 +815,10 @@ pub struct WorkerEnvironment {
     /// Unset: one less than the connections of the Postgres search pool, or
     /// 16 with Elasticsearch.
     pub write_concurrency: Option<u64>,
-    /// The most a worker holds of rows read and not yet acknowledged, in
-    /// bytes of their resources as the repository stores them. The projects
-    /// being read share it equally.
+    /// The most a worker holds of rows read and not yet acknowledged, over
+    /// every project, in bytes of their resources as the repository stores
+    /// them. A read may pass it by its last row. The projects being read
+    /// share it equally.
     pub max_bytes_in_flight: Option<u64>,
     /// How often a worker looks for projects with rows to index, and for
     /// more rows in the ones it is indexing. Bounds the idle poll rate, and

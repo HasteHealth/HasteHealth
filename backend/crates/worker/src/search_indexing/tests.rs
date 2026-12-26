@@ -2815,8 +2815,8 @@ fn tight_limits(worker: usize) -> Limits {
 }
 
 /// Waits, for as long as a test may take, until the worker holds nothing
-/// its runs took: a lease, a run slot, a write permit, or a count among the
-/// runs reading.
+/// its runs took: a lease, a run slot, a write permit, a count among the
+/// runs reading, or any of its bytes in flight.
 async fn holds_nothing<Engine>(worker: &Indexing<Engine>) {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
@@ -2825,13 +2825,14 @@ async fn holds_nothing<Engine>(worker: &Indexing<Engine>) {
             worker.limits.runs - worker.slots.available_permits(),
             worker.limits.writes - worker.write_permits.available_permits(),
             worker.reading.load(Ordering::SeqCst),
+            bytes_held(worker),
         );
-        if held == (0, 0, 0, 0) {
+        if held == (0, 0, 0, 0, 0) {
             return;
         }
         assert!(
             Instant::now() < deadline,
-            "leases, run slots, write permits and runs reading still held: {held:?}"
+            "leases, run slots, write permits, runs reading and bytes still held: {held:?}"
         );
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
@@ -3193,5 +3194,279 @@ async fn a_cursor_moves_past_any_number_of_rows_that_failed(pool: PgPool) -> sql
     assert_eq!(cursor(&pool, "project-a").await?, last);
     assert_eq!(parked(&pool).await?, 12_000);
     assert_eq!(owner(&pool, "project-a").await?, None);
+    Ok(())
+}
+
+/// The bytes the worker's runs hold between them.
+fn bytes_held<Engine>(worker: &Indexing<Engine>) -> u64 {
+    worker.bytes_in_flight.held.load(Ordering::SeqCst)
+}
+
+/// Waits until the worker's runs have held the same bytes, and some, for a
+/// while: every reader is then waiting. Returns the bytes.
+async fn bytes_held_settle<Engine>(worker: &Indexing<Engine>) -> u64 {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let (mut held, mut since) = (0, Instant::now());
+    loop {
+        let now = bytes_held(worker);
+        if now != held {
+            (held, since) = (now, Instant::now());
+        } else if held > 0 && since.elapsed() > Duration::from_millis(300) {
+            return held;
+        }
+        assert!(Instant::now() < deadline, "the bytes held keep changing");
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+}
+
+/// Writes `count` patients to the project in one transaction, and returns
+/// the sequence of the last.
+async fn write_patients_at_once(pool: &PgPool, project: &str, count: usize) -> sqlx::Result<i64> {
+    let mut tx = pool.begin_with(BEGIN_WRITE).await?;
+    let mut last = 0;
+    for n in 0..count {
+        last = insert(&mut *tx, project, "Patient", &format!("p{n}"), "create").await?;
+    }
+    tx.commit().await?;
+    Ok(last)
+}
+
+/// The bytes of the largest row, as a read counts them.
+async fn largest_row(pool: &PgPool) -> sqlx::Result<u64> {
+    let bytes: i32 = sqlx::query_scalar("SELECT max(pg_column_size(resource)) FROM resources")
+        .fetch_one(pool)
+        .await?;
+    Ok(u64::try_from(bytes).expect("a size"))
+}
+
+/// A worker whose runs share `rows` rows' bytes in flight, with a run slot
+/// to spare for `projects` projects so that no run gives its turn up, and
+/// lanes that queue more than a run may hold.
+fn worker_holding<Engine>(
+    pool: &PgPool,
+    engine: Arc<Engine>,
+    projects: usize,
+    bytes_in_flight: u64,
+) -> Arc<Indexing<Engine>> {
+    worker_with(
+        pool,
+        engine,
+        holder("worker-a", LEASE_DURATION),
+        Limits {
+            lanes: 4,
+            bytes_in_flight,
+            turn: Duration::from_secs(60),
+            ..limits(1000, projects + 1)
+        },
+    )
+}
+
+/// Has every write of a paused engine go on, for as long as it is polled.
+async fn resume_writes(engine: Arc<RecordingEngine>) {
+    loop {
+        engine.pause().resume.notify_waiters();
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+}
+
+/// Watches the bytes the worker's runs hold between them for as long as it
+/// is polled, and panics once they are more than `most`.
+async fn bytes_held_stay_within<Engine>(worker: Arc<Indexing<Engine>>, most: u64) {
+    loop {
+        let held = bytes_held(&worker);
+        assert!(held <= most, "the runs hold {held} bytes, more than {most}");
+        tokio::task::yield_now().await;
+    }
+}
+
+/// A worker's runs hold no more than its bytes in flight between them, and
+/// a row for each read being made. A project indexed alone holds what one
+/// run may. The projects claimed while it still holds that take what it
+/// left, whatever their own shares are. They used to read their shares on
+/// top of it, each a larger share than the next: five runs held more than
+/// twice the worker's bytes in flight.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_workers_runs_hold_no_more_than_its_bytes_in_flight(pool: PgPool) -> sqlx::Result<()> {
+    let projects = [
+        "project-a",
+        "project-b",
+        "project-c",
+        "project-d",
+        "project-e",
+    ];
+    create_projects(&pool, &projects).await?;
+    let mut last = vec![write_patients_at_once(&pool, projects[0], 150).await?];
+    let row = largest_row(&pool).await?;
+    let most = 100 * row;
+    // What the runs may pass it by: a row for each read being made.
+    let at_most = most + projects.len() as u64 * row;
+
+    // No write returns: what a run has read, it holds.
+    let engine = Arc::new(RecordingEngine::paused());
+    let a = worker_holding(&pool, engine.clone(), projects.len(), most);
+    let running = Arc::new(Mutex::new(true));
+    let worker = {
+        let (a, running) = (a.clone(), running.clone());
+        tokio::spawn(async move { start_runs_while(&a, &running, Duration::from_millis(10)).await })
+    };
+
+    let alone = bytes_held_settle(&a).await;
+    assert!(
+        (most / 2..=most + row).contains(&alone),
+        "alone, a run holds {alone} of {most} bytes"
+    );
+    assert_eq!(a.held_leases.held().len(), 1);
+
+    for project in &projects[1..] {
+        last.push(write_patients_at_once(&pool, project, 60).await?);
+    }
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while a.held_leases.held().len() < projects.len() {
+        assert!(Instant::now() < deadline, "not every project is claimed");
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+    let together = bytes_held_settle(&a).await;
+    assert!(
+        (most * 9 / 10..=at_most).contains(&together),
+        "five runs hold {together} bytes, of {most} and at most {at_most}"
+    );
+
+    // And no more while the writes go on, to the end of every project.
+    let watching = tokio::spawn(bytes_held_stay_within(a.clone(), at_most));
+    let resuming = tokio::spawn(resume_writes(engine.clone()));
+    for (project, last) in projects.into_iter().zip(last) {
+        cursor_reaches(&pool, project, last).await?;
+    }
+    *running.lock().await = false;
+    tokio::time::timeout(Duration::from_secs(20), worker)
+        .await
+        .expect("the worker stops")
+        .expect("the worker finished");
+    assert!(!watching.is_finished(), "{:?}", watching.await);
+    watching.abort();
+    resuming.abort();
+
+    let mut received = engine.received();
+    received.sort_by_key(|row| row.sequence);
+    assert_eq!(received, all_rows(&pool).await?);
+    holds_nothing(&a).await;
+    Ok(())
+}
+
+/// Projects whose writes never return do not keep the others from being
+/// indexed, though they hold most of the worker's bytes in flight and leave
+/// less than a run's share: a run that holds nothing reads with whatever
+/// is left, and waits for no other run. The worker still holds no more
+/// than its bytes in flight and a row for each read being made.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn projects_are_indexed_while_others_hold_the_bytes_in_flight(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    let stopped = ["project-a", "project-b", "project-c"];
+    let others = ["project-d", "project-e", "project-f"];
+    let projects = [&stopped[..], &others[..]].concat();
+    create_projects(&pool, &projects).await?;
+    let mut last_stopped = vec![write_patients_at_once(&pool, stopped[0], 150).await?];
+    let row = largest_row(&pool).await?;
+    let most = 100 * row;
+    let at_most = most + projects.len() as u64 * row;
+
+    let engine = Arc::new(RecordingEngine::paused_on(|row| {
+        matches!(
+            row.project.as_ref(),
+            "project-a" | "project-b" | "project-c"
+        )
+    }));
+    let a = worker_holding(&pool, engine.clone(), projects.len(), most);
+    let watching = tokio::spawn(bytes_held_stay_within(a.clone(), at_most));
+    let running = Arc::new(Mutex::new(true));
+    let worker = {
+        let (a, running) = (a.clone(), running.clone());
+        tokio::spawn(async move { start_runs_while(&a, &running, Duration::from_millis(10)).await })
+    };
+
+    // One after the other: each reads until it holds more than half its
+    // share, which is less the more of them read, or the worker has less
+    // left than the rest of it.
+    let mut held = bytes_held_settle(&a).await;
+    for (claimed, project) in stopped.into_iter().enumerate().skip(1) {
+        last_stopped.push(write_patients_at_once(&pool, project, 150).await?);
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while a.held_leases.held().len() <= claimed {
+            assert!(Instant::now() < deadline, "{project} is not claimed");
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+        let before = held;
+        while held == before {
+            assert!(Instant::now() < deadline, "{project} is not read");
+            held = bytes_held_settle(&a).await;
+        }
+    }
+    let share = most / projects.len() as u64;
+    assert!(
+        most - held < share,
+        "three runs hold {held} of {most} bytes, which leaves a run its share, {share}"
+    );
+
+    let mut last = Vec::new();
+    for project in others {
+        last.push(write_patients_at_once(&pool, project, 40).await?);
+    }
+    for (project, last) in others.into_iter().zip(last) {
+        cursor_reaches(&pool, project, last).await?;
+    }
+    for project in stopped {
+        assert_eq!(cursor(&pool, project).await?, 0);
+    }
+    assert!(bytes_held(&a) >= held);
+
+    let resuming = tokio::spawn(resume_writes(engine.clone()));
+    for (project, last) in stopped.into_iter().zip(last_stopped) {
+        cursor_reaches(&pool, project, last).await?;
+    }
+    *running.lock().await = false;
+    tokio::time::timeout(Duration::from_secs(20), worker)
+        .await
+        .expect("the worker stops")
+        .expect("the worker finished");
+    assert!(!watching.is_finished(), "{:?}", watching.await);
+    watching.abort();
+    resuming.abort();
+
+    let mut received = engine.received();
+    received.sort_by_key(|row| row.sequence);
+    assert_eq!(received, all_rows(&pool).await?);
+    holds_nothing(&a).await;
+    Ok(())
+}
+
+/// A count of the bytes in flight that is too high, and stays so, slows a
+/// worker and does not stop it: no run waits for bytes that only another
+/// run can give back. Each row is then read once the one before it is
+/// acknowledged, and written alone.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_project_is_indexed_whatever_the_worker_takes_the_others_to_hold(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let rows = write_patients(&pool, "project-a", 6).await?;
+    let engine = Arc::new(RecordingEngine::default());
+    let a = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        Limits {
+            bytes_in_flight: 1_000_000,
+            ..limits(10, 10)
+        },
+    );
+    a.bytes_in_flight.held.store(5_000_000, Ordering::SeqCst);
+
+    let pass = tokio::time::timeout(Duration::from_secs(20), one_pass(&a));
+    assert_eq!(pass.await.expect("the pass ended"), 6);
+    assert_eq!(engine.sequences(), rows);
+    assert_eq!(engine.batches(), [1; 6]);
+    assert_eq!(cursor(&pool, "project-a").await?, rows[5]);
+    assert_eq!(bytes_held(&a), 5_000_000);
     Ok(())
 }
