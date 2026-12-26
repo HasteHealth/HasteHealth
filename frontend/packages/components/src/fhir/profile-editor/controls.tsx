@@ -181,7 +181,7 @@ export function CanonicalInput({
         list={list}
         value={value}
         disabled={disabled}
-        placeholder={placeholder ?? "http://…"}
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         className={className ?? "w-full"}
       />

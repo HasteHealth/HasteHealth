@@ -99,7 +99,8 @@ function CodingFields({
           mono
           disabled={disabled}
           value={value.system ?? ""}
-          placeholder="http://loinc.org"
+          // LOINC's system URI: an identifier FHIR fixes, shown and never requested.
+          placeholder="http://loinc.org" // NOSONAR
           onChange={(event) => set({ system: event.target.value })}
         />
       </Field>

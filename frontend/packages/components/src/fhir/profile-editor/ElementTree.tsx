@@ -379,7 +379,6 @@ function TreeRow({
   row,
   selected,
   problems,
-  onSelect,
   onToggle,
   onSupport,
 }: Readonly<{
@@ -388,7 +387,6 @@ function TreeRow({
   row: Row;
   selected: boolean;
   problems: readonly Problem[] | undefined;
-  onSelect: () => void;
   onToggle: () => void;
   onSupport?: () => void;
 }>) {
@@ -401,11 +399,12 @@ function TreeRow({
     <div
       ref={ref}
       id={rowId(tree, row.key)}
+      // Which row a click in the tree is on.
+      data-row={row.key}
       role="row"
       aria-selected={selected}
       aria-level={row.depth + 1}
       aria-expanded={row.expandable ? row.expanded : undefined}
-      onClick={onSelect}
       className={classNames(
         COLUMNS,
         "group cursor-pointer border-b border-l-2 border-b-line px-2 py-1 text-xs",
@@ -471,7 +470,8 @@ export interface ElementTreeProps {
 /**
  * The element tree. Arrow keys move through it as through any tree: up and down
  * between rows, right to open a row, left to close it or go to what holds it.
- * S flags the selected element as must support.
+ * S flags the selected element as must support. The tree takes the clicks as it
+ * takes the keys: one on a row selects it.
  */
 export function ElementTree({
   rows,
@@ -501,6 +501,13 @@ export function ElementTree({
     if (step.toggle) onToggle(step.row);
     else onSelect(step.row);
   };
+  // A row's own buttons (open or close, must support) keep their clicks.
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const key = (event.target as Element).closest<HTMLElement>("[data-row]")
+      ?.dataset.row;
+    const row = rows.find((one) => one.key === key);
+    if (row) onSelect(row);
+  };
 
   return (
     <div
@@ -512,6 +519,7 @@ export function ElementTree({
       }
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onClick={onClick}
       className="min-w-[37rem] rounded-md border border-line bg-surface focus:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
     >
       <div
@@ -536,7 +544,6 @@ export function ElementTree({
           row={row}
           selected={row.key === selected}
           problems={row.kind === "common" ? undefined : problems.get(row.id)}
-          onSelect={() => onSelect(row)}
           onToggle={() => onToggle(row)}
           onSupport={onSupport && (() => onSupport(row))}
         />

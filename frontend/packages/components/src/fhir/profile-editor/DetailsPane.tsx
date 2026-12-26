@@ -237,6 +237,7 @@ export function DetailsPane({
             type={type}
             value={base}
             disabled={readOnly}
+            placeholder={`${CORE}…`}
             onChange={setBase}
           />
         </Field>
