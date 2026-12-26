@@ -10,14 +10,17 @@ import {
   CubeIcon,
   ExclamationTriangleIcon,
   HeartIcon,
+  ListBulletIcon,
   LockClosedIcon,
   MagnifyingGlassIcon,
   PuzzlePieceIcon,
   QuestionMarkCircleIcon,
+  RectangleStackIcon,
   ShieldCheckIcon,
   Squares2X2Icon,
   StarIcon,
   TableCellsIcon,
+  TagIcon,
   WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
@@ -53,6 +56,13 @@ const OPERATE_LINKS = [
     Icon: ExclamationTriangleIcon,
   },
   { path: "/r/ViewDefinition", label: "Projections", Icon: TableCellsIcon },
+  // A profile is a StructureDefinition that constrains a type; the listing
+  // leaves out the definitions of the types themselves.
+  {
+    path: "/r/StructureDefinition?derivation=constraint",
+    label: "Profiles",
+    Icon: RectangleStackIcon,
+  },
   // Custom operations are authored as OperationDefinitions, so the listing is
   // the way into building one.
   {
@@ -60,6 +70,10 @@ const OPERATE_LINKS = [
     label: "Custom operations",
     Icon: CommandLineIcon,
   },
+  // Terminology: the codes a project defines, and the sets of codes its
+  // profiles bind elements to.
+  { path: "/r/CodeSystem", label: "Code systems", Icon: TagIcon },
+  { path: "/r/ValueSet", label: "Value sets", Icon: ListBulletIcon },
   // Access is granted by AccessPolicyV2 resources, whose own views say what
   // each permits and who it is assigned to.
   {
@@ -377,7 +391,7 @@ export function ConsoleSidebar({
               <button
                 className={classNames(
                   "flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-sm",
-                  activePath === path
+                  activePath === path.split("?")[0]
                     ? "bg-primary-soft font-medium text-brand-900 dark:text-brand-200"
                     : "text-ink-body hover:bg-slate-100 dark:hover:bg-surface-muted",
                 )}

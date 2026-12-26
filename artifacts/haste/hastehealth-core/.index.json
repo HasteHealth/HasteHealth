@@ -82,6 +82,10 @@
       "resourceType": "OperationDefinition"
     },
     {
+      "filename": "definitions/haste-health/operation/validate-resource.json",
+      "resourceType": "OperationDefinition"
+    },
+    {
       "filename": "definitions/haste-health/search_parameter/access_policy_v2_assignment/access-policy.json",
       "resourceType": "SearchParameter"
     },

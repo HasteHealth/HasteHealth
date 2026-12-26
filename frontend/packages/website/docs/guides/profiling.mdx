@@ -70,11 +70,67 @@ The admin app's **Packages** page and the `ImplementationGuide/$install` operati
 
 Then reference the profile's canonical `url` in `meta.profile` on resources you create.
 
+## Authoring a Profile
+
+The admin app's **Profiles** entry lists the project's profiles, and a `StructureDefinition` opens in the **profile editor**. **New** starts a profile of `Patient` that constrains nothing yet; the **Details** tab changes its type, what it derives from, its name and its canonical URL.
+
+- **The element tree** shows every element of the type with its flags, cardinality, type and constraints. The elements the profile constrains stand out from the ones it inherits, and the toolbar narrows the tree to those, to must-support elements, or to a name. The arrow keys move through it, `Home` and `End` go to its ends, and `S` (or a click in the Flags column) turns must support on and off for the selected element.
+- **The Element tab** is what the profile says of the selected element: cardinality and must support, the types it still allows, a fixed value or a pattern, a binding, invariants as FHIRPath, and its documentation. Each section shows what the base allows, and the editor reports a constraint a profile may not make, such as a maximum above the base's or a minimum below it.
+  - **Types.** A choice (`value[x]`) lists the types the base allows: clear the ones the profile does not, or use **Only** to keep one. A reference lists what it may refer to the same way, and **Use a profile** narrows a target to a profile of it (`Reference(US Core Patient)`). The **S** beside a type or a target says that one must be supported where the others need not be, as US Core does for `effective[x]` and `performer`.
+  - **Value.** A value is asked for as a **pattern** (the value must contain it) or **fixed** (the value must be exactly it). A `CodeableConcept` or `Coding` starts as a pattern, which is how implementation guides ask for a code. Where the base already gives a pattern, the profile can ask for more of it but cannot fix the value.
+- **Slicing** divides a repeating element into named slices: say how values are told apart (the discriminators), whether other values are allowed, then add slices and constrain each one in the tree. A slice's **What is in this slice** section edits the value its discriminator reads, such as the `code` of an `Observation.component` slice, where it is. An extension is added by the URL of its definition, and the types of a choice (`value[x]`) are sliced by type. A slice name is taken when you leave its field.
+- **The Test data tab** holds example resources, each marked as expected to conform or to fail. The server validates them against the profile as it is edited, before anything is saved, and each finding links to the element it is about. It checks what is listed under [What Gets Validated](#what-gets-validated): invariants and bindings are written into the profile but not checked. The examples are kept in your browser, not in the profile.
+- **Undo and redo** are in the toolbar and on `Ctrl`/`⌘` + `Z` and `Shift` + `Z`. Edits to one field made close together are one step.
+
+A profile of `Extension` defines an extension. Choosing that type under **Details** fixes `Extension.url` to the profile's canonical URL, keeps the two the same as the URL is edited, and adds **Contexts**: the elements the extension may be used on.
+
+The editor keeps the profile's `differential` as what you stated and writes the `snapshot` from the base definition with every edit, since validation reads the snapshot. A profile opened here is not changed until you edit it, except that a snapshot which leaves out something its differential says (the differential was changed as JSON, say) is written again.
+
+The snapshot is made from the definitions this project holds, so it can differ in wording from one HL7's publisher made of the same differential: the elements, their order, cardinality, types, must support, slicing, bindings and values are the same, and a slice for an extension is described by the extension's definition when the project has it. The core definitions are held without their mappings to other standards, so a snapshot written here has only the mappings the profile itself states.
+
+## Validating Without Writing
+
+`$validate-resource` says what a profile finds wrong with a resource without storing either. It answers with the `OperationOutcome` a write of the resource claiming the profile would be refused with; a resource that conforms gets a single informational issue.
+
+Against a stored profile, on its instance:
+
+```http
+POST [base]/StructureDefinition/[id]/$validate-resource
+```
+
+```json
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    { "name": "resource", "resource": { "resourceType": "Patient", "gender": "male" } }
+  ]
+}
+```
+
+Against a draft that is not stored, on the type. The draft is a `StructureDefinition` with its snapshot, given as `profile`:
+
+```http
+POST [base]/StructureDefinition/$validate-resource
+```
+
+```json
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    { "name": "profile", "resource": { "resourceType": "StructureDefinition", "...": "..." } },
+    { "name": "resource", "resource": { "resourceType": "Patient", "gender": "male" } }
+  ]
+}
+```
+
+The resource does not need to name the profile in `meta.profile`. The profiles and value sets the profile refers to are resolved in the project, as they are at write time.
+
 ## What We Don't Support
 The profiling engine covers the structural checks most IGs rely on, but a few things aren't implemented yet:
 
 - **`profile` and `null` discriminators**: slicing that discriminates on a nested profile or has no discriminator at all isn't supported. Validation errors out if a profile relies on one.
 - **General terminology binding**: `ValueSet` membership isn't validated for plain coded elements (`code`, `Coding`, `CodeableConcept` outside of slicing). The one exception is value-discriminator slicing, where a binding on a slice is used to split `Coding`/`CodeableConcept` values by their `system` — that's a slicing heuristic, not a real `$validate-code` terminology check. `required`/`extensible`/`preferred` binding strength is not enforced anywhere.
+- **Invariants**: a profile's `constraint` elements (FHIRPath expressions) are stored and published with the profile but are not evaluated when a resource is validated against it.
 - **Specialization profiles**: only `StructureDefinition`s with `derivation: "constraint"` can be used for validation. Base-type specializations aren't valid targets.
 - **More than 2 profiles per resource**: `meta.profile` is capped at 2 entries; a resource declaring more is rejected before validation even starts.
 
