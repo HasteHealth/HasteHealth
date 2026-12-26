@@ -87,6 +87,8 @@ kept in the **Recent** rail on the right.
   | Projections | `/r/ViewDefinition` | SQL on FHIR `ViewDefinition`s, with the [ViewDefinition editor](/docs/guides/sql_on_fhir#admin-app-ui) |
   | Profiles | `/r/StructureDefinition?derivation=constraint` | Profiles, with the [profile editor](/docs/guides/profiling#authoring-a-profile) |
   | Custom operations | `/r/OperationDefinition` | Author `OperationDefinition`s |
+  | Code systems | `/r/CodeSystem` | `CodeSystem`s, with the [code system editor](/docs/guides/terminology#code-systems) |
+  | Value sets | `/r/ValueSet` | `ValueSet`s, with the [value set editor](/docs/guides/terminology#value-sets) |
   | Settings | `/settings` | See [Settings](#settings) below |
 
 ### Editing a resource
@@ -96,6 +98,9 @@ A resource editor has a **Form** tab generated from the type's
 that already exists. Some types bring their own editor in front of those:
 `ViewDefinition`, `OperationDefinition`, `StructureDefinition`, `Subscription`,
 `AccessPolicyV2`, `IdentityProvider` and `Questionnaire`.
+
+`CodeSystem` and `ValueSet` have editors of their own too: see
+[Code Systems & Value Sets](/docs/guides/terminology).
 
 Saving is under the **Actions** dropdown at the top right: **Create** for a new
 resource, **Update** for an existing one, and **Delete**.

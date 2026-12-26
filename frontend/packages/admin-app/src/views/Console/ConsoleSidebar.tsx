@@ -10,6 +10,7 @@ import {
   CubeIcon,
   ExclamationTriangleIcon,
   HeartIcon,
+  ListBulletIcon,
   LockClosedIcon,
   MagnifyingGlassIcon,
   PuzzlePieceIcon,
@@ -19,6 +20,7 @@ import {
   Squares2X2Icon,
   StarIcon,
   TableCellsIcon,
+  TagIcon,
   WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
@@ -68,6 +70,10 @@ const OPERATE_LINKS = [
     label: "Custom operations",
     Icon: CommandLineIcon,
   },
+  // Terminology: the codes a project defines, and the sets of codes its
+  // profiles bind elements to.
+  { path: "/r/CodeSystem", label: "Code systems", Icon: TagIcon },
+  { path: "/r/ValueSet", label: "Value sets", Icon: ListBulletIcon },
   // Access is granted by AccessPolicyV2 resources, whose own views say what
   // each permits and who it is assigned to.
   {
