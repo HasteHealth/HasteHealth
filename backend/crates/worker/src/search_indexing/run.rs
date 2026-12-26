@@ -44,7 +44,7 @@ use std::{
 };
 use tokio::{
     sync::{Notify, Semaphore, mpsc},
-    task::JoinSet,
+    task::{JoinError, JoinSet},
 };
 
 /// The rows of a chunk that one lane writes, in the order read.
@@ -492,7 +492,9 @@ async fn write<Engine: SearchEngine>(
 /// to [`Limits::batch_size`](super::Limits::batch_size) rows and never part
 /// of a share, so writes are small while the search index keeps up and
 /// large while it does not, with no timer. It stops at its first failed
-/// write, and when the reader has stopped and its queue is empty.
+/// write, and when the reader has stopped and its queue is empty. It never
+/// stops holding rows without telling the acknowledger: the cursor would
+/// not move past them, and the run would wait for it to.
 async fn lane<Engine: SearchEngine>(
     indexing: Arc<Indexing<Engine>>,
     lease: Lease,
@@ -505,6 +507,8 @@ async fn lane<Engine: SearchEngine>(
         // Before the batch is taken: what queues while the lane waits for
         // its turn to write is written with it.
         let Ok(permit) = indexing.write_permits.acquire().await else {
+            // The permits are never closed.
+            let _ = events.send(Event::Written(Err(IndexingWorkerError::Fatal)));
             return;
         };
         let mut rows = first.resources.len();
@@ -599,6 +603,49 @@ impl Unpassed {
     }
 }
 
+/// What the reader or a lane did next, or `None` once every task of the run
+/// has ended and all they did is taken in. Fails once a task has panicked.
+///
+/// A task that panics tells nothing of the rows it held, so the cursor never
+/// moves past them. The reader may be waiting for exactly that (see
+/// [`InFlight`]): the run would then last, with its lease and its slot, for
+/// as long as the worker.
+async fn next_event(
+    tasks: &mut JoinSet<()>,
+    happened: &mut mpsc::UnboundedReceiver<Event>,
+) -> Result<Option<Event>, JoinError> {
+    loop {
+        tokio::select! {
+            biased;
+            Some(ended) = tasks.join_next() => ended?,
+            event = happened.recv() => {
+                if event.is_some() {
+                    return Ok(event);
+                }
+                // Every task has dropped its sender, as each does when it
+                // ends: none is waited for long.
+                while let Some(ended) = tasks.join_next().await {
+                    ended?;
+                }
+                return Ok(None);
+            }
+        }
+    }
+}
+
+/// A task of the run panicked, or was cancelled as the runtime shut down,
+/// which is logged. The run fails as one whose write failed: the task may
+/// have been writing.
+fn task_panicked(lease: &Lease, ended: &JoinError) -> Unacknowledged {
+    tracing::error!(
+        "A task indexing tenant '{}' project '{}' did not run to its end: '{:?}'",
+        lease.tenant,
+        lease.project.as_ref(),
+        ended
+    );
+    Unacknowledged::WriteFailed(IndexingWorkerError::Fatal)
+}
+
 /// Indexes the leased cursor until its reader stops (see [`read`]), and
 /// ends the lease. `acknowledged` counts the rows the cursor has moved
 /// past, a failure or not.
@@ -610,9 +657,9 @@ impl Unpassed {
 /// time and moves the cursor past everything written meanwhile. The bytes
 /// of the chunks it passes are the reader's to read again.
 ///
-/// A failed write, or a cursor that could not be moved, ends the run at
-/// once: the search index may still be writing, so the lease is not given
-/// back.
+/// A failed write, a task of the run that panicked, or a cursor that could
+/// not be moved, ends the run at once: the search index may still be
+/// writing, so the lease is not given back.
 pub(super) async fn run<Engine: SearchEngine + 'static>(
     indexing: &Arc<Indexing<Engine>>,
     lease: &Lease,
@@ -652,7 +699,10 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
         reading: true,
         ..Unpassed::default()
     };
-    while let Some(event) = happened.recv().await {
+    while let Some(event) = next_event(&mut tasks, &mut happened)
+        .await
+        .map_err(|ended| task_panicked(lease, &ended))?
+    {
         // Everything that happened while the cursor last moved, at once.
         let (mut next, mut indexed) = (Some(event), 0);
         while let Some(event) = next.take() {
@@ -716,13 +766,84 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
         }
     }
 
-    // Nothing is left to acknowledge, or every task of the run has stopped. A
-    // chunk still here was sent to a lane that stopped without writing it,
-    // which only a panic does.
+    // Nothing is left to acknowledge, or every task of the run has ended. A
+    // chunk still here has rows that no lane wrote, which no lane ends
+    // without saying: the cursor stays below them all the same.
     if !read.chunks.is_empty() {
         return Err(Unacknowledged::WriteFailed(IndexingWorkerError::Fatal));
     }
     indexing.held_leases.forget(lease.epoch);
     release(indexing, lease).await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// The wait for the next event ends when a task panics, though another
+    /// task, which never ends, still holds the events open.
+    #[tokio::test]
+    async fn a_task_that_panics_ends_the_wait_for_the_next_event() {
+        let (events, mut happened) = mpsc::unbounded_channel::<Event>();
+        let mut tasks = JoinSet::new();
+        tasks.spawn(async move {
+            let _events = events;
+            std::future::pending::<()>().await;
+        });
+        tasks.spawn(async { panic!("a lane panics") });
+
+        let next = tokio::time::timeout(
+            Duration::from_secs(20),
+            next_event(&mut tasks, &mut happened),
+        );
+        let next = next.await.expect("the wait ended");
+        assert!(next.is_err_and(|ended| ended.is_panic()));
+    }
+
+    /// Tasks that end are passed over: what they sent is returned in order,
+    /// and then that there is no more.
+    #[tokio::test]
+    async fn events_are_returned_until_every_task_has_ended() {
+        let (events, mut happened) = mpsc::unbounded_channel();
+        let mut tasks = JoinSet::new();
+        for _ in 0..3 {
+            let events = events.clone();
+            tasks.spawn(async move {
+                let _ = events.send(Event::ReadingStopped);
+            });
+        }
+        drop(events);
+
+        for _ in 0..3 {
+            let next = next_event(&mut tasks, &mut happened).await;
+            assert!(matches!(next, Ok(Some(Event::ReadingStopped))));
+        }
+        assert!(matches!(
+            next_event(&mut tasks, &mut happened).await,
+            Ok(None)
+        ));
+        assert!(tasks.is_empty());
+    }
+
+    /// A task that panics after its last event is not taken to have ended
+    /// as the others did: the panic is found before the events run out.
+    #[tokio::test]
+    async fn a_panic_is_found_before_the_events_run_out() {
+        let (events, mut happened) = mpsc::unbounded_channel();
+        let mut tasks = JoinSet::new();
+        tasks.spawn(async move {
+            let _ = events.send(Event::ReadingStopped);
+            panic!("the reader panics");
+        });
+
+        loop {
+            match next_event(&mut tasks, &mut happened).await {
+                Ok(Some(_)) => {}
+                Ok(None) => panic!("the panic was missed"),
+                Err(ended) => break assert!(ended.is_panic()),
+            }
+        }
+    }
 }

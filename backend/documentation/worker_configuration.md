@@ -117,9 +117,10 @@ A worker that dies, or loses its database connection for a whole lease, stops
 renewing, and another worker claims its projects once their leases run out. The
 first worker's runs then move no position, and the rows they had not
 acknowledged are indexed again by the second. A run that a failed write to the
-search index stopped also keeps its lease until it runs out, so that project
-is retried after up to `lease_seconds`. A shorter lease recovers sooner; one
-shorter than a few seconds risks losing projects to a slow renewal.
+search index stopped, or a panic in one of its tasks, also keeps its lease until
+it runs out, so that project is retried after up to `lease_seconds`. A shorter
+lease recovers sooner; one shorter than a few seconds risks losing projects to
+a slow renewal.
 
 A worker that has lost a project may still have a write on its way to the
 search index. The index holds each resource at the sequence of the last of its
