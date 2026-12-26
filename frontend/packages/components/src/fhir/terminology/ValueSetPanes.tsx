@@ -36,8 +36,10 @@ const SHOWN = 500;
 /** The last part of a code system's URL, which is what tells systems apart. */
 function shortSystem(system: string | undefined): string {
   if (!system) return "";
-  const trimmed = system.replace(/\/+$/, "");
-  return trimmed.slice(trimmed.lastIndexOf("/") + 1);
+  // Without the slashes it ends with.
+  let end = system.length;
+  while (end > 0 && system[end - 1] === "/") end--;
+  return system.slice(system.lastIndexOf("/", end - 1) + 1, end);
 }
 
 /** The codes the server expands the value set to, as it is edited. */

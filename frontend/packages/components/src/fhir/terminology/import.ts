@@ -38,10 +38,23 @@ const HEADERS: Record<string, Column> = {
 const POSITIONS: Column[] = ["code", "display", "definition", "parent"];
 
 /** What separates the cells of a line, a spreadsheet's tabs first. */
-const SEPARATORS = ["\t", ",", ";"];
+const SEPARATORS = new Set(["\t", ",", ";"]);
 
 /** A number as a spreadsheet shows one too long for it. */
 const REWRITTEN = /^\d(\.\d+)?E\+\d+$/i;
+
+/**
+ * Where the quoted cell that opens before `from` ends: at its closing quote (a
+ * doubled quote is one of the cell's), or with the text when it has none.
+ */
+function closingQuote(text: string, from: number): number {
+  for (let index = from; index < text.length; index++) {
+    if (text[index] !== '"') continue;
+    if (text[index + 1] !== '"') return index;
+    index++;
+  }
+  return text.length - 1;
+}
 
 /**
  * The text as lines. A quoted cell may hold line breaks, so a line ends where a
@@ -50,26 +63,24 @@ const REWRITTEN = /^\d(\.\d+)?E\+\d+$/i;
 function records(text: string): string[] {
   const lines: string[] = [];
   let line = "";
-  let quoted = false;
   // Nothing but spaces since the line or the cell began.
   let atStart = true;
   for (let index = 0; index < text.length; index++) {
     const character = text[index];
-    if (quoted) {
-      line += character;
-      if (character !== '"') continue;
-      if (text[index + 1] === '"') line += text[++index];
-      else quoted = false;
-    } else if (character === "\n" || character === "\r") {
+    if (character === "\n" || character === "\r") {
       if (character === "\r" && text[index + 1] === "\n") index++;
       lines.push(line);
       line = "";
       atStart = true;
+    } else if (character === '"' && atStart) {
+      // The cell whole, with its quotes and the line breaks in it.
+      const end = closingQuote(text, index + 1);
+      line += text.slice(index, end + 1);
+      index = end;
+      atStart = false;
     } else {
       line += character;
-      if (character === '"' && atStart) quoted = true;
-      atStart =
-        SEPARATORS.includes(character) || (atStart && character === " ");
+      atStart = SEPARATORS.has(character) || (atStart && character === " ");
     }
   }
   lines.push(line);

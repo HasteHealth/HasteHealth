@@ -18,6 +18,9 @@ import type {
 
 export type Path = readonly number[];
 
+/** Where the concept at `path` is among its siblings. */
+export const placeOf = (path: Path): number => path.at(-1) as number;
+
 /** A path as the key of its row: `0.2.1`. */
 export function keyOf(path: Path): string {
   return path.join(".");
@@ -134,7 +137,7 @@ export function setConcept(
   path: Path,
   patch: Partial<Concept>,
 ): CodeSystem {
-  const index = path[path.length - 1];
+  const index = placeOf(path);
   return withConcepts(
     codeSystem,
     editChildren(codeSystem.concept ?? [], path.slice(0, -1), (children) =>
@@ -184,7 +187,7 @@ export function addConcept(
 /** Removes a concept and the ones below it. */
 export function removeConcept(codeSystem: CodeSystem, path: Path): Edit {
   const parent = path.slice(0, -1);
-  const index = path[path.length - 1];
+  const index = placeOf(path);
   let left = 0;
   const concepts = editChildren(
     codeSystem.concept ?? [],
@@ -207,7 +210,7 @@ export function moveConcept(
   delta: -1 | 1,
 ): Edit {
   const parent = path.slice(0, -1);
-  const index = path[path.length - 1];
+  const index = placeOf(path);
   let moved = index;
   const concepts = editChildren(
     codeSystem.concept ?? [],
@@ -230,7 +233,7 @@ export function moveConcept(
 /** Puts a concept under the sibling before it, after that one's children. */
 export function indentConcept(codeSystem: CodeSystem, path: Path): Edit {
   const parent = path.slice(0, -1);
-  const index = path[path.length - 1];
+  const index = placeOf(path);
   const concept = conceptAt(codeSystem.concept, path);
   if (index === 0 || !concept) return { codeSystem, selected: path };
   const removed = removeConcept(codeSystem, path).codeSystem;
@@ -243,12 +246,7 @@ export function outdentConcept(codeSystem: CodeSystem, path: Path): Edit {
   if (path.length < 2 || !concept) return { codeSystem, selected: path };
   const holder = path.slice(0, -1);
   const removed = removeConcept(codeSystem, path).codeSystem;
-  return addConcept(
-    removed,
-    holder.slice(0, -1),
-    holder[holder.length - 1] + 1,
-    concept,
-  );
+  return addConcept(removed, holder.slice(0, -1), placeOf(holder) + 1, concept);
 }
 
 /** A row of the concept table. */
@@ -616,7 +614,7 @@ export function withPropertyValue(
       const rest = Object.entries(property).filter(
         ([name]) =>
           !/^value[A-Z]/.test(name) &&
-          (!/^_value/.test(name) || name === `_${key}`),
+          (!name.startsWith("_value") || name === `_${key}`),
       );
       next.push({
         ...Object.fromEntries(rest),
@@ -811,7 +809,7 @@ export function importConcepts(
   };
 }
 
-const NAME = /^[A-Z][A-Za-z0-9_]{0,254}$/;
+const NAME = /^[A-Z]\w{0,254}$/;
 
 type Say = (
   severity: Problem["severity"],

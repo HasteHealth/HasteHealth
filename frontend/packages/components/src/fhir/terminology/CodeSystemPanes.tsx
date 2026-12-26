@@ -52,8 +52,8 @@ export function PropertiesPane({
   );
   const free = () => {
     let name = "property";
-    for (let suffix = 2; defined.has(name); suffix++)
-      name = `property${suffix}`;
+    let suffix = 1;
+    while (defined.has(name)) name = `property${++suffix}`;
     return name;
   };
 

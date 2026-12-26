@@ -67,11 +67,12 @@ function template(flat: boolean, columns: number): string {
 }
 
 function shown(value: unknown): string {
-  if (value !== null && typeof value === "object") {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "object") {
     const coding = value as { code?: string; display?: string };
     return coding.display ?? coding.code ?? JSON.stringify(value);
   }
-  return String(value ?? "");
+  return String(value as string | number | boolean);
 }
 
 /** The rows an arrow key goes to, and how one pressed with Alt moves a concept. */
@@ -350,27 +351,33 @@ function rowKey(
 }
 
 /** What the table does with a key when no input has the focus; whether it did. */
+/**
+ * Where among `count` rows a key that goes to another row goes from the row
+ * at `at` (-1: none is selected): a place that has no row is where it stays.
+ * `undefined` for a key that goes to no row.
+ */
+function goesTo(key: string, at: number, count: number): number | undefined {
+  const step = STEPS[key];
+  // With no row selected an arrow goes to the first; at an end it stays.
+  if (step !== undefined) return at === -1 ? 0 : at + step;
+  if (key === "Home") return 0;
+  return key === "End" ? count - 1 : undefined;
+}
+
 function gridKey(
   current: ConceptGridProps,
   event: React.KeyboardEvent<HTMLElement>,
 ): boolean {
   const at = current.rows.findIndex((row) => row.key === current.selected);
   const row = current.rows[at];
-  const step = STEPS[event.key];
   const move = MOVES[event.key];
   if (event.altKey && move && row && !current.readOnly) {
     current.onMove(row, move);
     return true;
   }
-  if (step !== undefined) {
-    // With no row selected an arrow goes to the first; at an end it stays.
-    const next = at === -1 ? current.rows[0] : current.rows[at + step];
-    if (next) current.onSelect(next.key);
-    return true;
-  }
-  if (event.key === "Home" || event.key === "End") {
-    const next =
-      current.rows[event.key === "Home" ? 0 : current.rows.length - 1];
+  const to = goesTo(event.key, at, current.rows.length);
+  if (to !== undefined) {
+    const next = current.rows[to];
     if (next) current.onSelect(next.key);
     return true;
   }

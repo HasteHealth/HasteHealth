@@ -435,7 +435,7 @@ export function filterOperators(r5: boolean): readonly string[] {
   return r5 ? [...shared, "child-of", "descendent-leaf"] : shared;
 }
 
-const NAME = /^[A-Z][A-Za-z0-9_]{0,254}$/;
+const NAME = /^[A-Z]\w{0,254}$/;
 
 type Say = (
   severity: Problem["severity"],
@@ -444,6 +444,18 @@ type Say = (
 ) => void;
 
 /** What is wrong with one rule. */
+/** The codes a rule lists: each is a code, and listed once. */
+function lintCodes(rule: ComposeRule, at: string, say: Say): void {
+  const codes = new Set<string>();
+  for (const concept of rule.concept ?? []) {
+    if (!concept.code) say("error", "A code of the rule is empty.", at);
+    else if (codes.has(concept.code)) {
+      say("warning", `The rule lists ${concept.code} twice.`, at);
+    }
+    codes.add(concept.code);
+  }
+}
+
 function lintRule(rule: ComposeRule, at: string, r5: boolean, say: Say): void {
   const valueSets = rule.valueSet ?? [];
   if (!rule.system && valueSets.every((url) => !url)) {
@@ -471,14 +483,7 @@ function lintRule(rule: ComposeRule, at: string, r5: boolean, say: Say): void {
       at,
     );
   }
-  const codes = new Set<string>();
-  for (const concept of rule.concept ?? []) {
-    if (!concept.code) say("error", "A code of the rule is empty.", at);
-    else if (codes.has(concept.code)) {
-      say("warning", `The rule lists ${concept.code} twice.`, at);
-    }
-    codes.add(concept.code);
-  }
+  lintCodes(rule, at, say);
   if (rule.filter?.some((filter) => !filter.property || !filter.value)) {
     say("error", "A filter needs a property, an operator and a value.", at);
   }
@@ -509,9 +514,11 @@ function lintConflicts(
       .map((concept) => concept.code)
       .filter((code) => own?.has(code));
     if (both.length === 0) return;
+    const more = both.length > 3 ? ` and ${both.length - 3} more` : "";
+    const verb = both.length === 1 ? "is" : "are";
     say(
       "warning",
-      `${both.slice(0, 3).join(", ")}${both.length > 3 ? ` and ${both.length - 3} more` : ""} ${both.length === 1 ? "is" : "are"} included by one rule and left out by this one: what is left out is not in the value set.`,
+      `${both.slice(0, 3).join(", ")}${more} ${verb} included by one rule and left out by this one: what is left out is not in the value set.`,
       ruleKey("exclude", index),
     );
   });

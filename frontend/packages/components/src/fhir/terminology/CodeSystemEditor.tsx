@@ -29,6 +29,7 @@ import {
   moveConcept,
   outdentConcept,
   pathOf,
+  placeOf,
   removeConcept,
   reopened,
   retireConcept,
@@ -264,9 +265,7 @@ function useConcepts(
     row,
     add,
     addAfter: (after: ConceptRow | undefined) =>
-      after
-        ? add(after.path.slice(0, -1), after.path[after.path.length - 1] + 1)
-        : add([]),
+      after ? add(after.path.slice(0, -1), placeOf(after.path) + 1) : add([]),
     select: (key: string) => {
       setSelected(key);
       setPane("concept");

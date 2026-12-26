@@ -178,16 +178,23 @@ function Designations({
 
 const INTEGER = /^-?\d+$/;
 const DECIMAL = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
-/** A date, or a date and a time with its zone, as FHIR writes a dateTime. */
-const DATE_TIME =
-  /^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?)?)?$/;
+const DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** A date, or a day and a time with its zone, as FHIR writes a dateTime. */
+function dateTime(text: string): boolean {
+  const at = text.indexOf("T");
+  if (at === -1) return DATE.test(text);
+  return DAY.test(text.slice(0, at)) && TIME.test(text.slice(at + 1));
+}
 
 /** Whether what is typed is a value of the type, or nothing: no value. */
 function typed(type: PropertyDefinition["type"], text: string): boolean {
   if (text === "") return true;
   if (type === "integer") return INTEGER.test(text);
   if (type === "decimal") return DECIMAL.test(text);
-  if (type === "dateTime") return DATE_TIME.test(text);
+  if (type === "dateTime") return dateTime(text);
   return type !== "code" || !/\s/.test(text);
 }
 
@@ -201,7 +208,7 @@ function written(value: unknown): string {
   if (value !== null && typeof value === "object") {
     return (value as Coding).code ?? "";
   }
-  return value === undefined ? "" : String(value);
+  return value === undefined ? "" : String(value as string | number | boolean);
 }
 
 const BOOLEANS = [
