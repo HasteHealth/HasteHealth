@@ -10,7 +10,7 @@ import {
   Resource,
 } from "@haste-health/fhir-types/r4/types";
 
-import { newAccessPolicyV3 } from "@haste-health/components";
+import { newAccessPolicyV3, newProfile } from "@haste-health/components";
 
 import { withCode } from "./OperationDefinition";
 import { RULE_ENGINE } from "./AccessPolicyV2/matrix";
@@ -120,6 +120,8 @@ const TEMPLATES: Record<string, () => Resource> = {
   // No rules yet, so it grants nothing; its editor offers the common shapes.
   AccessPolicyV3: () => newAccessPolicyV3() as Resource,
   OperationDefinition: newOperation,
+  // A profile of Patient that constrains nothing yet; its editor changes the type.
+  StructureDefinition: () => newProfile() as unknown as Resource,
   ViewDefinition: newViewDefinition,
 };
 

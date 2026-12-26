@@ -14,6 +14,7 @@ import {
   MagnifyingGlassIcon,
   PuzzlePieceIcon,
   QuestionMarkCircleIcon,
+  RectangleStackIcon,
   ShieldCheckIcon,
   Squares2X2Icon,
   StarIcon,
@@ -53,6 +54,13 @@ const OPERATE_LINKS = [
     Icon: ExclamationTriangleIcon,
   },
   { path: "/r/ViewDefinition", label: "Projections", Icon: TableCellsIcon },
+  // A profile is a StructureDefinition that constrains a type; the listing
+  // leaves out the definitions of the types themselves.
+  {
+    path: "/r/StructureDefinition?derivation=constraint",
+    label: "Profiles",
+    Icon: RectangleStackIcon,
+  },
   // Custom operations are authored as OperationDefinitions, so the listing is
   // the way into building one.
   {
@@ -377,7 +385,7 @@ export function ConsoleSidebar({
               <button
                 className={classNames(
                   "flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-sm",
-                  activePath === path
+                  activePath === path.split("?")[0]
                     ? "bg-primary-soft font-medium text-brand-900 dark:text-brand-200"
                     : "text-ink-body hover:bg-slate-100 dark:hover:bg-surface-muted",
                 )}

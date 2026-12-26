@@ -186,6 +186,80 @@ export const OPERATION_CASES = {
     await fails("fhir_op_evaluate_policy", { id: policies[0].id, request });
   },
 
+  // Type level with a draft and instance level on a stored profile, both on
+  // StructureDefinition. in profile 0..1 StructureDefinition, resource 1..1;
+  // out return 1..1 OperationOutcome.
+  async fhir_op_validate_resource({ ok, fails, create }) {
+    const profile = {
+      resourceType: "StructureDefinition",
+      url: `http://example.org/fhir/StructureDefinition/${randomUUID()}`,
+      name: "IdentifiedPatient",
+      status: "draft",
+      kind: "resource",
+      abstract: false,
+      type: "Patient",
+      baseDefinition: "http://hl7.org/fhir/StructureDefinition/Patient",
+      derivation: "constraint",
+      snapshot: {
+        element: [
+          {
+            id: "Patient",
+            path: "Patient",
+            min: 0,
+            max: "*",
+            type: [{ code: "Patient" }],
+          },
+          {
+            id: "Patient.identifier",
+            path: "Patient.identifier",
+            min: 1,
+            max: "*",
+            type: [{ code: "Identifier" }],
+          },
+        ],
+      },
+    };
+    const patient = { resourceType: "Patient" };
+    const identified = { ...patient, identifier: [{ value: "12345" }] };
+    const severities = (outcome) => {
+      assert.equal(outcome.resourceType, "OperationOutcome");
+      return outcome.issue.map((issue) => issue.severity);
+    };
+
+    // A draft, which is not stored.
+    assert.deepEqual(
+      severities(
+        await ok("fhir_op_validate_resource", { profile, resource: patient }),
+      ),
+      ["error"],
+    );
+    assert.deepEqual(
+      severities(
+        await ok("fhir_op_validate_resource", {
+          profile,
+          resource: identified,
+        }),
+      ),
+      ["information"],
+    );
+    // A stored profile, on its instance.
+    const { id } = await create(profile);
+    assert.deepEqual(
+      severities(
+        await ok("fhir_op_validate_resource", { id, resource: patient }),
+      ),
+      ["error"],
+    );
+    // On the type the draft is required, and a draft is not given with an id.
+    await fails("fhir_op_validate_resource", { resource: patient });
+    await fails("fhir_op_validate_resource", {
+      id,
+      profile,
+      resource: patient,
+    });
+    await fails("fhir_op_validate_resource", { profile });
+  },
+
   // in hl7v2 1..1; MSH-2 holds the encoding characters.
   async fhir_op_hl7v2_parse({ ok, fails }) {
     const message = [

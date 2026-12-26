@@ -15,6 +15,7 @@ pub mod r5;
 mod smart_launch;
 mod tenant_customization;
 mod terminology;
+mod validate_resource;
 mod viewdefinition_run;
 
 pub use active_refresh_tokens::*;
@@ -30,4 +31,5 @@ pub use indexing_errors::*;
 pub use project_information::*;
 pub use smart_launch::*;
 pub use tenant_customization::*;
+pub use validate_resource::*;
 pub use viewdefinition_run::*;
