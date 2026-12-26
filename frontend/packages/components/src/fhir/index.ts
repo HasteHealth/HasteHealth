@@ -6,4 +6,5 @@ export * from "./search";
 export * from "./operations";
 export * from "./fhirpath";
 export * from "./access-policy-v3";
+export * from "./profile-editor";
 export * from "./terminology";

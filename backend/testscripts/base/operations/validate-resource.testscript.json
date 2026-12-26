@@ -1,0 +1,872 @@
+{
+  "resourceType": "TestScript",
+  "id": "validate-resource",
+  "url": "https://haste.health/fhir/TestScript/validate-resource",
+  "name": "Validate a resource against a profile",
+  "title": "Validate a resource against a profile",
+  "status": "active",
+  "description": "$validate-resource on StructureDefinition says what a profile finds wrong with a resource without storing either: a draft given on the type (what it lacks, that it conforms, a resource of another type, a draft without a snapshot, no draft at all), and a stored profile on its instance.",
+  "contained": [
+    {
+      "resourceType": "StructureDefinition",
+      "meta": {
+        "tag": [
+          {
+            "code": "validate-resource-test"
+          }
+        ]
+      },
+      "url": "http://example.org/fhir/StructureDefinition/identified-patient",
+      "name": "IdentifiedPatient",
+      "status": "active",
+      "kind": "resource",
+      "abstract": false,
+      "type": "Patient",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+      "derivation": "constraint",
+      "differential": {
+        "element": [
+          {
+            "id": "Patient",
+            "path": "Patient"
+          },
+          {
+            "id": "Patient.identifier",
+            "path": "Patient.identifier",
+            "min": 1
+          }
+        ]
+      },
+      "snapshot": {
+        "element": [
+          {
+            "id": "Patient",
+            "path": "Patient",
+            "min": 0,
+            "max": "*",
+            "type": [
+              {
+                "code": "Patient"
+              }
+            ]
+          },
+          {
+            "id": "Patient.identifier",
+            "path": "Patient.identifier",
+            "min": 1,
+            "max": "*",
+            "type": [
+              {
+                "code": "Identifier"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "identified-patient"
+    },
+    {
+      "resourceType": "Parameters",
+      "id": "draft-missing",
+      "parameter": [
+        {
+          "name": "profile",
+          "resource": {
+            "resourceType": "StructureDefinition",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "url": "http://example.org/fhir/StructureDefinition/identified-patient",
+            "name": "IdentifiedPatient",
+            "status": "active",
+            "kind": "resource",
+            "abstract": false,
+            "type": "Patient",
+            "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+            "derivation": "constraint",
+            "differential": {
+              "element": [
+                {
+                  "id": "Patient",
+                  "path": "Patient"
+                },
+                {
+                  "id": "Patient.identifier",
+                  "path": "Patient.identifier",
+                  "min": 1
+                }
+              ]
+            },
+            "snapshot": {
+              "element": [
+                {
+                  "id": "Patient",
+                  "path": "Patient",
+                  "min": 0,
+                  "max": "*",
+                  "type": [
+                    {
+                      "code": "Patient"
+                    }
+                  ]
+                },
+                {
+                  "id": "Patient.identifier",
+                  "path": "Patient.identifier",
+                  "min": 1,
+                  "max": "*",
+                  "type": [
+                    {
+                      "code": "Identifier"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "resource",
+          "resource": {
+            "resourceType": "Patient",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "name": [
+              {
+                "family": "Shaw"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "resourceType": "Parameters",
+      "id": "draft-conforms",
+      "parameter": [
+        {
+          "name": "profile",
+          "resource": {
+            "resourceType": "StructureDefinition",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "url": "http://example.org/fhir/StructureDefinition/identified-patient",
+            "name": "IdentifiedPatient",
+            "status": "active",
+            "kind": "resource",
+            "abstract": false,
+            "type": "Patient",
+            "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+            "derivation": "constraint",
+            "differential": {
+              "element": [
+                {
+                  "id": "Patient",
+                  "path": "Patient"
+                },
+                {
+                  "id": "Patient.identifier",
+                  "path": "Patient.identifier",
+                  "min": 1
+                }
+              ]
+            },
+            "snapshot": {
+              "element": [
+                {
+                  "id": "Patient",
+                  "path": "Patient",
+                  "min": 0,
+                  "max": "*",
+                  "type": [
+                    {
+                      "code": "Patient"
+                    }
+                  ]
+                },
+                {
+                  "id": "Patient.identifier",
+                  "path": "Patient.identifier",
+                  "min": 1,
+                  "max": "*",
+                  "type": [
+                    {
+                      "code": "Identifier"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "resource",
+          "resource": {
+            "resourceType": "Patient",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "name": [
+              {
+                "family": "Shaw"
+              }
+            ],
+            "identifier": [
+              {
+                "system": "http://hospital.example.org/mrn",
+                "value": "12345"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "resourceType": "Parameters",
+      "id": "draft-other-type",
+      "parameter": [
+        {
+          "name": "profile",
+          "resource": {
+            "resourceType": "StructureDefinition",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "url": "http://example.org/fhir/StructureDefinition/identified-patient",
+            "name": "IdentifiedPatient",
+            "status": "active",
+            "kind": "resource",
+            "abstract": false,
+            "type": "Patient",
+            "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+            "derivation": "constraint",
+            "differential": {
+              "element": [
+                {
+                  "id": "Patient",
+                  "path": "Patient"
+                },
+                {
+                  "id": "Patient.identifier",
+                  "path": "Patient.identifier",
+                  "min": 1
+                }
+              ]
+            },
+            "snapshot": {
+              "element": [
+                {
+                  "id": "Patient",
+                  "path": "Patient",
+                  "min": 0,
+                  "max": "*",
+                  "type": [
+                    {
+                      "code": "Patient"
+                    }
+                  ]
+                },
+                {
+                  "id": "Patient.identifier",
+                  "path": "Patient.identifier",
+                  "min": 1,
+                  "max": "*",
+                  "type": [
+                    {
+                      "code": "Identifier"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "resource",
+          "resource": {
+            "resourceType": "Observation",
+            "status": "final",
+            "code": {
+              "text": "Weight"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "resourceType": "Parameters",
+      "id": "draft-without-snapshot",
+      "parameter": [
+        {
+          "name": "profile",
+          "resource": {
+            "resourceType": "StructureDefinition",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "url": "http://example.org/fhir/StructureDefinition/identified-patient",
+            "name": "IdentifiedPatient",
+            "status": "active",
+            "kind": "resource",
+            "abstract": false,
+            "type": "Patient",
+            "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+            "derivation": "constraint",
+            "differential": {
+              "element": [
+                {
+                  "id": "Patient",
+                  "path": "Patient"
+                },
+                {
+                  "id": "Patient.identifier",
+                  "path": "Patient.identifier",
+                  "min": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "resource",
+          "resource": {
+            "resourceType": "Patient",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "name": [
+              {
+                "family": "Shaw"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "resourceType": "Parameters",
+      "id": "no-draft",
+      "parameter": [
+        {
+          "name": "resource",
+          "resource": {
+            "resourceType": "Patient",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "name": [
+              {
+                "family": "Shaw"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "resourceType": "Parameters",
+      "id": "stored-missing",
+      "parameter": [
+        {
+          "name": "resource",
+          "resource": {
+            "resourceType": "Patient",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "name": [
+              {
+                "family": "Shaw"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "resourceType": "Parameters",
+      "id": "stored-conforms",
+      "parameter": [
+        {
+          "name": "resource",
+          "resource": {
+            "resourceType": "Patient",
+            "meta": {
+              "tag": [
+                {
+                  "code": "validate-resource-test"
+                }
+              ]
+            },
+            "name": [
+              {
+                "family": "Shaw"
+              }
+            ],
+            "identifier": [
+              {
+                "system": "http://hospital.example.org/mrn",
+                "value": "12345"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "fixture": [
+    {
+      "id": "fixture-identified-patient",
+      "resource": {
+        "reference": "#identified-patient"
+      },
+      "autocreate": false,
+      "autodelete": false
+    },
+    {
+      "id": "fixture-draft-missing",
+      "resource": {
+        "reference": "#draft-missing"
+      },
+      "autocreate": false,
+      "autodelete": false
+    },
+    {
+      "id": "fixture-draft-conforms",
+      "resource": {
+        "reference": "#draft-conforms"
+      },
+      "autocreate": false,
+      "autodelete": false
+    },
+    {
+      "id": "fixture-draft-other-type",
+      "resource": {
+        "reference": "#draft-other-type"
+      },
+      "autocreate": false,
+      "autodelete": false
+    },
+    {
+      "id": "fixture-draft-without-snapshot",
+      "resource": {
+        "reference": "#draft-without-snapshot"
+      },
+      "autocreate": false,
+      "autodelete": false
+    },
+    {
+      "id": "fixture-no-draft",
+      "resource": {
+        "reference": "#no-draft"
+      },
+      "autocreate": false,
+      "autodelete": false
+    },
+    {
+      "id": "fixture-stored-missing",
+      "resource": {
+        "reference": "#stored-missing"
+      },
+      "autocreate": false,
+      "autodelete": false
+    },
+    {
+      "id": "fixture-stored-conforms",
+      "resource": {
+        "reference": "#stored-conforms"
+      },
+      "autocreate": false,
+      "autodelete": false
+    }
+  ],
+  "test": [
+    {
+      "id": "01-draft-missing",
+      "name": "A draft finds what a resource lacks, without being stored",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-draft-missing",
+            "responseId": "v-draft-missing",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Validated: what is wrong is the answer, not a refusal",
+            "response": "okay",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "The required identifier is missing, named by its element",
+            "expression": "OperationOutcome.issue.where(severity = 'error').diagnostics.where(contains('Patient.identifier') and contains('Minimum number of required values not met')).count() = 1",
+            "value": "true",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "And located in the resource",
+            "expression": "OperationOutcome.issue.where(severity = 'error').location = '/identifier'",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "02-draft-conforms",
+      "name": "A resource that conforms to the draft says so",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-draft-conforms",
+            "responseId": "v-draft-conforms",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Validated",
+            "response": "okay",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "One informational issue and nothing else",
+            "expression": "OperationOutcome.issue.count() = 1 and OperationOutcome.issue.severity = 'information' and OperationOutcome.issue.diagnostics = 'The resource conforms to the profile.'",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "03-draft-other-type",
+      "name": "A resource of another type than the profile's does not conform",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-draft-other-type",
+            "responseId": "v-draft-other-type",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Validated",
+            "response": "okay",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "The types are named",
+            "expression": "OperationOutcome.issue.where(severity = 'error').diagnostics = 'The profile is of Patient; the resource is of type Observation.'",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "04-draft-without-snapshot",
+      "name": "A draft without a snapshot is refused",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-draft-without-snapshot",
+            "responseId": "v-draft-without-snapshot",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Refused as invalid",
+            "response": "bad",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Saying what is missing",
+            "expression": "OperationOutcome.issue.diagnostics.contains('The profile has no snapshot')",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "05-no-draft",
+      "name": "On the type the draft is required",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-no-draft",
+            "responseId": "v-no-draft",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Refused as invalid",
+            "response": "bad",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Saying so",
+            "expression": "OperationOutcome.issue.diagnostics.contains('requires the draft as')",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "06-nothing-stored",
+      "name": "Neither the draft nor the resources it validated were stored",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "search"
+            },
+            "resource": "Patient",
+            "params": "_tag=validate-resource-test",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "No Patient",
+            "expression": "Bundle.entry.count() = 0",
+            "value": "true",
+            "warningOnly": false
+          }
+        },
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "search"
+            },
+            "resource": "StructureDefinition",
+            "params": "url=http://example.org/fhir/StructureDefinition/identified-patient",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "No profile",
+            "expression": "Bundle.entry.count() = 0",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "07-stored",
+      "name": "A stored profile is validated against on its instance",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "create"
+            },
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-identified-patient",
+            "responseId": "stored-profile",
+            "encodeRequestUrl": false
+          }
+        },
+        {
+          "assert": {
+            "description": "The profile is stored",
+            "direction": "response",
+            "resource": "StructureDefinition",
+            "warningOnly": false
+          }
+        },
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-stored-missing",
+            "responseId": "v-stored-missing",
+            "encodeRequestUrl": false,
+            "targetId": "stored-profile"
+          }
+        },
+        {
+          "assert": {
+            "description": "Validated",
+            "response": "okay",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "The required identifier is missing",
+            "expression": "OperationOutcome.issue.where(severity = 'error').diagnostics.where(contains('Patient.identifier') and contains('Minimum number of required values not met')).count() = 1",
+            "value": "true",
+            "warningOnly": false
+          }
+        },
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-stored-conforms",
+            "responseId": "v-stored-conforms",
+            "encodeRequestUrl": false,
+            "targetId": "stored-profile"
+          }
+        },
+        {
+          "assert": {
+            "description": "A resource with one conforms",
+            "expression": "OperationOutcome.issue.count() = 1 and OperationOutcome.issue.severity = 'information' and OperationOutcome.issue.diagnostics = 'The resource conforms to the profile.'",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "08-stored-with-draft",
+      "name": "A draft is not given on an instance",
+      "action": [
+        {
+          "operation": {
+            "type": {
+              "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+              "code": "invoke"
+            },
+            "url": "validate-resource",
+            "resource": "StructureDefinition",
+            "sourceId": "fixture-draft-missing",
+            "responseId": "v-stored-with-draft",
+            "encodeRequestUrl": false,
+            "targetId": "stored-profile"
+          }
+        },
+        {
+          "assert": {
+            "description": "Refused as invalid",
+            "response": "bad",
+            "warningOnly": false
+          }
+        },
+        {
+          "assert": {
+            "description": "Saying where a draft goes",
+            "expression": "OperationOutcome.issue.diagnostics.contains('StructureDefinition/$validate-resource')",
+            "value": "true",
+            "warningOnly": false
+          }
+        }
+      ]
+    }
+  ],
+  "teardown": {
+    "action": [
+      {
+        "operation": {
+          "type": {
+            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+            "code": "deleteCondMultiple"
+          },
+          "encodeRequestUrl": false,
+          "resource": "StructureDefinition",
+          "params": "_tag=validate-resource-test"
+        }
+      }
+    ]
+  }
+}

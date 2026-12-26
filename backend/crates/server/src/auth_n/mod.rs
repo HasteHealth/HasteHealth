@@ -1,3 +1,4 @@
+pub mod attempts;
 pub mod certificates;
 pub mod constant_time;
 mod email;

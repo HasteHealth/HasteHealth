@@ -13,6 +13,7 @@ import {
 import {
   newAccessPolicyV3,
   newCodeSystem,
+  newProfile,
   newValueSet,
 } from "@haste-health/components";
 
@@ -127,6 +128,8 @@ const TEMPLATES: Record<string, () => Resource> = {
   CodeSystem: () => newCodeSystem() as unknown as Resource,
   ValueSet: () => newValueSet() as unknown as Resource,
   OperationDefinition: newOperation,
+  // A profile of Patient that constrains nothing yet; its editor changes the type.
+  StructureDefinition: () => newProfile() as unknown as Resource,
   ViewDefinition: newViewDefinition,
 };
 
