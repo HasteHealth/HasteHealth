@@ -68,7 +68,7 @@ export function holderId(id: string): string | undefined {
   const colon = id.indexOf(":", dot + 1);
   if (colon !== -1) {
     const reslice = id.lastIndexOf("/");
-    return id.slice(0, reslice > colon ? reslice : colon);
+    return id.slice(0, Math.max(reslice, colon));
   }
   return dot === -1 ? undefined : id.slice(0, dot);
 }
@@ -517,8 +517,8 @@ export function elementAt(
 const ADDED_TO: Record<string, (item: never) => string> = {
   constraint: (item: { key?: string }) => item.key ?? JSON.stringify(item),
   mapping: (item: unknown) => JSON.stringify(item),
-  condition: (item: unknown) => String(item),
-  alias: (item: unknown) => String(item),
+  condition: String,
+  alias: String,
   // By all it holds: a profile's example stands beside the base's of its label.
   example: (item: unknown) => JSON.stringify(item),
 };
@@ -1629,7 +1629,7 @@ const STRENGTH: Record<string, number> = {
   required: 3,
 };
 
-const NAME = /^[A-Z][A-Za-z0-9_]{0,254}$/;
+const NAME = /^[A-Z]\w{0,254}$/;
 
 type Say = (
   severity: Problem["severity"],

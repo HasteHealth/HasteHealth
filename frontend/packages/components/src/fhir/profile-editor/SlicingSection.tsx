@@ -100,8 +100,13 @@ function suggested(element: Element): Discriminator {
 
 /** A name for the slice of an extension, from the end of its URL. */
 function nameFor(url: string): string {
-  const tail = withoutVersion(url).replace(/\/+$/, "");
-  return tail.slice(tail.lastIndexOf("/") + 1).replace(/[^A-Za-z0-9\-_]/g, "-");
+  const whole = withoutVersion(url);
+  // Without the slashes it ends with.
+  let end = whole.length;
+  while (end > 0 && whole[end - 1] === "/") end--;
+  return whole
+    .slice(whole.lastIndexOf("/", end - 1) + 1, end)
+    .replace(/[^A-Za-z0-9\-_]/g, "-");
 }
 
 function useSlices(holder: string): Element[] {
@@ -312,8 +317,8 @@ function Discriminators({
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-ink-body">
-        Told apart by
-        <span className="ml-1 font-normal text-ink-muted">
+        Told apart by{" "}
+        <span className="font-normal text-ink-muted">
           a value matches the slice whose element at this path it agrees with
         </span>
       </span>
@@ -501,6 +506,129 @@ const PRESENCE = [
   { value: "absent", label: "Absent" },
 ] as const;
 
+/** Whether a slice has the element, as its cardinality says. */
+function presenceOf(target: Element): "present" | "absent" | "" {
+  if ((target.min ?? 0) >= 1) return "present";
+  return target.max === "0" ? "absent" : "";
+}
+
+/** What a discriminator asks of the element it points at, and how to say it. */
+interface MatchProps {
+  discriminator: Discriminator;
+  /** The element at the discriminator's path. */
+  target: Element;
+  /** How that element is named in a sentence. */
+  at: React.ReactNode;
+  write: (patch: Record<string, unknown>) => void;
+}
+
+/** A slice told apart by whether it has the element. */
+function PresenceMatch({
+  discriminator,
+  target,
+  at,
+  write,
+}: Readonly<MatchProps>) {
+  const { readOnly } = useEditing();
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-body">
+      <span>In this slice {at} is</span>
+      <Segmented
+        ariaLabel={`Whether ${discriminator.path} is present`}
+        value={presenceOf(target)}
+        options={PRESENCE}
+        disabled={readOnly}
+        onChange={(next) =>
+          write(
+            next === "present"
+              ? { min: 1, max: undefined }
+              : { min: undefined, max: "0" },
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** A slice told apart by the type of the element. */
+function TypeMatch({ discriminator, target, at, write }: Readonly<MatchProps>) {
+  const { readOnly } = useEditing();
+  const types = target.type ?? [];
+  const one = types.length === 1;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-body">
+      <span>In this slice {at} is a</span>
+      <Choice
+        ariaLabel={`Type of ${discriminator.path}`}
+        disabled={readOnly || one}
+        value={one ? types[0].code : ""}
+        options={[
+          ...(one ? [] : [{ value: "", label: "Choose…" }]),
+          ...types.map((type) => ({ value: type.code, label: type.code })),
+        ]}
+        onChange={(code) => {
+          const type = types.find((other) => other.code === code);
+          if (type) write({ type: [type] });
+        }}
+        className="w-44"
+      />
+    </div>
+  );
+}
+
+/** A slice told apart by the value of the element, fixed or a pattern. */
+function ValueMatch({
+  discriminator,
+  target,
+  at,
+  write,
+  shown,
+}: Readonly<MatchProps & { shown: React.ReactNode }>) {
+  const { readOnly } = useEditing();
+  const types = target.type ?? [];
+  const held = heldValue(target);
+  const named = held?.key.slice(held.kind.length);
+  const type = named
+    ? (types.map(typeName).find((other) => capitalize(other) === named) ??
+      named)
+    : typeName(types[0]);
+  // A value is exact where it can be: a code, a URL. A pattern says at least.
+  const exact = discriminator.type === "value" && isPrimitive(type);
+  const kind = held?.kind ?? (exact ? "fixed" : "pattern");
+  const bound =
+    !held && target.binding?.strength === "required" && target.binding.valueSet;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs text-ink-body">
+        A value is in this slice when{" "}
+        {discriminator.path === "$this" ? "it" : at}{" "}
+        {kind === "fixed" ? "is exactly" : "has at least"}
+      </span>
+      <ValueField
+        key={`${target.id}:${type}`}
+        type={type}
+        value={held?.value}
+        disabled={readOnly}
+        onChange={(next) =>
+          write({
+            ...(held ? { [held.key]: undefined } : {}),
+            ...(next === undefined
+              ? {}
+              : { [`${kind}${capitalize(type)}`]: next }),
+          })
+        }
+      />
+      {bound && (
+        <span className="text-xs text-ink-muted">
+          Without a value here, it is one of the codes of{" "}
+          <span className="font-mono">{bound}</span>.
+        </span>
+      )}
+      {shown}
+    </div>
+  );
+}
+
 /** What one discriminator asks of the slice, edited where it is asked. */
 function Match({ discriminator }: Readonly<{ discriminator: Discriminator }>) {
   const {
@@ -511,7 +639,6 @@ function Match({ discriminator }: Readonly<{ discriminator: Discriminator }>) {
     differential,
     apply,
     select,
-    readOnly,
   } = useEditing();
   const { type: by, path } = discriminator;
   const found = elementAt(generated, definitions, element, path);
@@ -536,9 +663,16 @@ function Match({ discriminator }: Readonly<{ discriminator: Discriminator }>) {
     );
   }
   const target = found.element;
-  const write = (patch: Record<string, unknown>) =>
-    apply(constrain(differential, generated, target, patch));
-  const types = target.type ?? [];
+  const asked: MatchProps = {
+    discriminator,
+    target,
+    at,
+    write: (patch) => apply(constrain(differential, generated, target, patch)),
+  };
+  const typed = (target.type ?? []).length > 0;
+  if (by === "exists") return <PresenceMatch {...asked} />;
+  if (by === "type" && typed) return <TypeMatch {...asked} />;
+
   const shown = !itself && (
     <button
       type="button"
@@ -548,98 +682,14 @@ function Match({ discriminator }: Readonly<{ discriminator: Discriminator }>) {
       Show {path} in the tree
     </button>
   );
-
-  if (by === "exists") {
-    const present = (target.min ?? 0) >= 1;
-    const absent = target.max === "0";
-    return (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-body">
-        <span>In this slice {at} is</span>
-        <Segmented
-          ariaLabel={`Whether ${path} is present`}
-          value={present ? "present" : absent ? "absent" : ""}
-          options={PRESENCE}
-          disabled={readOnly}
-          onChange={(next) =>
-            write(
-              next === "present"
-                ? { min: 1, max: undefined }
-                : { min: undefined, max: "0" },
-            )
-          }
-        />
-      </div>
-    );
+  if ((by === "value" || by === "pattern") && typed) {
+    return <ValueMatch {...asked} shown={shown} />;
   }
-  if (by === "type" && types.length > 0) {
-    return (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-body">
-        <span>In this slice {at} is a</span>
-        <Choice
-          ariaLabel={`Type of ${path}`}
-          disabled={readOnly || types.length === 1}
-          value={types.length === 1 ? types[0].code : ""}
-          options={[
-            ...(types.length === 1 ? [] : [{ value: "", label: "Choose…" }]),
-            ...types.map((type) => ({ value: type.code, label: type.code })),
-          ]}
-          onChange={(code) => {
-            const type = types.find((other) => other.code === code);
-            if (type) write({ type: [type] });
-          }}
-          className="w-44"
-        />
-      </div>
-    );
-  }
-  if ((by !== "value" && by !== "pattern") || types.length === 0) {
-    return (
-      <div className="flex flex-col gap-1 text-xs text-ink-body">
-        <span>
-          Told apart by the {by} of {at}.
-        </span>
-        {shown}
-      </div>
-    );
-  }
-
-  const held = heldValue(target);
-  const named = held?.key.slice(held.kind.length);
-  const type = named
-    ? (types.map(typeName).find((other) => capitalize(other) === named) ??
-      named)
-    : typeName(types[0]);
-  // A value is exact where it can be: a code, a URL. A pattern says at least.
-  const kind =
-    held?.kind ?? (by === "value" && isPrimitive(type) ? "fixed" : "pattern");
-  const bound =
-    !held && target.binding?.strength === "required" && target.binding.valueSet;
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs text-ink-body">
-        A value is in this slice when {itself ? "it" : at}{" "}
-        {kind === "fixed" ? "is exactly" : "has at least"}
+    <div className="flex flex-col gap-1 text-xs text-ink-body">
+      <span>
+        Told apart by the {by} of {at}.
       </span>
-      <ValueField
-        key={`${target.id}:${type}`}
-        type={type}
-        value={held?.value}
-        disabled={readOnly}
-        onChange={(next) =>
-          write({
-            ...(held ? { [held.key]: undefined } : {}),
-            ...(next === undefined
-              ? {}
-              : { [`${kind}${capitalize(type)}`]: next }),
-          })
-        }
-      />
-      {bound && (
-        <span className="text-xs text-ink-muted">
-          Without a value here, it is one of the codes of{" "}
-          <span className="font-mono">{bound}</span>.
-        </span>
-      )}
       {shown}
     </div>
   );

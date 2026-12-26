@@ -291,10 +291,8 @@ function JSONField({
           try {
             onChange(JSON.parse(event.target.value));
             setError(undefined);
-          } catch (failure) {
-            setError(
-              failure instanceof Error ? failure.message : "Invalid JSON",
-            );
+          } catch (error_) {
+            setError(error_ instanceof Error ? error_.message : "Invalid JSON");
           }
         }}
       />
@@ -321,7 +319,7 @@ function PrimitiveField({
       <Choice
         ariaLabel="Value"
         disabled={disabled}
-        value={value === undefined ? "" : String(value)}
+        value={value === undefined ? "" : String(value as boolean)}
         options={[
           { value: "", label: "Choose…" },
           { value: "true", label: "true" },
@@ -338,7 +336,7 @@ function PrimitiveField({
         aria-label="Value"
         disabled={disabled}
         inputMode="decimal"
-        value={value === undefined ? "" : String(value)}
+        value={value === undefined ? "" : String(value as number)}
         valid={(text) => text === "" || !Number.isNaN(Number(text))}
         onCommit={(text) => onChange(text === "" ? undefined : Number(text))}
         className="w-40"
@@ -425,9 +423,8 @@ export function ValueSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [row.id]);
 
-  if (types.length === 0 || types.every((of) => HOLDERS.has(of))) {
-    return null;
-  }
+  // Of no type, or only of types that hold elements.
+  if (types.every((of) => HOLDERS.has(of))) return null;
   // The value that makes a slice what it is is asked for with the slice.
   const tellsApart = discriminatorsOf(generated, row.id).some(
     ({ type: by, path }) =>

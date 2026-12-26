@@ -466,12 +466,9 @@ export function ProfileEditor({
           if (!editable || typedInto(event.target)) return;
           if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
           const key = event.key.toLowerCase();
-          const step =
-            key === "z" && !event.shiftKey
-              ? history.undo
-              : key === "y" || (key === "z" && event.shiftKey)
-                ? history.redo
-                : undefined;
+          const undo = key === "z" && !event.shiftKey;
+          const redo = key === "y" || (key === "z" && event.shiftKey);
+          const step = (undo && history.undo) || (redo && history.redo);
           if (!step) return;
           event.preventDefault();
           step();

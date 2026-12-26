@@ -176,8 +176,9 @@ function constraintsOf({
     const by = (element.slicing.discriminator ?? [])
       .map((d) => `${d.type}:${d.path}`)
       .join(", ");
+    const how = by ? ` by ${by}` : "";
     said.push({
-      label: `sliced${by ? ` by ${by}` : ""}, ${element.slicing.rules}`,
+      label: `sliced${how}, ${element.slicing.rules}`,
       title: "How the values of this element are divided into slices",
     });
   }
@@ -209,7 +210,7 @@ function NameCell({
   const worst = worstOf(problems);
   const Chevron = row.expanded ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <div
+    <div // NOSONAR
       role="gridcell"
       className="flex min-w-0 items-center gap-1"
       style={{ paddingLeft: `${row.depth}rem` }}
@@ -299,7 +300,10 @@ function ElementCells({
     row.constrained && cardinality(element) !== cardinality(inherited);
   return (
     <>
-      <div role="gridcell" className="flex items-center gap-1 text-ink-body">
+      <div // NOSONAR
+        role="gridcell"
+        className="flex items-center gap-1 text-ink-body"
+      >
         <SupportFlag row={row} onChange={onSupport} />
         <Flag
           on={element.isModifier === true}
@@ -311,7 +315,7 @@ function ElementCells({
           Σ
         </Flag>
       </div>
-      <div
+      <div // NOSONAR
         role="gridcell"
         className={classNames("font-mono", {
           "font-semibold text-ink": changed,
@@ -325,14 +329,17 @@ function ElementCells({
       >
         {cardinality(element)}
       </div>
-      <div
+      <div // NOSONAR
         role="gridcell"
         className="min-w-0 truncate text-ink-body"
         title={typeSummary(element)}
       >
         {typeSummary(element)}
       </div>
-      <div role="gridcell" className="flex min-w-0 items-center gap-1.5">
+      <div // NOSONAR
+        role="gridcell"
+        className="flex min-w-0 items-center gap-1.5"
+      >
         {constraintsOf(row).map((said) => (
           <span
             key={said.label}
@@ -357,10 +364,19 @@ function ElementCells({
 function CommonCells() {
   return (
     <>
-      <div role="gridcell" />
-      <div role="gridcell" />
-      <div role="gridcell" />
-      <div role="gridcell" className="flex min-w-0 items-center">
+      <div // NOSONAR
+        role="gridcell"
+      />
+      <div // NOSONAR
+        role="gridcell"
+      />
+      <div // NOSONAR
+        role="gridcell"
+      />
+      <div // NOSONAR
+        role="gridcell"
+        className="flex min-w-0 items-center"
+      >
         <span className="truncate text-ink-muted">
           What holds for every value, whichever slice it is in
         </span>
@@ -372,6 +388,26 @@ function CommonCells() {
 /** The id of a row's element, for the tree to name the row its keys act on. */
 function rowId(tree: string, key: string): string {
   return `${tree}-${key}`;
+}
+
+/*
+ * The tree is ARIA's treegrid made of `div`s, not a `table`: one CSS grid lays
+ * out its rows, and the tree, not a row, has the focus. SonarQube asks for `tr`
+ * and `td` wherever it reads a table's role (S6819), so each such tag is marked.
+ */
+
+function ColumnHeader({
+  className,
+  children,
+}: Readonly<{ className?: string; children: React.ReactNode }>) {
+  return (
+    <div // NOSONAR
+      role="columnheader"
+      className={className}
+    >
+      {children}
+    </div>
+  );
 }
 
 function TreeRow({
@@ -396,7 +432,7 @@ function TreeRow({
   }, [selected]);
 
   return (
-    <div
+    <div // NOSONAR
       ref={ref}
       id={rowId(tree, row.key)}
       // Which row a click in the tree is on.
@@ -435,7 +471,7 @@ const KEYS: Record<string, Move> = {
   ArrowDown: (rows, index) => to(rows[index + 1]),
   ArrowUp: (rows, index) => to(rows[index - 1]),
   Home: (rows) => to(rows[0]),
-  End: (rows) => to(rows[rows.length - 1]),
+  End: (rows) => to(rows.at(-1)),
   ArrowRight: (rows, index) => {
     const row = rows[index];
     if (row?.expandable && !row.expanded) return { row, toggle: true };
@@ -522,20 +558,20 @@ export function ElementTree({
       onClick={onClick}
       className="min-w-[37rem] rounded-md border border-line bg-surface focus:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
     >
-      <div
+      <div // NOSONAR
         role="row"
         className={classNames(
           COLUMNS,
           "sticky top-0 z-10 rounded-t-md border-b border-l-2 border-line border-l-transparent bg-surface-muted px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-ink-muted",
         )}
       >
-        <div role="columnheader">Element</div>
-        <div role="columnheader">Flags</div>
-        <div role="columnheader">Card.</div>
-        <div role="columnheader">Type</div>
-        <div role="columnheader" className="truncate">
+        <ColumnHeader>Element</ColumnHeader>
+        <ColumnHeader>Flags</ColumnHeader>
+        <ColumnHeader>Card.</ColumnHeader>
+        <ColumnHeader>Type</ColumnHeader>
+        <ColumnHeader className="truncate">
           Constraints and description
-        </div>
+        </ColumnHeader>
       </div>
       {rows.map((row) => (
         <TreeRow

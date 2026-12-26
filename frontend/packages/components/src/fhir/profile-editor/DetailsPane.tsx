@@ -60,8 +60,8 @@ function Contexts({
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-surface p-2">
       <span className="text-xs font-medium text-ink-body">
-        Where the extension may be used
-        <span className="ml-1 font-normal text-ink-muted">
+        Where the extension may be used{" "}
+        <span className="font-normal text-ink-muted">
           Element for anywhere, or a type or an element: Patient,
           Observation.code
         </span>
