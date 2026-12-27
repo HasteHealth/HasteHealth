@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798329932486,
+  "lastUpdate": 1798331781331,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5670,6 +5670,36 @@ window.BENCHMARK_DATA = {
             "value": 57.6,
             "unit": "%",
             "extra": "50699 of 88030 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "517627348b01e8ae1293d305838b6ee7a531f94f",
+          "message": "Elasticsearch's refresh policy and interval are settings (#1798)",
+          "timestamp": "2026-12-26T18:21:31-06:00",
+          "tree_id": "d8304f63f1905e07e199435e6003ba0b7c2732b2",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/517627348b01e8ae1293d305838b6ee7a531f94f"
+        },
+        "date": 1798331779603,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57.6,
+            "unit": "%",
+            "extra": "50735 of 88105 lines"
           }
         ]
       }
