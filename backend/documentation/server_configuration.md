@@ -98,6 +98,8 @@ With `backend = "elasticsearch"`:
 | `search.ca_certificate`                  | `HASTE_SEARCH.ca_certificate`                  | unset                   |
 | `search.insecure_skip_tls_verify`        | `HASTE_SEARCH.insecure_skip_tls_verify`        | `false`                 |
 | `search.prune_removed_search_parameters` | `HASTE_SEARCH.prune_removed_search_parameters` | `false`                 |
+| `search.refresh_policy`                  | `HASTE_SEARCH.refresh_policy`                  | `none`                  |
+| `search.refresh_interval`                | `HASTE_SEARCH.refresh_interval`                | unset                   |
 
 With an `https` `search.url` the cluster's certificate is checked against the
 system's certificate authorities and the host name in the URL, and the server
@@ -106,6 +108,17 @@ does not start when the check fails. For a cluster signed by a private CA, set
 `search.insecure_skip_tls_verify = true` turns the check off, with a warning in
 the log at startup: it is for local development only, since the username and
 password then go to whatever answers at `search.url`.
+
+Elasticsearch makes what was written searchable when it refreshes the index,
+once every `refresh_interval` of the index. `search.refresh_interval` is that
+interval, written as Elasticsearch writes a time (`200ms`, `1s`, `30s`): a
+shorter one makes a write searchable sooner and costs indexing rate. `admin
+migrate search` sets it on the index, so a change takes effect when that is
+next run. Unset, the index keeps the interval it has, which is Elasticsearch's
+own (one second, and none while the index goes unsearched) for an index never
+given one.
+`search.refresh_policy` is the indexing worker's, and is described with
+[its settings](worker_configuration.md).
 
 #### `[document_storage]`
 

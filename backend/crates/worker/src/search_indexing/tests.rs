@@ -7,6 +7,7 @@ use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_search::{
     AnyOf, IndexFailure, SearchOptions, SearchReturn,
     config::ElasticsearchConfig,
+    elastic_search::RefreshPolicy,
     memory::SearchParametersIndex,
     pg_search::{PgSearchEngine, search_parameter_resolver::PgIndexSearch},
     project_parameters::ProjectParameterResolver,
@@ -3475,4 +3476,39 @@ async fn a_project_is_indexed_whatever_the_worker_takes_the_others_to_hold(
     assert_eq!(cursor(&pool, "project-a").await?, rows[5]);
     assert_eq!(bytes_held(&a), 5_000_000);
     Ok(())
+}
+
+/// How a worker has Elasticsearch refresh is read from the file and from the
+/// environment. Unset, a bulk request does not wait for a refresh and the
+/// index keeps its interval.
+#[test]
+fn the_elasticsearch_refresh_settings_are_read() {
+    let refresh = |file: &str, environment: &[(&str, &str)]| match settings(file, environment)
+        .expect("settings")
+        .search
+    {
+        SearchConfig::Elasticsearch(elasticsearch) => {
+            (elasticsearch.refresh_policy, elasticsearch.refresh_interval)
+        }
+        SearchConfig::Postgres(_) => panic!("the search backend is not Elasticsearch"),
+    };
+    let elasticsearch = "[search]\nbackend = \"elasticsearch\"\nurl = \"http://localhost:9200\"\nusername = \"\"\npassword = \"\"\n";
+    assert_eq!(refresh(elasticsearch, &[]), (RefreshPolicy::None, None));
+
+    let file =
+        format!("{elasticsearch}refresh_policy = \"wait_until\"\nrefresh_interval = \"200ms\"");
+    assert_eq!(
+        refresh(&file, &[]),
+        (RefreshPolicy::WaitUntil, Some("200ms".to_owned()))
+    );
+
+    // A `.` in a variable's name goes into a table, as figment reads it.
+    let environment = [
+        ("HASTE_SEARCH.REFRESH_POLICY", "immediate"),
+        ("HASTE_SEARCH.REFRESH_INTERVAL", "5s"),
+    ];
+    assert_eq!(
+        refresh(&file, &environment),
+        (RefreshPolicy::Immediate, Some("5s".to_owned()))
+    );
 }
