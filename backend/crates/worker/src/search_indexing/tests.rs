@@ -13,7 +13,10 @@ use haste_fhir_search::{
     project_parameters::ProjectParameterResolver,
 };
 use haste_fhirpath::FPEngine;
-use haste_repository::types::{SearchIndexBackend, SupportedFHIRVersions};
+use haste_repository::{
+    sequence::SLOTS,
+    types::{SearchIndexBackend, SupportedFHIRVersions},
+};
 use sqlx::{
     PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
@@ -3581,7 +3584,7 @@ async fn a_split_project_is_indexed_through_its_slots(pool: PgPool) -> sqlx::Res
     let split_at = epoch(&pool, "project-a").await?;
     let slots = slot_cursors(&pool, "project-a").await?;
     let expected: Vec<(i16, i64, Option<String>)> =
-        (0..64).map(|slot| (slot, stood, None)).collect();
+        (0..SLOTS).map(|slot| (slot, stood, None)).collect();
     assert_eq!(slots, expected);
     assert_eq!(slot_cursors(&pool, "project-b").await?, vec![]);
 
@@ -3594,7 +3597,7 @@ async fn a_split_project_is_indexed_through_its_slots(pool: PgPool) -> sqlx::Res
 
     let safe = watermark(&pool).await;
     let expected: Vec<(i16, i64, Option<String>)> =
-        (0..64).map(|slot| (slot, safe, None)).collect();
+        (0..SLOTS).map(|slot| (slot, safe, None)).collect();
     assert_eq!(slot_cursors(&pool, "project-a").await?, expected);
     // The project's own cursor was left as the split left it.
     assert_eq!(cursor(&pool, "project-a").await?, stood);
@@ -3668,7 +3671,7 @@ async fn a_split_and_a_merge_end_the_leases_they_replace(pool: PgPool) -> sqlx::
     assert_eq!(first.await.expect("worker A finishes"), 0);
     assert_eq!(slow.sequences(), rows[..2]);
     assert_eq!(cursor(&pool, "project-a").await?, 0);
-    let unmoved: Vec<(i16, i64, Option<String>)> = (0..64).map(|slot| (slot, 0, None)).collect();
+    let unmoved: Vec<(i16, i64, Option<String>)> = (0..SLOTS).map(|slot| (slot, 0, None)).collect();
     assert_eq!(slot_cursors(&pool, "project-a").await?, unmoved);
 
     // The slots are indexed from where the project's cursor stood, A's
@@ -3691,7 +3694,7 @@ async fn a_split_and_a_merge_end_the_leases_they_replace(pool: PgPool) -> sqlx::
         .claim(&repo, safe_sequence, 100)
         .await
         .expect("claimed");
-    assert_eq!(held.len(), 64);
+    assert_eq!(held.len(), usize::from(SLOTS.unsigned_abs()));
     assert!(held.iter().all(|lease| lease.slot().is_some()));
     assert!(held.iter().all(|lease| lease.position == reached));
     for lease in &held[1..] {

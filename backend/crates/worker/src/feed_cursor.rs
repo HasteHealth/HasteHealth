@@ -7,10 +7,13 @@
 //! and moves nothing. Each function is one statement, except a move of the
 //! cursor that parks failures, which is one short transaction.
 //!
-//! A project has one cursor for a consumer, or, once [split], one for each
-//! of its [slots](SLOTS): a slot's cursor is leased and moved as a project's
-//! is, by whichever worker claims it, so a split project is read by as many
-//! workers at once as it has slots.
+//! A project has one cursor for a consumer, of the whole project. Once
+//! [split], it also has one for each of its [slots](SLOTS): a slot's cursor
+//! is leased and moved as a project's is, by whichever worker claims it, so
+//! a split project is read by as many workers at once as it has slots. The
+//! whole project's cursor is not used while the project is split: it is
+//! marked, never claimed and does not move, until a [merge] makes it the
+//! project's one cursor again.
 
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::{ProjectId, TenantId};
@@ -76,10 +79,11 @@ pub struct Leaseholder {
 
 /// Splits `consumer`'s cursor of the project into one for each of its
 /// [`SLOTS`], so that as many workers read the project at once: every slot
-/// gets a cursor at the position the project's stood at, and the project's
-/// own is kept, marked as split. False, and nothing changes, if the project
-/// has no cursor for the consumer (there is no such project) or is split
-/// already.
+/// gets a cursor at the position the project's stood at. The project's own
+/// cursor is kept, marked as split, and is not used until a [`merge`]: no
+/// claim takes it and its position stays where it stood. False, and nothing
+/// changes, if the project has no cursor for the consumer (there is no such
+/// project) or is split already.
 ///
 /// The project's lease ends here, whoever holds it, as it would had it
 /// lapsed: its holder moves the cursor no further and stops at its next
@@ -212,7 +216,7 @@ impl Leaseholder {
         // slot's.
         //
         // The statement reads every free cursor, and a split project has
-        // 64, so it is written to have one plan:
+        // 16, so it is written to have one plan:
         //
         // - Whether a cursor has a row is asked as its project's first row
         //   above the position, which is one entry of

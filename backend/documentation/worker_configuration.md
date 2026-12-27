@@ -124,11 +124,11 @@ can be split:
 haste-health admin index split --tenant <tenant> --project <project>
 ```
 
-A split project's rows fall into 64 slots, by a hash of each resource's type
+A split project's rows fall into 16 slots, by a hash of each resource's type
 and id, and each slot is indexed by a run of its own, under a lease of its own
 (a row of `feed_cursors` for each slot). Every version of a resource is in one
 slot, so it is still indexed in the order written. The project is then indexed
-by up to 64 runs at once: as many as a worker has runs to spare, and the rest
+by up to 16 runs at once: as many as a worker has runs to spare, and the rest
 by other workers.
 
 - The slots start where the project's run had reached. That run stops at its
@@ -138,7 +138,7 @@ by other workers.
   indexed in the order written: a write may be searchable before an earlier
   write to another resource. A resource's own versions still are.
 - A slot's run is one of its worker's `project_concurrency` runs. Indexing all
-  64 slots at once takes workers with 64 runs between them.
+  16 slots at once takes workers with 16 runs between them.
 - A claim cannot tell which slot a new row is in. Each write to a split
   project has every slot that is not being indexed claimed and read, and all
   but one of those reads return nothing. While the project is written to only

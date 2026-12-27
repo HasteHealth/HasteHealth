@@ -804,23 +804,23 @@ async fn a_slot_is_read_alone_and_in_order(pool: PgPool) -> sqlx::Result<()> {
             .values()
             .collect::<std::collections::HashSet<_>>()
             .len()
-            > 16,
+            > 8,
         "the resources spread over the slots"
     );
     Ok(())
 }
 
-/// A resource's slot is the low six bits of the first byte of the SHA-256
+/// A resource's slot is the low four bits of the first byte of the SHA-256
 /// of `<type>/<id>` as UTF-8. Cursors and an index hold it, so it must
 /// never come out as another number: these are the values it had when the
 /// index was first built.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_resources_slot_never_changes(pool: PgPool) -> sqlx::Result<()> {
     let slots = [
-        ("Patient", "abc", 41),
-        ("Observation", "abc", 26),
-        ("Patient", r"a\b", 36),
-        ("Patient", "é", 60),
+        ("Patient", "abc", 9),
+        ("Observation", "abc", 10),
+        ("Patient", r"a\b", 4),
+        ("Patient", "é", 12),
         ("Patient", "7f3a9c1e-2b4d-4e6f-8a1b-3c5d7e9f0a2b", 12),
     ];
     for (resource_type, id, slot) in slots {

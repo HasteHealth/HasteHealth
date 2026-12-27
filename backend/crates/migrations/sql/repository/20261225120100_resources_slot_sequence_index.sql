@@ -1,7 +1,7 @@
 -- no-transaction
 -- The rows of one slot of a project, in the order written: what the reader of
 -- a split project's slot asks for (`get_sequence` with a slot). Without it a
--- slot's read walks every row of the project and discards 63 of 64.
+-- slot's read walks every row of the project and discards 15 of 16.
 --
 -- Built without blocking writes to `resources`, which is why this migration
 -- runs outside a transaction and holds one statement. A build that fails

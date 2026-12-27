@@ -349,7 +349,7 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
             }
         };
 
-        // A slot's rows are one in every 64 of the project's.
+        // A slot's rows are one in every 16 of the project's.
         let span = upper + 1 - first;
         if lease.slot().is_none() && total as u64 != span.unsigned_abs() {
             tracing::event!(

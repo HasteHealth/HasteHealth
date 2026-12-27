@@ -145,7 +145,7 @@ pub(crate) enum AdminCommands {
 /// search backend this configuration names.
 #[derive(Subcommand, Debug)]
 pub(crate) enum IndexCommands {
-    /// Have a project indexed as 64 slots, each by a run of its own, so that
+    /// Have a project indexed as 16 slots, each by a run of its own, so that
     /// several workers index it at once. For a project written to faster
     /// than one run indexes it. What the project's run had indexed since its
     /// cursor last moved is indexed again.

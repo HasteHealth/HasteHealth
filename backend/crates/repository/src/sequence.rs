@@ -88,7 +88,7 @@ pub fn sequence_of(row: &SequenceRow) -> i64 {
 /// slot is fixed by its type and id (`resource_slot` in the database), so
 /// every version of a resource is in one slot, and a project's slots can be
 /// read at the same time with each resource's versions still in order.
-pub const SLOTS: i16 = 64;
+pub const SLOTS: i16 = 16;
 
 pub trait ResourceSequential {
     /// The highest `resources.sequence` a consumer may read up to without

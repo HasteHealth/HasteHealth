@@ -959,14 +959,14 @@ Change how a project is indexed for search
 
 ###### **Subcommands:**
 
-* `split` — Have a project indexed as 64 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
+* `split` — Have a project indexed as 16 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
 * `merge` — Have a split project indexed as one run again, from the lowest position its slots reached: what the other slots had indexed past it is indexed again
 
 
 
 ## `haste-health admin index split`
 
-Have a project indexed as 64 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
+Have a project indexed as 16 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
 
 **Usage:** `haste-health admin index split --tenant <TENANT> --project <PROJECT>`
 
