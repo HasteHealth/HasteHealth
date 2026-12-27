@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798327111232,
+  "lastUpdate": 1798329932486,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5640,6 +5640,36 @@ window.BENCHMARK_DATA = {
             "value": 57.6,
             "unit": "%",
             "extra": "50632 of 87952 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7ff1f15557a07fdde077ec434bdc82629e5ee80a",
+          "message": "Postgres search binds an array a column for anchors and type rows (#1797)",
+          "timestamp": "2026-12-26T17:53:09-06:00",
+          "tree_id": "4c757fd81da77ef4dc3faca6eb173ba07affd1b3",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/7ff1f15557a07fdde077ec434bdc82629e5ee80a"
+        },
+        "date": 1798329930660,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57.6,
+            "unit": "%",
+            "extra": "50699 of 88030 lines"
           }
         ]
       }
