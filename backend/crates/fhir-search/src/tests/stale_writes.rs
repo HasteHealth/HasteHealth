@@ -25,7 +25,7 @@ use sqlx::PgPool;
 
 use crate::{
     IndexResource, SearchEngine, SearchReturn,
-    elastic_search::{ElasticSearchEngine, create_es_client, index_name},
+    elastic_search::{ElasticSearchEngine, IndexSettings, create_es_client, index_name},
     memory::SystemParameters,
     pg_search::PgSearchEngine,
 };
@@ -74,7 +74,7 @@ async fn elasticsearch() -> Index<ElasticSearchEngine<SystemParameters>> {
         Arc::new(SystemParameters),
         Arc::new(FPEngine::new()),
         client.clone(),
-        false,
+        IndexSettings::default(),
     );
     CREATED
         .get_or_init(|| async {
