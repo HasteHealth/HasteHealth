@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798331781331,
+  "lastUpdate": 1798332293137,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5700,6 +5700,36 @@ window.BENCHMARK_DATA = {
             "value": 57.6,
             "unit": "%",
             "extra": "50735 of 88105 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "779674ea44c5aa6a7169ed59e63cb2062e4b71e8",
+          "message": "TestScripts wait for every write, not for the last one (#1799)\n\nAdds extension for polling based around expression. Stops issue with partial installs on implementation guides.",
+          "timestamp": "2026-12-26T18:29:34-06:00",
+          "tree_id": "70ee504add1f3b083deec23695e48aeffd4ab83f",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/779674ea44c5aa6a7169ed59e63cb2062e4b71e8"
+        },
+        "date": 1798332291006,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57.9,
+            "unit": "%",
+            "extra": "51318 of 88566 lines"
           }
         ]
       }
