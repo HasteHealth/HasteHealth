@@ -349,17 +349,6 @@
     }
    ],
    "birthDate": "1990-01-01"
-  },
-  {
-   "resourceType": "Patient",
-   "id": "index-marker",
-   "meta": {
-    "tag": [
-     {
-      "code": "implementation-guide-install-test"
-     }
-    ]
-   }
   }
  ],
  "fixture": [
@@ -439,14 +428,6 @@
    "id": "fixture-patient-no-gender",
    "resource": {
     "reference": "#patient-no-gender"
-   },
-   "autocreate": false,
-   "autodelete": false
-  },
-  {
-   "id": "fixture-index-marker",
-   "resource": {
-    "reference": "#index-marker"
    },
    "autocreate": false,
    "autodelete": false
@@ -532,18 +513,6 @@
       "value": "true",
       "warningOnly": false
      }
-    },
-    {
-     "operation": {
-      "type": {
-       "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
-       "code": "create"
-      },
-      "description": "A write of the runner's own, so the next search waits until the operation's writes are indexed.",
-      "resource": "Patient",
-      "sourceId": "fixture-index-marker",
-      "encodeRequestUrl": false
-     }
     }
    ]
   },
@@ -554,6 +523,12 @@
    "action": [
     {
      "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.resource.version = '1.0.0'"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"
@@ -604,6 +579,12 @@
    "action": [
     {
      "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.resource.version = '1.0.0'"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"
@@ -660,6 +641,12 @@
     },
     {
      "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.exists()"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"
@@ -731,6 +718,12 @@
    "action": [
     {
      "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.exists()"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"
@@ -810,18 +803,12 @@
     },
     {
      "operation": {
-      "type": {
-       "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
-       "code": "create"
-      },
-      "description": "A write of the runner's own, so the next search waits until the operation's writes are indexed.",
-      "resource": "Patient",
-      "sourceId": "fixture-index-marker",
-      "encodeRequestUrl": false
-     }
-    },
-    {
-     "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.resource.version = '2.0.0'"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"
@@ -842,6 +829,12 @@
     },
     {
      "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.exists().not()"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"
@@ -1018,18 +1011,12 @@
     },
     {
      "operation": {
-      "type": {
-       "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
-       "code": "create"
-      },
-      "description": "A write of the runner's own, so the next search waits until the operation's writes are indexed.",
-      "resource": "Patient",
-      "sourceId": "fixture-index-marker",
-      "encodeRequestUrl": false
-     }
-    },
-    {
-     "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.exists().not()"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"
@@ -1050,6 +1037,12 @@
     },
     {
      "operation": {
+      "extension": [
+       {
+        "url": "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression",
+        "valueString": "Bundle.entry.exists().not()"
+       }
+      ],
       "type": {
        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
        "code": "search"

@@ -1,0 +1,197 @@
+---
+sidebar_position: 1.7
+title: Code Systems & Value Sets
+description: Author FHIR CodeSystem and ValueSet resources in the admin app, with a concept table for code systems and rule cards with a live expansion for value sets.
+tags:
+    - terminology
+    - code systems
+    - value sets
+    - admin app
+---
+
+# Code Systems & Value Sets
+
+A **`CodeSystem`** defines codes and what they mean. A **`ValueSet`** selects
+codes from one or more code systems for a use, such as the codes a profile's
+element may hold. Both arrive with an
+[implementation guide](/docs/guides/implementation_guides) you install, and you
+can write your own. The admin app has an editor for each, in front of the
+generic **Form** and **JSON** tabs, which stay there for whatever the editors
+leave out.
+
+## Code systems
+
+**Code systems** in the sidebar's **Operate** section (`/r/CodeSystem`) lists
+the project's code systems. **New** opens the editor on an empty one.
+
+### The concept table
+
+Concepts are rows of a table: **Code**, **Display**, **Definition**, and a
+column for each property the code system defines. When concepts hold other
+concepts the table is a tree, and each row opens and closes.
+
+- **Tree / Flat** switches between the hierarchy and one list with an **Under**
+  column that names what holds each concept. **Expand all** and **Collapse all** open and close every row.
+- **Find** keeps the concepts whose code, display or definition match, and the
+  concepts that hold them. A concept you change while searching stays in the
+  table until you search for something else.
+- **Columns** hides and shows property columns.
+- A code system with thousands of concepts is drawn a screen at a time, so the
+  table stays quick.
+
+Click a code or a display to change it. With the focus on a row:
+
+| Key | What it does |
+|-----|--------------|
+| `Enter` | Adds a concept below |
+| `↑` `↓` | Goes to the row above or below |
+| `←` `→` | Closes or opens the row |
+| `Alt` + `↑` `↓` | Moves the concept up or down among its siblings |
+| `Alt` + `→` | Puts the concept under the one above it |
+| `Alt` + `←` | Takes the concept out of the one that holds it |
+| `Home` `End` | Goes to the first or the last row |
+| `Esc` | Leaves the row's field and goes back to the table |
+
+A concept the code system says is no longer in use (its `inactive` property is
+true, or its `status` is `retired`, `inactive` or `deprecated`) has its code
+struck through.
+
+Some code systems list their concepts one after another and say what each is
+under with a property (`parent`, or a property whose URI is FHIR's
+`concept-properties#parent` or `#child`) instead of putting concepts inside
+each other. The editor shows those as a flat list, says which property holds
+the hierarchy, and shows it as a column.
+
+### Import
+
+**Import** takes rows pasted from a spreadsheet or a CSV file, with the columns
+`code, display, definition, parent`. Only the code is required, and a header row
+is recognised (`Code`, `Display Name`, `Parent Code` and the like). Columns are
+divided by tabs, commas or semicolons, and a quoted cell may hold the separator
+and line breaks. The rows are shown as they were read before you import them.
+
+A row whose code the code system already has updates that concept where it is;
+any other is added under its `parent`, under the selected concept if you choose
+so, or at the top. In a code system whose codes are not case sensitive, `ABC`
+updates `abc`. Codes a spreadsheet has rewritten as numbers (`1.23E+15`) are
+pointed out: format the column as text and copy it again.
+
+### The side panel
+
+- **Concept**: the selected concept's code, display and definition, its
+  **designations** (other names, by language and use), a field for each
+  property, and buttons to add a concept under it, move it, say it is no longer
+  in use, and remove it.
+  - A designation's use is one of **Display**, **Preferred in its language**,
+    **Fully specified name** and **Synonym**; a use that is none of these is
+    kept as the resource has it.
+  - A property's value is taken when you leave its field or press `Enter`. A
+    value that is not of the property's type (text in an `integer`, say) is
+    marked and not taken. A `Coding` has a system and a code.
+  - **No longer in use** marks the concept rather than removing it, so that
+    what was recorded with the code still has a meaning. It sets the code
+    system's `inactive` property, or its `status` to `retired` if it has that
+    instead, and defines `inactive` when it has neither.
+- **Properties**: the properties concepts can have, each with a code, a type
+  (`code`, `Coding`, `string`, `integer`, `boolean`, `dateTime`, `decimal`) and
+  a description, and how many concepts use it. Renaming a property renames its
+  values on every concept; the new code is taken when you leave the field, and
+  cannot be the code of another property. The properties FHIR defines (`status`,
+  `inactive`, `notSelectable`, `deprecationDate`, `retirementDate`,
+  `effectiveDate`, `parent`, `child`, `partOf`, `synonym`, `comment`,
+  `itemWeight`) can be added by name.
+- **Details**: name, title, canonical URL, version, status, publisher,
+  description, purpose and copyright; how much of the code system is here
+  (`content`), what the hierarchy means (`hierarchyMeaning`), whether codes are
+  case sensitive (or that the code system does not say), and the value set of
+  all its codes.
+
+`count` is kept equal to the number of concepts while `content` is `complete`.
+For any other content, **Concepts in all** under Details is the count of the
+whole code system, which is yours to give.
+
+### Problems
+
+What would stop the code system from being used is listed above the table, each
+with **Show** to go to it: a missing URL or name, a concept without a code, a
+code defined twice, a property a concept has that the code system does not
+define, a property value of the wrong type, concepts nested without a
+`hierarchyMeaning`, and others. The server still validates the resource when you
+save it.
+
+## Value sets
+
+**Value sets** in the sidebar (`/r/ValueSet`) lists the project's value sets.
+
+### Rules
+
+A value set is made of rules, each a card. Rules under **Include** add codes;
+rules under **Exclude** take codes out of what the others selected. A rule takes
+its codes one of two ways:
+
+- **From a code system**: name the code system by its URL. The field suggests
+  the project's code systems as you type a name or a URL, and well-known ones
+  such as SNOMED CT, LOINC, RxNorm and ICD-10-CM. Then choose which of its
+  codes:
+  - **All codes**
+  - **Selected codes**: add codes one at a time, with suggestions when the
+    project holds the code system, or paste a column of codes (and displays). A
+    code the project's copy of the code system does not have is marked. A
+    display is written into the value set only when you type one that differs
+    from the code system's.
+  - **Filter**: a property, an operator and a value, such as `concept` `is-a`
+    `procedure`. A code is selected when every filter of the rule matches it.
+    The operators offered are those of the project's FHIR version, each with
+    what it selects (`is-a`: the code and all under it).
+
+  A version can be given when the rule is for one version of the code system.
+- **From a value set**: name another value set by its URL to take its codes.
+  Give each value set its own rule: servers do not agree on what several value
+  sets in one rule select (the codes of any of them, or only the codes in all
+  of them), and the editor warns of a rule that has more than one.
+
+A code that one rule includes by name and another leaves out by name is pointed
+out on the rule that leaves it out.
+
+### Expansion
+
+The **Expansion** tab shows the codes the rules come to. The editor sends the
+draft to [`$expand`](/docs/api/rest_api/terminology/endpoints/expand) as you
+edit, before anything is saved, and lists what the server answers, with a count
+and a search. The first 500 codes are shown.
+
+The expansion is the server's. A code system whose concepts the project does
+not hold (`content` of `not-present`, as SNOMED CT and LOINC are when only
+their definitions are installed) cannot be expanded, and the tab shows the
+server's answer. The editor also asks the server whether it applies filters,
+exclusions, and a rule that limits a code system's codes to those of a value
+set; where it does not, the rule, the expansion and the checks say so, as the
+codes listed are then more than the rules select. Inactive codes are struck
+through.
+
+Editing what names and describes the value set does not expand it again. An
+expansion stored in the resource is removed when you change a rule, since it
+was of the rules as they were.
+
+### Checks
+
+The **Checks** tab holds codes the value set is meant to contain and codes it
+is meant to leave out. Each is checked against the expansion as you edit, and
+the tab shows how many pass. A code of a code system that is not case sensitive
+is found in any case. Checks are kept in your browser for each value set; they
+are not part of the resource.
+
+### Details
+
+Name, title, canonical URL, version, status, publisher, description, purpose
+and copyright, and whether the value set is immutable. Once the value set has a
+rule: whether inactive codes are included (`compose.inactive`) and the date code
+system versions are locked to (`compose.lockedDate`). These two are kept when
+the last rule is removed, and the editor asks for a rule until there is one
+again.
+
+## Related Documentation
+
+- **[$expand →](/docs/api/rest_api/terminology/endpoints/expand)**
+- **[$validate-code →](/docs/api/rest_api/terminology/endpoints/validate-code)**
+- **[Implementation guides →](/docs/guides/implementation_guides)**

@@ -23837,7 +23837,13 @@
               "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): The business version of the capability statement\r\n* [CodeSystem](codesystem.html): The business version of the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): The business version of the compartment definition\r\n* [ConceptMap](conceptmap.html): The business version of the concept map\r\n* [GraphDefinition](graphdefinition.html): The business version of the graph definition\r\n* [ImplementationGuide](implementationguide.html): The business version of the implementation guide\r\n* [MessageDefinition](messagedefinition.html): The business version of the message definition\r\n* [OperationDefinition](operationdefinition.html): The business version of the operation definition\r\n* [SearchParameter](searchparameter.html): The business version of the search parameter\r\n* [StructureDefinition](structuredefinition.html): The business version of the structure definition\r\n* [StructureMap](structuremap.html): The business version of the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): The business version of the terminology capabilities\r\n* [ValueSet](valueset.html): The business version of the value set\r\n"
             }
           ],
-          "operation": []
+          "operation": [
+            {
+              "name": "validate-resource",
+              "definition": "https://haste.health/OperationDefinition/validate-resource",
+              "documentation": "Validate a resource against a profile without storing either: a stored profile on its instance, or a draft StructureDefinition given as `profile` on the type. The answer is the one a write of the resource claiming the profile would get."
+            }
+          ]
         },
         {
           "type": "StructureMap",
