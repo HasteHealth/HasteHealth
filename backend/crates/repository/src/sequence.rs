@@ -84,6 +84,12 @@ pub fn sequence_of(row: &SequenceRow) -> i64 {
     }
 }
 
+/// How many slots a project's rows fall into, numbered from 0. A resource's
+/// slot is fixed by its type and id (`resource_slot` in the database), so
+/// every version of a resource is in one slot, and a project's slots can be
+/// read at the same time with each resource's versions still in order.
+pub const SLOTS: i16 = 16;
+
 pub trait ResourceSequential {
     /// The highest `resources.sequence` a consumer may read up to without
     /// skipping a row that is still being written: every row at or below it
@@ -93,13 +99,15 @@ pub trait ResourceSequential {
 
     /// The project's first rows with `sequence_id < sequence <= safe_sequence`,
     /// as many as `most` allows, in sequence order, the ones that do not
-    /// decode in their places. `safe_sequence` must come from a
+    /// decode in their places: of the whole project, or of one of its
+    /// [slots](SLOTS) if `slot` names one. `safe_sequence` must come from a
     /// [`max_safe_sequence`](Self::max_safe_sequence) call that returned
     /// before this query's snapshot was taken.
     fn get_sequence(
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
+        slot: Option<i16>,
         sequence_id: u64,
         safe_sequence: i64,
         most: ReadLimit,

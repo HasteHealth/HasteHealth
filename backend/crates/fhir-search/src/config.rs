@@ -37,6 +37,18 @@ pub enum SearchConfig {
     Postgres(PostgresSearchConfig),
 }
 
+impl SearchConfig {
+    /// Which consumer's `feed_cursors` rows hold this backend's indexing
+    /// progress.
+    #[must_use]
+    pub const fn lock_kind(&self) -> SearchIndexBackend {
+        match self {
+            SearchConfig::Elasticsearch(_) => SearchIndexBackend::Elasticsearch,
+            SearchConfig::Postgres(_) => SearchIndexBackend::Postgres,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ElasticsearchConfig {
     pub url: String,

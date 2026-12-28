@@ -114,6 +114,62 @@ reason leaves the project's position below every row not yet written, and the
 next run of the project, in this worker or another, reads on from there. Rows
 above the position that were written already are written again.
 
+#### Split projects
+
+One run reads a project's rows in order, so a project written to faster than
+one run indexes it falls behind however many workers there are. Such a project
+can be split:
+
+```sh
+haste-health admin index split --tenant <tenant> --project <project>
+```
+
+A split project's rows fall into 16 slots, by a hash of each resource's type
+and id, and each slot is indexed by a run of its own, under a lease of its own
+(a row of `feed_cursors` for each slot). Every version of a resource is in one
+slot, so it is still indexed in the order written. The project is then indexed
+by up to 16 runs at once: as many as a worker has runs to spare, and the rest
+by other workers.
+
+- The slots start where the project's run had reached. That run stops at its
+  next lease renewal, and what it had written past that point is written
+  again.
+- Slots are indexed apart, so a split project's resources are no longer
+  indexed in the order written: a write may be searchable before an earlier
+  write to another resource. A resource's own versions still are.
+- A slot's run is one of its worker's `project_concurrency` runs. Indexing all
+  16 slots at once takes workers with 16 runs between them.
+- A claim cannot tell which slot a new row is in. Each write to a split
+  project has every slot that is not being indexed claimed and read, and all
+  but one of those reads return nothing. While the project is written to only
+  a little this is work for nothing, and other projects wait longer for a
+  run: merge a project once the load that it was split for is over.
+- Split a project once every worker runs a version that has this command. An
+  older worker claims each of a split project's cursors as if it were the
+  whole project's: no row is lost, and every row is indexed many times.
+
+```sh
+haste-health admin index merge --tenant <tenant> --project <project>
+```
+
+A merged project is indexed by one run again, from the lowest position its
+slots reached: what the other slots had indexed past it is indexed again,
+which is nothing once every slot has caught up. Merge then. The search index
+remembers a delete for an hour (Postgres) or 5 minutes (Elasticsearch), see
+"Leases" below. Merged while one slot is further behind the others than
+that, a resource that another slot indexed and saw deleted longer ago is
+searchable again until the run reaches its delete.
+
+Both commands act on the search backend the configuration names, and fail on
+a project they do not apply to (one that is split already, or not split).
+Neither waits for the runs under way: those move no cursor afterwards, and
+what they had written past their cursors is written again.
+
+A slot's rows are read through the index `resources_slot_sequence_idx`, which
+`admin migrate repo` builds without blocking writes. On a large `resources`
+table that migration takes as long as the build. A build that fails leaves an
+invalid index of that name: drop it and migrate again.
+
 #### Leases
 
 Any number of indexing workers can run against one database. A worker claims

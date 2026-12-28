@@ -16,16 +16,21 @@
 //! - The **acknowledger** moves the cursor to the last row of a chunk once
 //!   every row of that chunk, and of the chunks read before it, is written.
 //!
+//! The cursor of a split project's slot is indexed the same way: its reader
+//! reads the slot's rows only, and leaves the cursor at the watermark it
+//! read up to (see [`Reader::leave_at`]).
+//!
 //! Nothing here is stored: a run that stops, however it stops, leaves a
 //! cursor below every row not yet written, and the next run reads on from
 //! it. Rows above the cursor that were already written are written again,
 //! which the search index takes.
 
 use super::{
-    BytesInFlight, Indexing, IndexingWorkerError, Unacknowledged, failed_records, log_parked,
-    release, to_index_resource, undecoded_record,
+    BytesInFlight, Indexing, IndexingWorkerError, Progress, Unacknowledged, failed_records,
+    log_parked, release, to_index_resource, undecoded_record,
 };
 use crate::feed_cursor::Lease;
+use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
     IndexResource, SearchEngine, memory::SearchParametersIndex, project_parameters::BatchRows,
 };
@@ -273,7 +278,7 @@ struct Reader<'a, Engine> {
     lanes: &'a [mpsc::Sender<Share>],
     events: &'a mpsc::UnboundedSender<Event>,
     in_flight: &'a InFlight,
-    /// Every row of the project at or below it has been read.
+    /// Every row of the cursor's at or below it has been read.
     position: i64,
     /// How many chunks the run has read.
     chunks: usize,
@@ -306,6 +311,7 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
             .get_sequence(
                 &lease.tenant,
                 &lease.project,
+                lease.slot(),
                 self.position.cast_unsigned(),
                 watermark,
                 most,
@@ -334,24 +340,8 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
             }
         }
 
-        // Every row of the project above the position up to the chunk's
-        // last, read up to the watermark: what `of_batch` asks of a batch.
-        // The chunk's rows are all indexed with this set or a later one.
-        let own_parameters = indexing
-            .parameters
-            .of_batch(
-                &*indexing.repo,
-                &lease.tenant,
-                &lease.project,
-                BatchRows {
-                    after: self.position,
-                    up_to: watermark,
-                    decoded: &resources,
-                    undecoded: &undecoded,
-                },
-            )
-            .await;
-        let own_parameters = match own_parameters {
+        let own_parameters = self.own_parameters(watermark, &resources, &undecoded);
+        let own_parameters = match own_parameters.await {
             Ok(own_parameters) => own_parameters,
             Err(error) => {
                 log_read_failure(lease, &error);
@@ -359,8 +349,9 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
             }
         };
 
+        // A slot's rows are one in every 16 of the project's.
         let span = upper + 1 - first;
-        if total as u64 != span.unsigned_abs() {
+        if lease.slot().is_none() && total as u64 != span.unsigned_abs() {
             tracing::event!(
                 tracing::Level::WARN,
                 first_seq = first,
@@ -397,6 +388,27 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
         }
     }
 
+    /// Has the cursor of a slot left at `watermark` when its run ends, which
+    /// the run has read up to: the slot has no row above the position at or
+    /// below it. A claim asks whether the project has a row above the
+    /// cursor, so one left at the slot's last row would be claimed for every
+    /// row of the project's other slots written since.
+    ///
+    /// The move is a chunk without rows, the run's last.
+    fn leave_at(&mut self, watermark: i64) {
+        if self.lease.slot().is_some() && watermark > self.position {
+            let chunk = Chunk {
+                upper: watermark,
+                rows: 0,
+                unwritten: 0,
+                bytes: 0,
+            };
+            let undecoded = Vec::new();
+            let _ = self.events.send(Event::Read { chunk, undecoded });
+            (self.position, self.chunks) = (watermark, self.chunks + 1);
+        }
+    }
+
     /// Whether the chunk just read, of `rows` rows to write, goes to the
     /// first lane whole and not to each row's own lane.
     ///
@@ -416,6 +428,43 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
             self.one_lane = false;
         }
         self.one_lane
+    }
+
+    /// The project's own parameters for a chunk read up to `watermark`.
+    ///
+    /// A project's chunk is every row above the position up to its last,
+    /// which is what `of_batch` asks of a batch. A slot's chunk leaves out
+    /// the project's other rows, its `SearchParameter`s among them, so the
+    /// parameters are read as of the watermark: the chunk's rows are all
+    /// indexed with that set or a later one.
+    async fn own_parameters(
+        &self,
+        watermark: i64,
+        decoded: &[IndexResource],
+        undecoded: &[UndecodedRow],
+    ) -> Result<Option<Arc<SearchParametersIndex>>, OperationOutcomeError> {
+        let Self {
+            indexing, lease, ..
+        } = *self;
+        let (log, parameters) = (&*indexing.repo, &indexing.parameters);
+        match lease.slot() {
+            None => {
+                let batch = BatchRows {
+                    after: self.position,
+                    up_to: watermark,
+                    decoded,
+                    undecoded,
+                };
+                parameters
+                    .of_batch(log, &lease.tenant, &lease.project, batch)
+                    .await
+            }
+            Some(_) => {
+                parameters
+                    .as_of(log, &lease.tenant, &lease.project, watermark)
+                    .await
+            }
+        }
     }
 
     /// Sends the rows of the chunk being read to their lanes, in order: each
@@ -522,23 +571,24 @@ async fn read_on<Engine: SearchEngine>(
         let slot_wanted = indexing.slot_wanted.notified();
         tokio::pin!(slot_wanted);
         slot_wanted.as_mut().enable();
-        if indexing.limits.linger.is_zero()
+        let leaves = indexing.limits.linger.is_zero()
             || indexing.is_stopping()
             || indexing.slot_may_be_wanted()
-        {
+            || tokio::select! {
+                moved = watermarks.changed() => moved.is_err(),
+                () = tokio::time::sleep_until(idle_since + indexing.limits.linger) => true,
+                () = &mut slot_wanted => true,
+            };
+        if leaves {
+            reader.leave_at(watermark);
             return;
-        }
-        tokio::select! {
-            moved = watermarks.changed() => if moved.is_err() { return },
-            () = tokio::time::sleep_until(idle_since + indexing.limits.linger) => return,
-            () = &mut slot_wanted => return,
         }
     }
 }
 
 /// A failed read ends its run where it stands: what was read before it is
 /// written and acknowledged, and the lease given back.
-fn log_read_failure(lease: &Lease, error: &haste_fhir_operation_error::OperationOutcomeError) {
+fn log_read_failure(lease: &Lease, error: &OperationOutcomeError) {
     tracing::error!(
         "Failed to read tenant: '{}' project: '{}' for indexing, cause: '{:?}'",
         lease.tenant,
@@ -730,8 +780,8 @@ fn task_panicked(lease: &Lease, ended: &JoinError) -> Unacknowledged {
 }
 
 /// Indexes the leased cursor until its reader stops (see [`read`]), and
-/// ends the lease. `acknowledged` counts the rows the cursor has moved
-/// past, a failure or not.
+/// ends the lease. `progress` counts the rows the cursor has moved past, a
+/// failure or not, and says whether it moved.
 ///
 /// The cursor moves to a chunk's last row, in the statement that parks the
 /// rows up to there that did not decode or that the search engine failed
@@ -746,7 +796,7 @@ fn task_panicked(lease: &Lease, ended: &JoinError) -> Unacknowledged {
 pub(super) async fn run<Engine: SearchEngine + 'static>(
     indexing: &Arc<Indexing<Engine>>,
     lease: &Lease,
-    acknowledged: &AtomicUsize,
+    progress: &Progress,
 ) -> Result<(), Unacknowledged> {
     let started = Instant::now();
     let (events, mut happened) = mpsc::unbounded_channel();
@@ -831,7 +881,8 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
         log_parked(lease, &failures);
 
         let (rows, bytes) = read.pass(written);
-        acknowledged.fetch_add(rows, Ordering::Relaxed);
+        progress.rows.fetch_add(rows, Ordering::Relaxed);
+        progress.moved.store(true, Ordering::Relaxed);
         in_flight.free(bytes);
         tracing::trace!(
             "Indexed {} resources for tenant '{}' project '{}', {:.2?} into its run (up to sequence {})",
