@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798483964835,
+  "lastUpdate": 1798490270975,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5850,6 +5850,36 @@ window.BENCHMARK_DATA = {
             "value": 58.1,
             "unit": "%",
             "extra": "52182 of 89740 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6f4a62f2e7666783172579ab893a06ad3e1381f8",
+          "message": "IDP use tenant keys (#1806)",
+          "timestamp": "2026-12-28T14:26:39-06:00",
+          "tree_id": "40720e8180b793fd1350a3504b7b0f3a445ca379",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6f4a62f2e7666783172579ab893a06ad3e1381f8"
+        },
+        "date": 1798490269664,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.2,
+            "unit": "%",
+            "extra": "52392 of 89965 lines"
           }
         ]
       }
