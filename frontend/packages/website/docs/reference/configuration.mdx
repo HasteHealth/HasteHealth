@@ -204,6 +204,21 @@ Tagged by `type`: `environment` (default), `gcp`, or `aws`.
 | `security.encryption.project_id` (gcp only) | `HASTE_SECURITY.encryption.project_id` | — |
 | `security.encryption.region` (aws only) | `HASTE_SECURITY.encryption.region` | — |
 
+#### Rotating a tenant's key
+
+Each tenant has its own encryption key, in versions: one is active and encrypts, and a retired one still decrypts what it encrypted. `haste-health admin keys status` lists every version with the dates it was created and retired, the platform key that wraps it, and how many secrets it encrypts (`--tenant <id>` for one tenant).
+
+`haste-health admin keys rotate --tenant <id>` (or `--all`) gives the tenant a new key and moves its secrets to it: each is decrypted under the version it was stored with, encrypted under the new one, read back, and only then stored in place of the old. The time a secret was set does not change, and a secret replaced while the command runs is left as it was replaced. The command needs the same `security.aes_key` and database settings as the server.
+
+A running server keeps a tenant's key in memory for five minutes, and stores secrets under the retired version for that long. The command waits that out, moves the secrets once more, and then reports whether any retired version is still in use. `--no-wait` skips the wait; run the command again with `--finish` afterwards.
+
+| Option | |
+| --- | --- |
+| `--older-than-days <n>` | Gives a new key only to a tenant whose active key is at least `n` days old. Run on a schedule, it keeps every key younger than that. After an interrupted `--all`, `--older-than-days 1` passes over the tenants already done. |
+| `--finish` | Creates no new key. It only moves the secrets still under a retired version: what an interrupted rotation left, or what a running server stored after `--no-wait`. |
+
+A retired version is kept: a database backup taken before the rotation needs it to be read. A secret that cannot be moved (it does not decrypt) is logged and stays under its version; the command then exits with an error after moving the rest.
+
 ### `[access_control]`
 
 Which access policies apply to a caller is looked up for its requests, not fixed in its token. See [Access Control](/docs/auth/authorization/access_control#policy-evaluation).

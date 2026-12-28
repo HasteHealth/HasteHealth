@@ -38,6 +38,7 @@ pub mod pg;
 pub mod secret_elements;
 pub mod sequence;
 pub mod tenant_key;
+pub mod tenant_key_rotation;
 pub mod tenant_secret;
 pub mod totp_step;
 pub mod types;

@@ -1,0 +1,287 @@
+use crate::{
+    pg::{PGConnection, StoreError},
+    tenant_key::TenantKey,
+    tenant_key_rotation::{OwnedTenantSecret, TenantKeyRotation, TenantKeyStatus},
+    tenant_secret::TenantSecret,
+};
+use haste_fhir_operation_error::OperationOutcomeError;
+use haste_jwt::TenantId;
+use sqlx::{PgConnection, PgExecutor, PgPool};
+use std::time::Duration;
+
+async fn status<'e, E>(
+    executor: E,
+    tenant: Option<&TenantId>,
+) -> Result<Vec<TenantKeyStatus>, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let keys = sqlx::query_as::<_, TenantKeyStatus>(
+        r"
+            SELECT
+                key.tenant,
+                key.version,
+                key.state,
+                key.wrapped_by,
+                key.created_at,
+                key.retired_at,
+                count(secret.owner) AS secrets
+            FROM tenant_key key
+            LEFT JOIN tenant_secret secret
+                ON secret.tenant = key.tenant AND secret.key_version = key.version
+            WHERE $1::text IS NULL OR key.tenant = $1
+            GROUP BY key.tenant, key.version
+            ORDER BY key.tenant, key.version
+        ",
+    )
+    .bind(tenant.map(AsRef::<str>::as_ref))
+    .fetch_all(executor)
+    .await
+    .map_err(StoreError::from)?;
+
+    Ok(keys)
+}
+
+/// Of two rotations at once the second waits for the first, and then
+/// replaces the first's key. It waits on the tenant's keys, locked in a
+/// statement of their own: the retirement, a later statement, then sees the
+/// key the first rotation stored.
+async fn rotate(
+    connection: &mut PgConnection,
+    tenant: &TenantId,
+    wrapped_key: &[u8],
+    wrapped_by: &str,
+) -> Result<Option<TenantKey>, OperationOutcomeError> {
+    sqlx::query("SELECT FROM tenant_key WHERE tenant = $1 FOR UPDATE")
+        .bind(tenant.as_ref())
+        .execute(&mut *connection)
+        .await
+        .map_err(StoreError::from)?;
+
+    let retired = sqlx::query_scalar::<_, i32>(
+        r"
+            UPDATE tenant_key SET state = 'retired', retired_at = now()
+            WHERE tenant = $1 AND state = 'active'
+            RETURNING version
+        ",
+    )
+    .bind(tenant.as_ref())
+    .fetch_optional(&mut *connection)
+    .await
+    .map_err(StoreError::from)?;
+
+    if retired.is_none() {
+        return Ok(None);
+    }
+
+    let key = sqlx::query_as::<_, TenantKey>(
+        r"
+            INSERT INTO tenant_key (tenant, version, wrapped_key, wrapped_by)
+            SELECT $1, max(version) + 1, $2, $3 FROM tenant_key WHERE tenant = $1
+            RETURNING version, wrapped_key, wrapped_by
+        ",
+    )
+    .bind(tenant.as_ref())
+    .bind(wrapped_key)
+    .bind(wrapped_by)
+    .fetch_one(&mut *connection)
+    .await
+    .map_err(StoreError::from)?;
+
+    Ok(Some(key))
+}
+
+async fn rotate_in_transaction(
+    pool: &PgPool,
+    tenant: &TenantId,
+    wrapped_key: &[u8],
+    wrapped_by: &str,
+) -> Result<Option<TenantKey>, OperationOutcomeError> {
+    let mut tx = pool.begin().await.map_err(StoreError::from)?;
+    let key = rotate(&mut tx, tenant, wrapped_key, wrapped_by).await?;
+    tx.commit().await.map_err(StoreError::from)?;
+
+    Ok(key)
+}
+
+async fn since_last_retirement<'e, E>(
+    executor: E,
+    tenant: Option<&TenantId>,
+) -> Result<Option<Duration>, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let seconds = sqlx::query_scalar::<_, Option<f64>>(
+        r"
+            SELECT EXTRACT(EPOCH FROM now() - max(retired_at))::float8
+            FROM tenant_key
+            WHERE $1::text IS NULL OR tenant = $1
+        ",
+    )
+    .bind(tenant.map(AsRef::<str>::as_ref))
+    .fetch_one(executor)
+    .await
+    .map_err(StoreError::from)?;
+
+    // A retirement is never in the future of the database's own clock.
+    Ok(seconds.map(|seconds| Duration::from_secs_f64(seconds.max(0.0))))
+}
+
+async fn not_under<'e, E>(
+    executor: E,
+    tenant: &TenantId,
+    active: i32,
+    after: Option<(&str, &str)>,
+    limit: i64,
+) -> Result<Vec<OwnedTenantSecret>, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let (kind, owner) = after.unzip();
+    let secrets = sqlx::query_as::<_, (String, String, i32, Vec<u8>, Vec<u8>)>(
+        r"
+            SELECT kind, owner, key_version, nonce, ciphertext
+            FROM tenant_secret
+            WHERE tenant = $1 AND key_version <> $2
+                AND ($3::text IS NULL OR (kind, owner) > ($3, $4))
+            ORDER BY kind, owner
+            LIMIT $5
+        ",
+    )
+    .bind(tenant.as_ref())
+    .bind(active)
+    .bind(kind)
+    .bind(owner)
+    .bind(limit)
+    .fetch_all(executor)
+    .await
+    .map_err(StoreError::from)?;
+
+    Ok(secrets
+        .into_iter()
+        .map(
+            |(kind, owner, key_version, nonce, ciphertext)| OwnedTenantSecret {
+                kind,
+                owner,
+                stored: TenantSecret {
+                    key_version,
+                    nonce,
+                    ciphertext,
+                },
+            },
+        )
+        .collect())
+}
+
+/// Replaces the row only while it still holds `from`. `set_at` is not named,
+/// so it stays.
+async fn reencrypt<'e, E>(
+    executor: E,
+    tenant: &TenantId,
+    kind: &str,
+    owner: &str,
+    from: &TenantSecret,
+    to: &TenantSecret,
+) -> Result<bool, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let result = sqlx::query(
+        r"
+            UPDATE tenant_secret SET ciphertext = $4, nonce = $5, key_version = $6
+            WHERE tenant = $1 AND kind = $2 AND owner = $3
+                AND ciphertext = $7 AND nonce = $8 AND key_version = $9
+        ",
+    )
+    .bind(tenant.as_ref())
+    .bind(kind)
+    .bind(owner)
+    .bind(&to.ciphertext)
+    .bind(&to.nonce)
+    .bind(to.key_version)
+    .bind(&from.ciphertext)
+    .bind(&from.nonce)
+    .bind(from.key_version)
+    .execute(executor)
+    .await
+    .map_err(StoreError::from)?;
+
+    Ok(result.rows_affected() == 1)
+}
+
+impl TenantKeyRotation for PGConnection {
+    async fn tenant_key_status(
+        &self,
+        tenant: Option<&TenantId>,
+    ) -> Result<Vec<TenantKeyStatus>, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => status(pool, tenant).await,
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                status(&mut **tx, tenant).await
+            }
+        }
+    }
+
+    async fn rotate_tenant_key(
+        &self,
+        tenant: &TenantId,
+        wrapped_key: &[u8],
+        wrapped_by: &str,
+    ) -> Result<Option<TenantKey>, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => {
+                rotate_in_transaction(pool, tenant, wrapped_key, wrapped_by).await
+            }
+            // As for the first key: the caller encrypts with the key it gets,
+            // and a rollback would remove it.
+            PGConnection::Transaction(..) => Err(StoreError::TenantKeyInTransaction.into()),
+        }
+    }
+
+    async fn since_last_retirement(
+        &self,
+        tenant: Option<&TenantId>,
+    ) -> Result<Option<Duration>, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => since_last_retirement(pool, tenant).await,
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                since_last_retirement(&mut **tx, tenant).await
+            }
+        }
+    }
+
+    async fn tenant_secrets_not_under(
+        &self,
+        tenant: &TenantId,
+        active: i32,
+        after: Option<(&str, &str)>,
+        limit: i64,
+    ) -> Result<Vec<OwnedTenantSecret>, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => not_under(pool, tenant, active, after, limit).await,
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                not_under(&mut **tx, tenant, active, after, limit).await
+            }
+        }
+    }
+
+    async fn reencrypt_tenant_secret(
+        &self,
+        tenant: &TenantId,
+        kind: &str,
+        owner: &str,
+        from: &TenantSecret,
+        to: &TenantSecret,
+    ) -> Result<bool, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => reencrypt(pool, tenant, kind, owner, from, to).await,
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                reencrypt(&mut **tx, tenant, kind, owner, from, to).await
+            }
+        }
+    }
+}

@@ -14,7 +14,10 @@ use haste_encryption::{
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::TenantId;
-use haste_repository::tenant_key::{TenantKey, TenantKeyProvider};
+use haste_repository::{
+    tenant_key::{TenantKey, TenantKeyProvider},
+    tenant_key_rotation::TenantKeyRotation,
+};
 use moka::future::Cache;
 use std::{sync::Arc, time::Duration};
 
@@ -23,7 +26,7 @@ use std::{sync::Arc, time::Duration};
 ///
 /// It is also how long a server goes on encrypting under a key after another
 /// server has made a newer version the active one.
-const UNWRAPPED_KEY_LIFETIME: Duration = Duration::from_mins(5);
+pub const UNWRAPPED_KEY_LIFETIME: Duration = Duration::from_mins(5);
 
 /// The most unwrapped keys held at once, per cache.
 const UNWRAPPED_KEY_CAPACITY: u64 = 10_000;
@@ -240,6 +243,52 @@ impl<Store: TenantKeyProvider + Send + Sync + 'static> TenantKeys<Store> {
             version: stored.version,
             encryptor: AesGcmEncryptor::new(key.expose_bytes())?,
         }))
+    }
+}
+
+impl<Store: TenantKeyProvider + TenantKeyRotation + Send + Sync + 'static> TenantKeys<Store> {
+    /// Gives `tenant` a new key: its active key is retired and a new version
+    /// encrypts from now on. Answers the new version, or `None` when the
+    /// tenant has no key to replace.
+    ///
+    /// What the retired key encrypted stays readable, and stays under it
+    /// until it is encrypted again (see [`crate::tenant_key_rotation`]).
+    /// Another server goes on encrypting under the retired key for up to
+    /// [`UNWRAPPED_KEY_LIFETIME`].
+    ///
+    /// # Errors
+    ///
+    /// Fails when no platform key is configured, when the key to replace
+    /// does not unwrap (what it encrypted could not be moved to the new
+    /// one), or when the new key cannot be wrapped or stored.
+    pub async fn rotate(&self, tenant: &TenantId) -> Result<Option<i32>, OperationOutcomeError> {
+        let wrapper = self.wrapper()?;
+
+        let Some(replaced) = self.store.active_tenant_key(tenant).await? else {
+            return Ok(None);
+        };
+        self.unwrap(tenant, replaced).await?;
+
+        let key = AesGcmEncryptor::generate_key();
+        let wrapped_key = wrapper
+            .wrap_key(key.expose_bytes(), tenant.as_ref())
+            .await?;
+        let rotated = self
+            .store
+            .rotate_tenant_key(tenant, &wrapped_key, wrapper.key_id())
+            .await?;
+        // This process encrypts under the new key at once.
+        self.active.invalidate(tenant).await;
+
+        if let Some(new) = &rotated {
+            tracing::info!(
+                tenant = %tenant,
+                version = new.version,
+                wrapped_by = %new.wrapped_by,
+                "Rotated the tenant's key"
+            );
+        }
+        Ok(rotated.map(|new| new.version))
     }
 }
 

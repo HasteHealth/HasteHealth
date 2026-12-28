@@ -1,4 +1,5 @@
 pub(crate) mod admin;
+mod admin_keys;
 pub(crate) mod api;
 pub(crate) mod artifacts;
 pub(crate) mod codegen;
