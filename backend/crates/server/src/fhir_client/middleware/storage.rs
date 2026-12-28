@@ -2,7 +2,7 @@ use crate::error::ServerError;
 use crate::services::TransactionError;
 use crate::{
     fhir_client::{
-        ClientState, FHIRServerClient, ServerCTX, ServerClientConfig,
+        ClientState, FHIRServerClient, ServerCTX,
         batch_transaction_processing::{
             build_sorted_transaction_graph, process_batch_bundle, process_transaction_bundle,
         },
@@ -509,20 +509,7 @@ async fn delete_each<B: Backend>(
     ctx: &ServerCTX<B>,
     entries: Vec<SearchEntry>,
 ) -> Result<(), OperationOutcomeError> {
-    let client = FHIRServerClient::new(
-        ServerClientConfig::new(
-            repo,
-            state.search.clone(),
-            state.terminology.clone(),
-            state.config.clone(),
-            state.deno_pool.clone(),
-            state.policy_cache.clone(),
-            state.compiled_policies.clone(),
-            state.tenant_keys.clone(),
-        )
-        .with_audit_repo(state.audit_repo.clone())
-        .with_binary_storage(state.binary_storage.clone()),
-    );
+    let client = FHIRServerClient::new(state.client_config().repo(repo).build()?);
     let ctx = Arc::new(ctx.swap_client(Arc::new(client)));
     for entry in entries {
         ctx.client
@@ -981,18 +968,10 @@ impl<B: Backend> Handler<B> for Storage {
 
                     let bundle_response = {
                         let transaction_client = FHIRServerClient::new(
-                            ServerClientConfig::new(
-                                transaction_repo.clone(),
-                                state.search.clone(),
-                                state.terminology.clone(),
-                                state.config.clone(),
-                                state.deno_pool.clone(),
-                                state.policy_cache.clone(),
-                                state.compiled_policies.clone(),
-                                state.tenant_keys.clone(),
-                            )
-                            .with_audit_repo(state.audit_repo.clone())
-                            .with_binary_storage(state.binary_storage.clone()),
+                            state
+                                .client_config()
+                                .repo(transaction_repo.clone())
+                                .build()?,
                         );
 
                         let transaction_context =
@@ -1024,20 +1003,7 @@ impl<B: Backend> Handler<B> for Storage {
                     }
                 }
                 FHIRRequest::Batch(batch_request) => {
-                    let batch_client = FHIRServerClient::new(
-                        ServerClientConfig::new(
-                            state.repo.clone(),
-                            state.search.clone(),
-                            state.terminology.clone(),
-                            state.config.clone(),
-                            state.deno_pool.clone(),
-                            state.policy_cache.clone(),
-                            state.compiled_policies.clone(),
-                            state.tenant_keys.clone(),
-                        )
-                        .with_audit_repo(state.audit_repo.clone())
-                        .with_binary_storage(state.binary_storage.clone()),
-                    );
+                    let batch_client = FHIRServerClient::new(state.client_config().build()?);
 
                     let batch_context = Arc::new(ctx.swap_client(Arc::new(batch_client)));
 
