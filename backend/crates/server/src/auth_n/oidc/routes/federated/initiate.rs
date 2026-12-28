@@ -59,8 +59,8 @@ pub fn validate_identity_provider_in_project(
     ))
 }
 
-/// The identity provider as it is stored. It is read from the repository:
-/// the FHIR API masks the client secret, which the callback sends to the
+/// The identity provider as it is stored, read from the repository: with the
+/// marker that names its client secret, which the callback sends to the
 /// provider.
 pub async fn get_idp<Repo: Repository + Send + Sync>(
     tenant: &TenantId,

@@ -8,9 +8,6 @@
 //! secret counts only for a provider whose marker matches it, so one left
 //! from a deleted provider, or replaced since, is never sent for a provider
 //! written later with the same id.
-//!
-//! A provider last written before secrets moved to the store still holds the
-//! secret itself, which is sent until the provider is written again.
 
 use crate::{auth_n::client_secret::offset_date_time, tenant_secrets::TenantSecrets};
 use haste_fhir_model::{shared::generated::resources::IdentityProvider, terminology::IssueType};
@@ -37,34 +34,27 @@ where
     KeyStore: TenantKeyProvider + Send + Sync + 'static,
     SecretStore: TenantSecretProvider + Sync,
 {
-    let element = provider
-        .oidc
-        .as_ref()
-        .and_then(|oidc| oidc.client.secret.as_deref());
-    let Some(element) = element else {
+    let set_at = secret_elements::of_provider(provider).and_then(secret_elements::set_at);
+    let (Some(set_at), Some(id)) = (set_at, provider.id.as_deref()) else {
         return Ok(None);
     };
 
-    match (secret_elements::set_at(element), provider.id.as_deref()) {
-        (Some(set_at), Some(id)) => secrets
-            .get(
-                tenant,
-                TenantSecretKind::IdpClientSecret,
-                id,
-                Some(offset_date_time(set_at)),
+    secrets
+        .get(
+            tenant,
+            TenantSecretKind::IdpClientSecret,
+            id,
+            Some(offset_date_time(set_at)),
+        )
+        .await?
+        .map(|secret| String::from_utf8(secret.expose_bytes().to_vec()))
+        .transpose()
+        .map_err(|_| {
+            OperationOutcomeError::fatal(
+                IssueType::exception(),
+                "The identity provider's stored client secret is not text.".to_string(),
             )
-            .await?
-            .map(|secret| String::from_utf8(secret.expose_bytes().to_vec()))
-            .transpose()
-            .map_err(|_| {
-                OperationOutcomeError::fatal(
-                    IssueType::exception(),
-                    "The identity provider's stored client secret is not text.".to_string(),
-                )
-            }),
-        (Some(_), None) => Ok(None),
-        (None, _) => Ok(element.value.clone().filter(|secret| !secret.is_empty())),
-    }
+        })
 }
 
 #[cfg(test)]
@@ -168,8 +158,11 @@ mod tests {
         Ok(())
     }
 
+    /// A secret in the provider itself, as a server from before the store
+    /// kept it, is not sent: the migrations moved every such secret to the
+    /// store.
     #[sqlx::test(migrations = "../migrations/sql/repository")]
-    async fn a_secret_still_in_the_provider_is_used(pool: PgPool) -> sqlx::Result<()> {
+    async fn a_secret_in_the_provider_itself_is_not_sent(pool: PgPool) -> sqlx::Result<()> {
         let (keys, repo) = keys(pool).await?;
         let secrets = TenantSecrets::new(&keys, repo.as_ref());
 
@@ -177,10 +170,7 @@ mod tests {
             value: Some("legacy".to_string()),
             ..Default::default()
         }));
-        assert_eq!(
-            current(&secrets, &tenant(), &legacy).await.unwrap(),
-            Some("legacy".to_string())
-        );
+        assert_eq!(current(&secrets, &tenant(), &legacy).await.unwrap(), None);
         assert_eq!(
             current(&secrets, &tenant(), &provider(None)).await.unwrap(),
             None

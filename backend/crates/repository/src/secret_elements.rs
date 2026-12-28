@@ -1,24 +1,28 @@
 //! The secrets two resource types hold: `ClientApplication.secret` and
-//! `IdentityProvider.oidc.client.secret`. Neither is shown to a caller.
+//! `IdentityProvider.oidc.client.secret`. Neither is stored in its resource.
 //!
-//! A secret is shown [masked](mask): no value, and a `data-absent-reason` of
-//! `masked`, which says that one is set. Responses are masked. A secret is
-//! stored masked too, with the time it was set in the `secret-set-at`
-//! extension, and what the server keeps of it is stored under the same time:
-//! a client's as a hash in `client_secret_hash` (see
-//! [`crate::client_secret_hash`]), an identity provider's encrypted in
-//! `tenant_secret` (see [`crate::tenant_secret`]), since the server sends it
-//! to the provider.
+//! A resource stores its secret [masked](is_masked): no value, a
+//! `data-absent-reason` of `masked`, which says that one is set, and the time
+//! it was set in the `secret-set-at` extension. What the server keeps of the
+//! secret is stored under the same time: a client's as a hash in
+//! `client_secret_hash` (see [`crate::client_secret_hash`]), an identity
+//! provider's encrypted in `tenant_secret` (see [`crate::tenant_secret`]),
+//! since the server sends it to the provider.
+//!
+//! A stored resource holds no value to hide, so a response shows it as it is
+//! stored.
+//!
+//! This module is the one place that names the two elements. Everything else
+//! reaches a secret through it, which `.github/scripts/secret_elements.sh`
+//! checks. A secret has a value only in a write, between the request and
+//! storage: the server's `SecretElements` middleware takes it out there.
 
 use haste_fhir_model::{
-    AnyResourceType, Bundle, FHIRRelease, Resource,
+    AnyResourceType, Resource,
     datetime::Instant,
     shared::generated::resources::{ClientApplication, IdentityProvider},
     types::{Extension, ExtensionValueTypeChoice, FHIRCode, FHIRInstant, FHIRString},
 };
-
-mod r4;
-mod r5;
 
 /// The extension that says why an element has no value.
 pub const DATA_ABSENT_REASON: &str = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
@@ -48,8 +52,9 @@ fn masked_mark() -> Extension {
     }
 }
 
-/// Whether `element` is a secret as it is shown: no value, and the mark that
-/// one is set. A write that sends it back like this keeps the stored secret.
+/// Whether `element` is a secret as it is stored and shown: no value, and the
+/// mark that one is set. A write that sends it back like this keeps the
+/// stored secret.
 #[must_use]
 pub fn is_masked(element: &FHIRString) -> bool {
     element.value.is_none() && element.extension.iter().flatten().any(is_masked_mark)
@@ -91,19 +96,25 @@ pub fn stored_secret(set_at: i64) -> FHIRString {
     }
 }
 
+/// The secret `client` holds: `None` when it is not set.
+#[must_use]
+pub fn of_client(client: &ClientApplication) -> Option<&FHIRString> {
+    client.secret.as_deref()
+}
+
+/// The secret `provider` holds: `None` when it is not set.
+#[must_use]
+pub fn of_provider(provider: &IdentityProvider) -> Option<&FHIRString> {
+    provider.oidc.as_ref()?.client.secret.as_deref()
+}
+
 /// The secret `resource` holds: `None` when it is not set, or its type has
 /// none.
 #[must_use]
 pub fn secret(resource: &Resource) -> Option<&FHIRString> {
     match resource.as_version_agnostic::<ClientApplication>() {
-        Some(client) => client.secret.as_deref(),
-        None => resource
-            .as_version_agnostic::<IdentityProvider>()?
-            .oidc
-            .as_ref()?
-            .client
-            .secret
-            .as_deref(),
+        Some(client) => of_client(client),
+        None => of_provider(resource.as_version_agnostic::<IdentityProvider>()?),
     }
 }
 
@@ -124,109 +135,14 @@ pub fn secret_mut(resource: &mut Resource) -> Option<&mut Option<Box<FHIRString>
     }
 }
 
-fn mask_element(element: &mut FHIRString) {
-    if element.value.take().is_some() && !is_masked(element) {
-        element
-            .extension
-            .get_or_insert_with(Vec::new)
-            .push(masked_mark());
-    }
-}
-
-fn mask_client(client: &mut ClientApplication) {
-    if let Some(element) = client.secret.as_deref_mut() {
-        mask_element(element);
-    }
-}
-
-fn mask_provider(provider: &mut IdentityProvider) {
-    if let Some(element) = provider
-        .oidc
-        .as_mut()
-        .and_then(|oidc| oidc.client.secret.as_deref_mut())
-    {
-        mask_element(element);
-    }
-}
-
-/// A release's `mask`, written once: every release's Bundle and Parameters
-/// carry resources alike. `$r` is the release's generated resources and
-/// `$release` its `Resource` variant.
-macro_rules! release_mask {
-    ($r:ident, $release:ident) => {
-        fn mask_parameters(parameters: &mut [$r::ParametersParameter]) {
-            for parameter in parameters {
-                if let Some(resource) = parameter.resource.as_deref_mut() {
-                    mask_resource(resource);
-                }
-                if let Some(parts) = &mut parameter.part {
-                    mask_parameters(parts);
-                }
-            }
-        }
-
-        fn mask_resource(resource: &mut $r::Resource) {
-            match resource {
-                $r::Resource::ClientApplication(client) => super::mask_client(client),
-                $r::Resource::IdentityProvider(provider) => super::mask_provider(provider),
-                $r::Resource::Bundle(bundle) => bundle
-                    .entry
-                    .iter_mut()
-                    .flatten()
-                    .filter_map(|entry| entry.resource.as_deref_mut())
-                    .for_each(mask_resource),
-                $r::Resource::Parameters(parameters) => {
-                    if let Some(parameters) = &mut parameters.parameter {
-                        mask_parameters(parameters);
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        /// Masks `resource`, of this release, and the resources it carries.
-        pub(super) fn mask(resource: &mut haste_fhir_model::Resource) {
-            if let haste_fhir_model::Resource::$release(resource) = resource {
-                mask_resource(resource);
-            }
-        }
-    };
-}
-use release_mask;
-
-/// Shows the secret `resource` holds as masked, and those of the resources a
-/// Bundle or Parameters carries. Other resources are left as they are.
-pub fn mask(resource: &mut Resource) {
-    match resource.release() {
-        FHIRRelease::R4 => r4::mask(resource),
-        FHIRRelease::R5 => r5::mask(resource),
-    }
-}
-
-/// [`mask`] for every resource `bundle` carries.
-pub fn mask_bundle(bundle: &mut Bundle) {
-    for resource in bundle
-        .entry
-        .iter_mut()
-        .flatten()
-        .filter_map(|entry| entry.resource.as_deref_mut())
-    {
-        mask(resource);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::Json;
+    use haste_fhir_model::{FHIRRelease, Json};
     use serde_json::{Value, json};
 
-    fn resource_of(release: FHIRRelease, json: Value) -> Resource {
-        release.parse_any_type_value(json).unwrap()
-    }
-
     fn resource(json: Value) -> Resource {
-        resource_of(FHIRRelease::R4, json)
+        FHIRRelease::R4.parse_any_type_value(json).unwrap()
     }
 
     fn json_of(resource: &Resource) -> Value {
@@ -245,19 +161,6 @@ mod tests {
     }
 
     #[test]
-    fn a_secret_is_shown_masked() {
-        let mut shown = resource(client(&json!("s3cret")));
-        mask(&mut shown);
-
-        let shown = json_of(&shown);
-        assert!(shown.get("secret").is_none());
-        assert_eq!(
-            shown["_secret"],
-            json!({"extension": [{"url": DATA_ABSENT_REASON, "valueCode": "masked"}]})
-        );
-    }
-
-    #[test]
     fn a_stored_secret_says_when_it_was_set_to_the_microsecond() {
         let set_at_micros = 1_765_800_000_123_456;
         let element = stored_secret(set_at_micros);
@@ -265,10 +168,9 @@ mod tests {
         assert!(is_masked(&element));
         assert_eq!(set_at(&element), Some(set_at_micros));
 
-        // Masking it again changes nothing, and it reads back the same.
+        // It reads back the same.
         let mut stored = resource(client(&json!(null)));
         *secret_mut(&mut stored).unwrap() = Some(Box::new(element.clone()));
-        mask(&mut stored);
         let written = json_of(&stored);
         assert_eq!(
             written["_secret"]["extension"][1],
@@ -284,46 +186,5 @@ mod tests {
         let mut element = stored_secret(1);
         element.extension.as_mut().unwrap()[1].url = "https://example.org/set-at".to_string();
         assert_eq!(set_at(&element), None);
-    }
-
-    #[test]
-    fn secrets_inside_bundles_and_parameters_are_masked() {
-        let provider = json!({
-            "resourceType": "IdentityProvider",
-            "id": "i1",
-            "name": "A provider",
-            "status": "active",
-            "accessType": "oidc",
-            "oidc": {
-                "authorization_endpoint": "https://idp.example/authorize",
-                "token_endpoint": "https://idp.example/token",
-                "client": {"clientId": "haste", "secret": "idp-s3cret"},
-            },
-        });
-        let carried = json!({
-            "resourceType": "Parameters",
-            "parameter": [
-                {"name": "client", "resource": client(&json!("s3cret"))},
-                {"name": "nested", "part": [{"name": "provider", "resource": provider}]},
-                {"name": "bundle", "resource": {
-                    "resourceType": "Bundle",
-                    "type": "collection",
-                    "entry": [{"resource": client(&json!("s3cret"))}],
-                }},
-            ],
-        });
-
-        for release in FHIRRelease::ALL {
-            let mut parameters = resource_of(*release, carried.clone());
-            mask(&mut parameters);
-
-            let shown = json_of(&parameters).to_string();
-            assert!(!shown.contains("s3cret"), "{release:?}: {shown}");
-            assert_eq!(
-                shown.matches("\"masked\"").count(),
-                3,
-                "{release:?}: {shown}"
-            );
-        }
     }
 }
