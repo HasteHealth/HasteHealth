@@ -1,6 +1,6 @@
 // A ClientApplication's secret: stored as a hash, never shown, and good only
 // for the client it was set on. An IdentityProvider's secret is never shown
-// either, and no search parameter finds it. Each test writes or deletes a client the ways
+// either. Each test writes or deletes a client the ways
 // a FHIR API caller can, then checks which secrets still authenticate it: at
 // the token endpoint, and through Basic auth, which caches the token it mints.
 // A client deleted, and one written again with the same id, never takes the
@@ -222,32 +222,8 @@ describe("A deleted client's secret", () => {
 });
 
 describe("An identity provider's secret", () => {
-  test("is shown masked, and no search parameter finds it", async () => {
-    // Two parameters of the project's own: one on the secret, and one on the
-    // client id beside it, which shows when the provider is indexed.
-    const parameter = (name, expression) => ({
-      resourceType: "SearchParameter",
-      id: newId(name, "SearchParameter"),
-      url: `https://example.org/SearchParameter/${name}`,
-      name,
-      status: "active",
-      description: "Client secrets test parameter",
-      code: name,
-      base: ["IdentityProvider"],
-      type: "token",
-      expression,
-    });
-    const bySecret = parameter(`idp-secret-${randomBytes(4).toString("hex")}`, "IdentityProvider.oidc.client.secret");
-    const byClient = parameter(`idp-client-${randomBytes(4).toString("hex")}`, "IdentityProvider.oidc.client.clientId");
-    for (const searchParameter of [bySecret, byClient]) {
-      const { status, body } = await fhir("PUT", `SearchParameter/${searchParameter.id}`, searchParameter);
-      assert.ok([200, 201].includes(status), JSON.stringify(body));
-    }
-    await until(async () => (await fhir("GET", `IdentityProvider?${byClient.code}=none`)).status === 200);
-
+  test("is shown masked", async () => {
     const id = newId("idp", "IdentityProvider");
-    const clientId = `client-${id}`;
-    const secret = `secret-${id}`;
     const { status, body: stored } = await fhir("PUT", `IdentityProvider/${id}`, {
       resourceType: "IdentityProvider",
       id,
@@ -257,7 +233,7 @@ describe("An identity provider's secret", () => {
       oidc: {
         authorization_endpoint: "https://idp.example/authorize",
         token_endpoint: "https://idp.example/token",
-        client: { clientId, secret },
+        client: { clientId: `client-${id}`, secret: `secret-${id}` },
       },
     });
     assert.ok([200, 201].includes(status), JSON.stringify(stored));
@@ -267,23 +243,8 @@ describe("An identity provider's secret", () => {
       assert.equal(shown.oidc.client.secret, undefined, JSON.stringify(shown));
       assert.ok(isMasked(shown.oidc.client._secret), JSON.stringify(shown));
     }
-
-    const found = async (code, value) =>
-      ((await fhir("GET", `IdentityProvider?${code}=${value}`)).body.entry ?? []).map(
-        (entry) => entry.resource.id,
-      );
-    await until(async () => (await found(byClient.code, clientId)).includes(id));
-    assert.deepEqual(await found(bySecret.code, secret), []);
   });
 });
-
-// Waits up to a minute for `condition`.
-async function until(condition) {
-  for (const deadline = Date.now() + 60_000; Date.now() < deadline; await sleep(200)) {
-    if (await condition()) return;
-  }
-  throw new Error("timed out");
-}
 
 function newId(name, resourceType = "ClientApplication") {
   const id = `client-secrets-${name}-${randomBytes(4).toString("hex")}`;

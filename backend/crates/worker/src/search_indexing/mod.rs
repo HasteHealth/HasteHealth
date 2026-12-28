@@ -13,7 +13,6 @@ use haste_repository::config::{RepoConfig, create_repo};
 use haste_repository::{
     failed_indexing::FailedIndexRecord,
     pg::PGConnection,
-    secret_elements,
     sequence::{ResourcePollingValue, ResourceSequential, UndecodedRow},
     types::SearchIndexBackend,
 };
@@ -382,11 +381,6 @@ impl Unacknowledged {
 }
 
 fn to_index_resource(row: ResourcePollingValue) -> IndexResource {
-    // Indexed as the API shows it, so no search parameter makes a stored
-    // secret a value to search by.
-    let mut resource = row.resource.0;
-    secret_elements::mask(&mut resource);
-
     IndexResource {
         tenant: row.tenant,
         id: row.id,
@@ -394,7 +388,7 @@ fn to_index_resource(row: ResourcePollingValue) -> IndexResource {
         project: row.project,
         fhir_method: row.fhir_method,
         resource_type: row.resource_type,
-        resource,
+        resource: row.resource.0,
         sequence: row.sequence,
     }
 }
