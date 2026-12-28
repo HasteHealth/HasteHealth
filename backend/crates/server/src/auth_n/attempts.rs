@@ -92,6 +92,8 @@ impl Limits {
 
     /// Gives back what [`Limits::spend`] spent, once the guess was right. A
     /// point that cannot be given back is not worth failing a right guess for.
+    /// The store's count stops at zero, so a point given back once its window
+    /// has ended adds nothing to the next one.
     pub async fn give_back(&self, rate_limit: &dyn RateLimit) {
         for (key, max) in &self.0 {
             if let Err(RateLimitError::Error(error)) = rate_limit
@@ -184,6 +186,31 @@ mod tests {
         }
 
         // What was given back is there to spend, and no more than that.
+        guess_wrong(&store, &ann, PASSWORDS_PER_ACCOUNT).await;
+        assert!(!compared(&store, &ann).await);
+    }
+
+    /// A right guess whose window ended before its points were given back
+    /// leaves the next window its limit, and no more.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_point_given_back_after_its_window_adds_nothing_to_the_next(pool: PgPool) {
+        let store = PGConnection::pool(pool.clone());
+        let ann = password("acme", "ann@example.com", Some("203.0.113.7"));
+
+        for _ in 0..3 {
+            assert!(compared(&store, &ann).await);
+        }
+        sqlx::query(
+            "UPDATE rate_limits SET window_start = window_start - make_interval(secs => $1)",
+        )
+        .bind(f64::from(WINDOW_SECONDS + 1))
+        .execute(&pool)
+        .await
+        .unwrap();
+        for _ in 0..3 {
+            ann.give_back(&store).await;
+        }
+
         guess_wrong(&store, &ann, PASSWORDS_PER_ACCOUNT).await;
         assert!(!compared(&store, &ann).await);
     }

@@ -1,5 +1,6 @@
 //! Integration tests for `check_rate_limit_window`
-//! (see `../migrations/sql/repository/20261111120000_rate_limit_window_reset.sql`).
+//! (see `../migrations/sql/repository/20261111120000_rate_limit_window_reset.sql`
+//! and `20261228130000_rate_limit_points_given_back.sql`, which replaces it).
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
@@ -74,6 +75,38 @@ async fn starts_a_new_window_once_the_old_one_ends(pool: PgPool) -> sqlx::Result
     let (spent, resets_in_ms, exceeded) = check(&pool, "tenant", 100, 1, 900).await?;
     assert_eq!((spent, exceeded), (1, false));
     assert!(resets_in_ms > 899_000);
+    Ok(())
+}
+
+/// Points given back (a negative spend) never take the count below zero:
+/// not when their window has ended since they were spent, and not when more
+/// is given back than was spent. The window after allows `max` and no more.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn points_given_back_never_take_the_count_below_zero(pool: PgPool) -> sqlx::Result<()> {
+    check(&pool, "tenant", 100, 1, 900).await?;
+    sqlx::query("UPDATE rate_limits SET window_start = window_start - interval '901 seconds'")
+        .execute(&pool)
+        .await?;
+
+    let (spent, _, exceeded) = check(&pool, "tenant", 100, -1, 900).await?;
+    assert_eq!((spent, exceeded), (0, false));
+    let stored: i32 = sqlx::query_scalar("SELECT points FROM rate_limits WHERE key = 'tenant'")
+        .fetch_one(&pool)
+        .await?;
+    assert_eq!(stored, 0);
+
+    let (spent, _, _) = check(&pool, "tenant", 100, 2, 900).await?;
+    assert_eq!(spent, 2);
+    // Within a window what was spent is given back, and no more than that.
+    let (spent, _, _) = check(&pool, "tenant", 100, -1, 900).await?;
+    assert_eq!(spent, 1);
+    let (spent, _, _) = check(&pool, "tenant", 100, -3, 900).await?;
+    assert_eq!(spent, 0);
+
+    let (spent, _, exceeded) = check(&pool, "tenant", 100, 100, 900).await?;
+    assert_eq!((spent, exceeded), (100, false));
+    let (_, _, exceeded) = check(&pool, "tenant", 100, 1, 900).await?;
+    assert!(exceeded);
     Ok(())
 }
 
