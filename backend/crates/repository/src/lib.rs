@@ -35,6 +35,7 @@ pub mod config;
 pub mod failed_indexing;
 pub mod fhir;
 pub mod pg;
+pub mod secret_elements;
 pub mod sequence;
 pub mod tenant_key;
 pub mod tenant_secret;

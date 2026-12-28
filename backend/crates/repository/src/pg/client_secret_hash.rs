@@ -6,37 +6,37 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use sqlx::{PgExecutor, types::time::OffsetDateTime};
 
-/// Inserts the hash, or replaces the one the client has. A replacement is a
-/// new secret, so it is given a new `set_at`.
+/// Inserts the hash, or replaces the one the client has.
 async fn put<'e, E>(
     executor: E,
     tenant: &TenantId,
     project: &ProjectId,
     client_id: &str,
     hash: &str,
-) -> Result<OffsetDateTime, OperationOutcomeError>
+    set_at: OffsetDateTime,
+) -> Result<(), OperationOutcomeError>
 where
     E: PgExecutor<'e>,
 {
-    let set_at = sqlx::query_scalar(
+    sqlx::query(
         r"
-            INSERT INTO client_secret_hash (tenant, project, client_id, hash)
-            VALUES ($1, $2, $3, $4)
+            INSERT INTO client_secret_hash (tenant, project, client_id, hash, set_at)
+            VALUES ($1, $2, $3, $4, $5)
             ON CONFLICT (tenant, project, client_id) DO UPDATE SET
                 hash = EXCLUDED.hash,
-                set_at = now()
-            RETURNING set_at
+                set_at = EXCLUDED.set_at
         ",
     )
     .bind(tenant.as_ref())
     .bind(project.as_ref())
     .bind(client_id)
     .bind(hash)
-    .fetch_one(executor)
+    .bind(set_at)
+    .execute(executor)
     .await
     .map_err(StoreError::from)?;
 
-    Ok(set_at)
+    Ok(())
 }
 
 async fn get<'e, E>(
@@ -94,12 +94,15 @@ impl ClientSecretHashProvider for PGConnection {
         project: &ProjectId,
         client_id: &str,
         hash: &str,
-    ) -> Result<OffsetDateTime, OperationOutcomeError> {
+        set_at: OffsetDateTime,
+    ) -> Result<(), OperationOutcomeError> {
         match self {
-            PGConnection::Pool(pool, _) => put(pool, tenant, project, client_id, hash).await,
+            PGConnection::Pool(pool, _) => {
+                put(pool, tenant, project, client_id, hash, set_at).await
+            }
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
-                put(&mut **tx, tenant, project, client_id, hash).await
+                put(&mut **tx, tenant, project, client_id, hash, set_at).await
             }
         }
     }

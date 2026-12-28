@@ -2860,6 +2860,7 @@ dependencies = [
 name = "haste-server"
 version = "0.137.0"
 dependencies = [
+ "argon2",
  "axum",
  "axum-client-ip",
  "axum-extra",

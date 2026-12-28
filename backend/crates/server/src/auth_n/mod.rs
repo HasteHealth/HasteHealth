@@ -1,5 +1,6 @@
 pub mod attempts;
 pub mod certificates;
+pub mod client_secret;
 pub mod constant_time;
 mod email;
 pub mod error;

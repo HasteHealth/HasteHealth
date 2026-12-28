@@ -57,6 +57,7 @@ use middleware::{
     patch_as_update::PatchAsUpdate,
     rate_limit::RateLimit,
     release_definitions::ReleaseDefinitions,
+    secret_elements::SecretElements,
     storage::Storage,
     tenant_tier_limits::TenantTierLimits,
     transaction::Transaction,
@@ -674,6 +675,10 @@ impl<
                     Box::new(SmartScopeAccess),
                     Box::new(AccessControl),
                     Box::new(Validation),
+                    // Last, so a response is masked before any layer above
+                    // sees it, and a write's secret is stored as it is
+                    // written: in every lane, and per entry of a bundle.
+                    Box::new(SecretElements),
                 ],
                 router,
             ),
