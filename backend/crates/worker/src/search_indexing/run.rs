@@ -20,6 +20,10 @@
 //! reads the slot's rows only, and leaves the cursor at the watermark it
 //! read up to (see [`Reader::leave_at`]).
 //!
+//! A run that finds its project far behind splits it as it ends
+//! ([`Reader::is_far_behind`]): the rows left are then read through the
+//! project's slots, by as many workers as there are.
+//!
 //! Nothing here is stored: a run that stops, however it stops, leaves a
 //! cursor below every row not yet written, and the next run reads on from
 //! it. Rows above the cursor that were already written are written again,
@@ -29,7 +33,7 @@ use super::{
     BytesInFlight, Indexing, IndexingWorkerError, Progress, Unacknowledged, failed_records,
     log_parked, release, to_index_resource, undecoded_record,
 };
-use crate::feed_cursor::Lease;
+use crate::feed_cursor::{self, Lease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
     IndexResource, SearchEngine, memory::SearchParametersIndex, project_parameters::BatchRows,
@@ -45,7 +49,7 @@ use std::{
         Arc,
         atomic::{AtomicU64, AtomicUsize, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 use tokio::{
     sync::{Notify, Semaphore, mpsc},
@@ -88,6 +92,9 @@ enum Event {
         undecoded: Vec<UndecodedRow>,
     },
     Written(Result<Written, IndexingWorkerError>),
+    /// The reader found the project far behind, and stops: the run splits
+    /// the project as it ends.
+    FarBehind,
     /// The reader has stopped: no chunk follows.
     ReadingStopped,
 }
@@ -285,7 +292,12 @@ struct Reader<'a, Engine> {
     /// Whether every chunk the cursor has not moved past went to the first
     /// lane whole.
     one_lane: bool,
+    /// When the run last asked how far behind its project is.
+    lag_measured: Option<Instant>,
 }
+
+/// How often a run that stays behind asks how far behind its project is.
+const LAG_MEASURED_EVERY: Duration = Duration::from_secs(1);
 
 impl<Engine: SearchEngine> Reader<'_, Engine> {
     /// Reads the next chunk up to `watermark`, once the run holds half its
@@ -386,6 +398,46 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
         } else {
             Read::Behind
         }
+    }
+
+    /// Whether the project has [`Limits::split_lag_rows`](super::Limits)
+    /// rows or more still to read up to `watermark`, asked after a read that
+    /// left rows behind: the project is then split, so that more than this
+    /// run reads them. Never, of a slot or with the limit unset.
+    ///
+    /// The repository is asked once the sequences up to the watermark are
+    /// that many, which are every project's and so no fewer than this one's
+    /// rows, and no more often than [`LAG_MEASURED_EVERY`]. A failure to
+    /// ask is logged, and the run reads on.
+    async fn is_far_behind(&mut self, watermark: i64) -> bool {
+        let Self {
+            indexing, lease, ..
+        } = *self;
+        let Some(rows) = indexing.limits.split_lag_rows else {
+            return false;
+        };
+        if lease.slot().is_some()
+            || watermark.saturating_sub(self.position).unsigned_abs() < rows
+            || self
+                .lag_measured
+                .is_some_and(|measured| measured.elapsed() < LAG_MEASURED_EVERY)
+        {
+            return false;
+        }
+        self.lag_measured = Some(Instant::now());
+
+        let (tenant, project) = (&lease.tenant, &lease.project);
+        feed_cursor::is_behind_by(&indexing.repo, tenant, project, self.position, watermark, rows)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(
+                    "Failed to read how far behind tenant '{}' project '{}' is, which is not split for now: '{:?}'",
+                    tenant,
+                    project.as_ref(),
+                    error
+                );
+                false
+            })
     }
 
     /// Has the cursor of a slot left at `watermark` when its run ends, which
@@ -512,6 +564,8 @@ impl<Engine: SearchEngine> Reader<'_, Engine> {
 /// and the run ends once the lanes have written what they were sent, when:
 ///
 /// - the project has had no row for [`Limits::linger`](super::Limits::linger);
+/// - the project is far behind ([`Reader::is_far_behind`]): the acknowledger
+///   is told, and splits it;
 /// - a cursor may be waiting for a run slot, and the run has caught up or
 ///   has read for [`Limits::turn`](super::Limits::turn): the cursor claimed
 ///   longest ago takes the slot;
@@ -533,6 +587,7 @@ async fn read_on<Engine: SearchEngine>(
         position: lease.position,
         chunks: 0,
         one_lane: false,
+        lag_measured: None,
     };
     let mut watermarks = indexing.watermark.subscribe();
     let started = Instant::now();
@@ -551,7 +606,13 @@ async fn read_on<Engine: SearchEngine>(
                 return;
             }
             match reader.chunk(watermark).await {
-                Read::Behind => found_rows = true,
+                Read::Behind => {
+                    found_rows = true;
+                    if reader.is_far_behind(watermark).await {
+                        let _ = events.send(Event::FarBehind);
+                        return;
+                    }
+                }
                 Read::CaughtUp { found_rows: more } => {
                     found_rows |= more;
                     break;
@@ -690,6 +751,9 @@ struct Unpassed {
     failed: Vec<(i64, FailedIndexRecord)>,
     /// Whether the reader may still read a chunk.
     reading: bool,
+    /// Whether the reader stopped for how far behind the project is: the
+    /// run's last move of the cursor splits the project.
+    splits: bool,
 }
 
 impl Unpassed {
@@ -711,6 +775,7 @@ impl Unpassed {
                 }
                 self.failed.extend(written.failed);
             }
+            Event::FarBehind => self.splits = true,
             Event::ReadingStopped => self.reading = false,
         }
         Ok(())
@@ -790,6 +855,10 @@ fn task_panicked(lease: &Lease, ended: &JoinError) -> Unacknowledged {
 /// time and moves the cursor past everything written meanwhile. The bytes
 /// of the chunks it passes are the reader's to read again.
 ///
+/// A run whose reader found the project far behind splits it with its last
+/// move of the cursor, in one statement: each slot's cursor starts where
+/// the project's stood, past every row the run wrote.
+///
 /// A failed write, a task of the run that panicked, or a cursor that could
 /// not be moved, ends the run at once: the search index may still be
 /// writing, so the lease is not given back.
@@ -832,6 +901,8 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
         reading: true,
         ..Unpassed::default()
     };
+    // Where the cursor stands.
+    let mut stands = lease.position;
     while let Some(event) = next_event(&mut tasks, &mut happened)
         .await
         .map_err(|ended| task_panicked(lease, &ended))?
@@ -864,11 +935,7 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
         // renewal that raced it would report a lease it has just ended as
         // lost.
         let moved = if ends {
-            indexing.held_leases.forget(lease.epoch);
-            indexing
-                .holder
-                .acknowledge(&indexing.repo, lease, position, &failures)
-                .await
+            last_move(indexing, lease, position, &failures, read.splits).await
         } else {
             indexing
                 .holder
@@ -879,6 +946,7 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
             return Err(Unacknowledged::LeaseLost);
         }
         log_parked(lease, &failures);
+        stands = position;
 
         let (rows, bytes) = read.pass(written);
         progress.rows.fetch_add(rows, Ordering::Relaxed);
@@ -903,9 +971,51 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
     if !read.chunks.is_empty() {
         return Err(Unacknowledged::WriteFailed(IndexingWorkerError::Fatal));
     }
-    indexing.held_leases.forget(lease.epoch);
-    release(indexing, lease).await;
+    if !read.splits {
+        indexing.held_leases.forget(lease.epoch);
+        release(indexing, lease).await;
+        return Ok(());
+    }
+    // The cursor has moved past every row the run read: the project is
+    // split where it stands.
+    let split = last_move(indexing, lease, stands, &[], true)
+        .await
+        .map_err(Unacknowledged::write_failed)?;
+    if !split {
+        return Err(Unacknowledged::LeaseLost);
+    }
+    progress.moved.store(true, Ordering::Relaxed);
     Ok(())
+}
+
+/// A run's last move of its cursor, to `position`, which ends its lease as
+/// well: whether the lease still held the cursor. With `splits`, the
+/// project is split there in the same statement.
+async fn last_move<Engine>(
+    indexing: &Indexing<Engine>,
+    lease: &Lease,
+    position: i64,
+    failures: &[FailedIndexRecord],
+    splits: bool,
+) -> Result<bool, OperationOutcomeError> {
+    let (holder, repo) = (&indexing.holder, &indexing.repo);
+    indexing.held_leases.forget(lease.epoch);
+    if !splits {
+        return holder.acknowledge(repo, lease, position, failures).await;
+    }
+    let split = holder
+        .acknowledge_split(repo, lease, position, failures)
+        .await?;
+    if split {
+        tracing::info!(
+            "Split the {} cursor of tenant '{}' project '{}' into its slots: it was {} rows or more behind. It is merged once the project is quiet.",
+            holder.consumer,
+            lease.tenant,
+            lease.project.as_ref(),
+            indexing.limits.split_lag_rows.unwrap_or_default()
+        );
+    }
+    Ok(split)
 }
 
 #[cfg(test)]
@@ -935,6 +1045,8 @@ mod tests {
                 bytes_in_flight,
                 linger: Duration::ZERO,
                 turn: Duration::ZERO,
+                split_lag_rows: None,
+                quiet_before_merge: Duration::from_mins(5),
             },
         )
     }

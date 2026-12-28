@@ -65,6 +65,8 @@ fn limits(batch_size: u64, runs: usize) -> Limits {
         bytes_in_flight: u64::MAX,
         linger: Duration::ZERO,
         turn: Duration::ZERO,
+        split_lag_rows: None,
+        quiet_before_merge: Duration::from_mins(5),
     }
 }
 
@@ -2211,6 +2213,9 @@ fn the_limits_come_from_the_settings() {
     assert_eq!(defaults.small_chunk_rows, 125);
     assert_eq!(defaults.writes, 19);
     assert_eq!(defaults.bytes_in_flight, 64 * 1024 * 1024);
+    // No run splits a project unless it is told how far behind one is.
+    assert_eq!(defaults.split_lag_rows, None);
+    assert_eq!(defaults.quiet_before_merge, Duration::from_mins(5));
 
     let elasticsearch = WorkerEnvironment {
         search: SearchConfig::Elasticsearch(ElasticsearchConfig::default()),
@@ -2224,9 +2229,11 @@ fn the_limits_come_from_the_settings() {
         lanes_per_run: Some(0),
         write_concurrency: Some(3),
         max_bytes_in_flight: Some(0),
+        split_lag_rows: Some(0),
         ..WorkerEnvironment::default()
     }
     .limits();
+    assert_eq!(set.split_lag_rows, Some(1));
     assert_eq!((set.batch_size, set.runs, set.lanes), (1, 1, 1));
     assert_eq!(set.small_chunk_rows, 1);
     assert_eq!((set.writes, set.bytes_in_flight), (3, 1));
@@ -2236,10 +2243,11 @@ fn the_limits_come_from_the_settings() {
 #[test]
 fn the_settings_of_a_run_are_read() {
     let file = "lanes_per_run = 2\nwrite_concurrency = 5\nmax_bytes_in_flight = 1048576\n\
-                extract_threads = 3";
+                extract_threads = 3\nsplit_lag_rows = 50000";
     let read = settings(file, &[]).expect("settings");
     assert_eq!(read.extract_threads, Some(3));
     let limits = read.limits();
+    assert_eq!(limits.split_lag_rows, Some(50_000));
     assert_eq!(
         (limits.lanes, limits.writes, limits.bytes_in_flight),
         (2, 5, 1_048_576)
@@ -2250,10 +2258,12 @@ fn the_settings_of_a_run_are_read() {
         ("HASTE_WRITE_CONCURRENCY", "7"),
         ("HASTE_MAX_BYTES_IN_FLIGHT", "4096"),
         ("HASTE_EXTRACT_THREADS", "6"),
+        ("HASTE_SPLIT_LAG_ROWS", "200000"),
     ];
     let read = settings(file, &environment).expect("settings");
     assert_eq!(read.extract_threads, Some(6));
     let limits = read.limits();
+    assert_eq!(limits.split_lag_rows, Some(200_000));
     assert_eq!(
         (limits.lanes, limits.writes, limits.bytes_in_flight),
         (12, 7, 4096)
@@ -2837,6 +2847,8 @@ fn tight_limits(worker: usize) -> Limits {
         bytes_in_flight: 2_000,
         linger: Duration::from_millis(50),
         turn: Duration::from_millis(10),
+        split_lag_rows: None,
+        quiet_before_merge: Duration::from_mins(5),
     }
 }
 
@@ -3282,6 +3294,8 @@ fn worker_holding<Engine>(
             lanes: 4,
             bytes_in_flight,
             turn: Duration::from_secs(60),
+            split_lag_rows: None,
+            quiet_before_merge: Duration::from_mins(5),
             ..limits(1000, projects + 1)
         },
     )
@@ -3824,4 +3838,304 @@ fn the_elasticsearch_refresh_settings_are_read() {
         refresh(&file, &environment),
         (RefreshPolicy::Immediate, Some("5s".to_owned()))
     );
+}
+
+/// [`limits`]`(batch_size, runs)` of a worker whose runs split a project
+/// that has `rows` rows or more still to read.
+fn splitting_limits(batch_size: u64, runs: usize, rows: u64) -> Limits {
+    Limits {
+        split_lag_rows: Some(rows),
+        ..limits(batch_size, runs)
+    }
+}
+
+/// Whether the project is one that a worker merges once it is quiet.
+async fn merges_when_quiet(pool: &PgPool, project: &str) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT merges_when_quiet FROM feed_cursors
+         WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1",
+    )
+    .bind(TENANT)
+    .bind(project)
+    .bind(CONSUMER)
+    .fetch_one(pool)
+    .await
+}
+
+/// Merges the projects that a run split and that have been quiet for
+/// `quiet_for`: which.
+async fn merge_quiet(pool: &PgPool, quiet_for: Duration) -> Vec<String> {
+    let repo = PGConnection::pool(pool.clone());
+    feed_cursor::merge_quiet(&repo, CONSUMER, quiet_for)
+        .await
+        .expect("a merge")
+        .into_iter()
+        .map(|(_, project)| project.as_ref().to_owned())
+        .collect()
+}
+
+/// The sequences of the project's rows, in order.
+async fn sequences_of(pool: &PgPool, project: &str) -> sqlx::Result<Vec<i64>> {
+    Ok(all_rows(pool)
+        .await?
+        .into_iter()
+        .filter(|row| row.project == project)
+        .map(|row| row.sequence)
+        .collect())
+}
+
+/// A run that has read a chunk and has `split_lag_rows` rows or more of its
+/// project still to read up to the watermark splits the project as it ends:
+/// each slot's cursor starts where the run's cursor stood, past the rows it
+/// wrote, so every row reaches the search index once, and the project is
+/// marked as one to merge once it is quiet. A project with fewer rows to
+/// read is not split, and a slot's run splits nothing however many rows it
+/// has to read. A project that the command split is not marked, and one that
+/// the command merges is no longer.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_run_splits_a_project_that_is_far_behind(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a", "project-b"]).await?;
+    write_rows(&pool, &["project-a"], 0..40).await?;
+    write_rows(&pool, &["project-b"], 40..79).await?;
+    let a = sequences_of(&pool, "project-a").await?;
+    let b = sequences_of(&pool, "project-b").await?;
+    assert_eq!((a.len(), b.len()), (40, 39));
+
+    // Past a chunk of four rows, the first project has 36 rows to read: its
+    // own, up to the watermark.
+    let repo = PGConnection::pool(pool.clone());
+    let project = project_id("project-a");
+    for (watermark, rows, behind) in [
+        (b[38], 36, true),
+        (b[38], 37, false),
+        (a[39], 36, true),
+        (a[38], 36, false),
+        (a[38], 35, true),
+    ] {
+        assert_eq!(
+            feed_cursor::is_behind_by(&repo, &tenant(), &project, a[3], watermark, rows)
+                .await
+                .expect("a count"),
+            behind,
+            "{rows} rows up to {watermark}"
+        );
+    }
+
+    // The first project's run reads a chunk, finds 36 rows left and splits
+    // it. The second's finds 35 left and reads on.
+    let engine = Arc::new(RecordingEngine::default());
+    let splitting = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        splitting_limits(4, 2, 36),
+    );
+    one_pass(&splitting).await;
+    assert!(is_split(&pool, "project-a").await?);
+    assert!(merges_when_quiet(&pool, "project-a").await?);
+    assert_eq!(received_of(&engine, "project-a"), a[..4]);
+    assert_eq!(cursor(&pool, "project-a").await?, a[3]);
+    assert_eq!(owner(&pool, "project-a").await?, None);
+    let expected: Vec<(i16, i64, Option<String>)> =
+        (0..SLOTS).map(|slot| (slot, a[3], None)).collect();
+    assert_eq!(slot_cursors(&pool, "project-a").await?, expected);
+    assert!(!is_split(&pool, "project-b").await?);
+    assert!(!merges_when_quiet(&pool, "project-b").await?);
+    assert_eq!(slot_cursors(&pool, "project-b").await?, vec![]);
+
+    // The rest is indexed through the slots, with as many rows again.
+    // Seventeen patients are in sixteen slots, so one slot had four rows or
+    // more when the project was split: its run reads a whole chunk with
+    // more than 36 rows of the project above it, and splits nothing.
+    write_rows(&pool, &["project-a"], 79..160).await?;
+    index_to_the_end(&pool, &splitting).await?;
+    assert_every_row_once_in_order(&engine.received(), all_rows(&pool).await?);
+    assert!(is_split(&pool, "project-a").await?);
+    assert_eq!(cursor(&pool, "project-a").await?, a[3]);
+    assert!(!is_split(&pool, "project-b").await?);
+
+    // The command's split takes the mark off, which the merge of a version
+    // before this one leaves on.
+    sqlx::query("UPDATE feed_cursors SET merges_when_quiet = TRUE WHERE project = 'project-b'")
+        .execute(&pool)
+        .await?;
+    assert!(split_project(&pool, "project-b").await);
+    assert!(!merges_when_quiet(&pool, "project-b").await?);
+    assert!(merge_project(&pool, "project-a").await);
+    assert!(!merges_when_quiet(&pool, "project-a").await?);
+    Ok(())
+}
+
+/// A project that a run split is merged by [`feed_cursor::merge_quiet`]
+/// once it has no row left to read, none of its slots is leased and none
+/// was claimed for the time given, and is then indexed through its own
+/// cursor from the lowest position its slots reached. A project that the
+/// command split stays split.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_project_that_a_run_split_is_merged_once_it_is_quiet(pool: PgPool) -> sqlx::Result<()> {
+    let none = Vec::<String>::new();
+    create_projects(&pool, &["project-a", "project-b"]).await?;
+    write_rows(&pool, &["project-a"], 0..40).await?;
+    write_rows(&pool, &["project-b"], 40..60).await?;
+    assert!(split_project(&pool, "project-b").await);
+
+    let engine = Arc::new(RecordingEngine::default());
+    let splitting = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        splitting_limits(4, 1, 30),
+    );
+    // One run slot, so the pass that splits the project claims no slot of
+    // it: it has rows to read, and is not merged.
+    while !is_split(&pool, "project-a").await? {
+        one_pass(&splitting).await;
+    }
+    assert_eq!(merge_quiet(&pool, Duration::ZERO).await, none);
+
+    // Caught up, its slots were claimed within the hour.
+    index_to_the_end(&pool, &splitting).await?;
+    assert_eq!(merge_quiet(&pool, Duration::from_hours(1)).await, none);
+
+    // Nor is it merged while a slot is leased.
+    sqlx::query(
+        "UPDATE feed_cursors
+         SET owner = 'worker-z', lease_expires_at = now() + interval '60 seconds'
+         WHERE tenant = $1 AND project = 'project-a' AND consumer = $2 AND slot = 3",
+    )
+    .bind(TENANT)
+    .bind(CONSUMER)
+    .execute(&pool)
+    .await?;
+    assert_eq!(merge_quiet(&pool, Duration::ZERO).await, none);
+    lapse(&pool).await?;
+
+    let lowest = slot_cursors(&pool, "project-a")
+        .await?
+        .iter()
+        .map(|(_, position, _)| *position)
+        .min();
+    let split_at = epoch(&pool, "project-a").await?;
+    assert_eq!(merge_quiet(&pool, Duration::ZERO).await, ["project-a"]);
+    assert!(!is_split(&pool, "project-a").await?);
+    assert!(!merges_when_quiet(&pool, "project-a").await?);
+    assert_eq!(slot_cursors(&pool, "project-a").await?, vec![]);
+    assert_eq!(Some(cursor(&pool, "project-a").await?), lowest);
+    assert!(epoch(&pool, "project-a").await? > split_at);
+
+    // The project the command split is as quiet, and is left split.
+    assert!(is_split(&pool, "project-b").await?);
+    assert_eq!(slot_cursors(&pool, "project-b").await?.len(), 16);
+    assert_eq!(merge_quiet(&pool, Duration::ZERO).await, none);
+
+    // Fewer rows than a run splits a project for are indexed through the
+    // project's own cursor.
+    write_rows(&pool, &["project-a"], 60..80).await?;
+    index_to_the_end(&pool, &splitting).await?;
+    assert_every_row_once_in_order(&engine.received(), all_rows(&pool).await?);
+    assert!(!is_split(&pool, "project-a").await?);
+    assert_eq!(
+        Some(cursor(&pool, "project-a").await?),
+        sequences_of(&pool, "project-a").await?.last().copied()
+    );
+    Ok(())
+}
+
+/// Waits until the project is split, or is no longer, for as long as a test
+/// may take.
+async fn split_becomes(pool: &PgPool, project: &str, split: bool) -> sqlx::Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while is_split(pool, project).await? != split {
+        assert!(
+            Instant::now() < deadline,
+            "{project} is still {}",
+            if split { "not split" } else { "split" }
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    Ok(())
+}
+
+/// A project under a sudden import is split and merged with no operator.
+/// Three running workers index two projects that are written to a few rows
+/// at a time. Three hundred rows are then written to one at once: a run
+/// splits it, it is indexed through its slots while more is written to
+/// it, and half a second after the last write a worker merges it. Every row
+/// reaches the search index once, each resource's versions in the order
+/// written, and the other project is never split.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_project_under_a_sudden_import_is_split_and_merged_with_no_operator(
+    pool_options: PgPoolOptions,
+    connect_options: PgConnectOptions,
+) -> sqlx::Result<()> {
+    on_four_threads(async move {
+        let pool = pool_options
+            .max_connections(20)
+            .connect_with(connect_options)
+            .await?;
+        let projects = ["project-a", "project-b"];
+        create_projects(&pool, &projects).await?;
+
+        let (engine, faults) = (RecordingEngine::default(), Faults::new(false));
+        let workers: Vec<_> = (0..3)
+            .map(|n| {
+                worker_with(
+                    &pool,
+                    Arc::new(Faulty {
+                        engine: Arc::new(engine.sharing()),
+                        faults: faults.clone(),
+                    }),
+                    holder(&format!("worker-{n}"), LEASE_DURATION),
+                    Limits {
+                        split_lag_rows: Some(50),
+                        quiet_before_merge: Duration::from_millis(500),
+                        ..tight_limits(n)
+                    },
+                )
+            })
+            .collect();
+
+        let other_was_split = Arc::new(AtomicBool::new(false));
+        let watching = {
+            let (pool, other_was_split) = (pool.clone(), other_was_split.clone());
+            tokio::spawn(async move {
+                loop {
+                    if is_split(&pool, "project-b").await.expect("a cursor") {
+                        other_was_split.store(true, Ordering::SeqCst);
+                    }
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+        };
+        let writes = async {
+            write_rows(&pool, &projects, 0..30).await?;
+            assert!(!is_split(&pool, "project-a").await?);
+
+            write_patients_at_once(&pool, "project-a", 300).await?;
+            split_becomes(&pool, "project-a", true).await?;
+            assert!(merges_when_quiet(&pool, "project-a").await?);
+            write_rows(&pool, &projects, 30..90).await?;
+
+            split_becomes(&pool, "project-a", false).await?;
+            write_rows(&pool, &projects, 90..120).await?;
+            Ok(())
+        };
+        index_while_written_to(&pool, &workers, &faults, false, writes).await?;
+        watching.abort();
+
+        assert_every_row_once_in_order(&engine.received(), all_rows(&pool).await?);
+        assert_eq!(parked(&pool).await?, 0);
+        assert!(!other_was_split.load(Ordering::SeqCst));
+        for project in projects {
+            assert!(!is_split(&pool, project).await?);
+            assert!(!merges_when_quiet(&pool, project).await?);
+            assert_eq!(slot_cursors(&pool, project).await?, vec![]);
+            assert_eq!(
+                Some(cursor(&pool, project).await?),
+                sequences_of(&pool, project).await?.last().copied()
+            );
+        }
+        Ok(())
+    })
+    .await
 }

@@ -86,6 +86,12 @@ struct Limits {
     /// How long a run reads on once every run slot is taken, before it
     /// gives its lease back for the cursor claimed longest ago to take.
     turn: Duration,
+    /// How many rows a project's run has still to read when it splits the
+    /// project into its slots. Unset: a run splits no project.
+    split_lag_rows: Option<u64>,
+    /// How long no slot of a project that a run split is claimed before a
+    /// worker merges it.
+    quiet_before_merge: Duration,
 }
 
 impl Limits {
@@ -741,6 +747,7 @@ async fn work<Engine: SearchEngine + 'static>(
         () = read_watermark_when_wanted(&indexing) => {}
         () = renewals => {}
         () = forget_deletes(indexing.engine.clone()) => {}
+        () = merge_quiet_projects(&indexing) => {}
     }
 }
 
@@ -818,6 +825,41 @@ async fn forget_deletes<Engine: SearchEngine>(engine: Arc<Engine>) {
     }
 }
 
+/// How long no slot of a project that a run split is claimed, which is as
+/// long as nothing is written to it, before a worker merges it. Split, a
+/// project costs a claim of each of its slots for every write to it, which
+/// is little; a merge that came between two bursts of an import would have
+/// the next one find the project behind and split it again.
+const QUIET_BEFORE_MERGE: Duration = Duration::from_mins(5);
+
+/// Merges the projects that a run split and that have been quiet for
+/// [`Limits::quiet_before_merge`], five times in that time, for as long as
+/// it is polled. Every worker does, whether or not its own runs split
+/// projects: a project another is merging is skipped. A failure is logged
+/// and the next round is due.
+async fn merge_quiet_projects<Engine>(indexing: &Indexing<Engine>) {
+    let quiet_for = indexing.limits.quiet_before_merge;
+    let mut ticks = tokio::time::interval((quiet_for / 5).max(Duration::from_millis(1)));
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        let consumer = indexing.holder.consumer;
+        match feed_cursor::merge_quiet(&indexing.repo, consumer, quiet_for).await {
+            Ok(merged) => {
+                for (tenant, project) in merged {
+                    tracing::info!(
+                        "Merged the slots of the {consumer} cursor of tenant '{tenant}' project '{}': nothing was written to it for {quiet_for:?}.",
+                        project.as_ref()
+                    );
+                }
+            }
+            Err(error) => tracing::warn!(
+                "Failed to merge the split projects that are quiet, will retry: {error:?}"
+            ),
+        }
+    }
+}
+
 pub struct IndexingWorker {
     limits: Limits,
     poll_interval: Duration,
@@ -864,6 +906,12 @@ pub struct WorkerEnvironment {
     /// take longer; a worker that stops renewing for this long loses the
     /// project to another.
     pub lease_seconds: Option<u64>,
+    /// How many rows a project's run has still to read when it splits the
+    /// project into its slots, which every worker then indexes at once. A
+    /// worker merges the project again once nothing has been written to it
+    /// for five minutes. Unset: a project is split by `admin index split`
+    /// alone.
+    pub split_lag_rows: Option<u64>,
     pub repo: RepoConfig,
     pub search: SearchConfig,
 }
@@ -879,6 +927,7 @@ impl Default for WorkerEnvironment {
             extract_threads: None,
             poll_interval_ms: Some(DEFAULT_POLL_INTERVAL_MS),
             lease_seconds: Some(DEFAULT_LEASE_SECONDS),
+            split_lag_rows: None,
             repo: RepoConfig::default(),
             search: SearchConfig::default(),
         }
@@ -914,6 +963,8 @@ impl WorkerEnvironment {
                 .max(1),
             linger: LINGER,
             turn: TURN,
+            split_lag_rows: self.split_lag_rows.map(|rows| rows.max(1)),
+            quiet_before_merge: QUIET_BEFORE_MERGE,
         }
     }
 }
