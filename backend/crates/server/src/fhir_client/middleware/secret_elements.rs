@@ -1,13 +1,7 @@
-//! Keeps the secrets of a `ClientApplication` and an `IdentityProvider` in
-//! the server (see [`haste_repository::secret_elements`]).
+//! Keeps the secrets of a `ClientApplication` and an `IdentityProvider` out
+//! of their resources (see [`haste_repository::secret_elements`]).
 //!
-//! On the way out every resource is masked: a caller sees that a secret is
-//! set, never the secret or what is stored for it. That holds for every kind
-//! of response, so for the entries of a search, a history, a batch or a
-//! transaction and for the output of an operation too. What needs the stored
-//! secret (client authentication, federated login) reads the repository.
-//!
-//! On the way in a write is read against what the caller was shown:
+//! A write is read against what the caller was shown:
 //!
 //! - a secret with a value is the new secret;
 //! - the masked secret, sent back as it was read, keeps the secret the
@@ -28,11 +22,12 @@
 //! counts only for a resource whose marker names it (see
 //! [`crate::auth_n::client_secret`] and [`crate::auth_n::provider_secret`]).
 //!
-//! A resource last written before its secret left it holds the secret itself
-//! until it is written again.
+//! No stored resource holds a secret, so nothing is hidden on the way out: a
+//! response shows the marker as it is stored. What needs the secret (client
+//! authentication, federated login) reads what is stored for it.
 //!
-//! A patch is applied to the masked resource: it changes what the caller can
-//! read, and cannot copy or test what they cannot.
+//! A patch is applied here, and stored as an update, so that a secret it
+//! sets leaves the resource like any other.
 
 use crate::{
     auth_n::client_secret,
@@ -45,8 +40,8 @@ use crate::{
 };
 use haste_encryption::Secret;
 use haste_fhir_client::request::{
-    DeleteRequest, DeleteResponse, FHIRPatchResponse, FHIRRequest, FHIRResponse,
-    FHIRUpdateInstanceRequest, HistoryResponse, InvokeResponse, SearchResponse, UpdateRequest,
+    DeleteRequest, FHIRPatchResponse, FHIRRequest, FHIRResponse, FHIRUpdateInstanceRequest,
+    UpdateRequest,
 };
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -54,7 +49,7 @@ use haste_jwt::ResourceId;
 use haste_repository::{
     client_secret_hash::ClientSecretHashProvider,
     fhir::FHIRRepository,
-    secret_elements::{self, mask, mask_bundle},
+    secret_elements,
     tenant_secret::{TenantSecretKind, TenantSecretProvider},
 };
 use std::sync::Arc;
@@ -88,8 +83,7 @@ fn keeps_secret(written: &Resource) -> bool {
     secret_elements::secret(written).is_some_and(secret_elements::is_masked)
 }
 
-/// The live resource `id` names, secret included: `None` when it was deleted
-/// or never written.
+/// The live resource `id` names: `None` when it was deleted or never written.
 async fn live<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
@@ -146,27 +140,21 @@ async fn store_secret(
         return Ok(SecretWrite::Delete);
     };
 
-    // The secret the write sends, the one it keeps, or none.
-    let secret = match slot.as_deref() {
-        Some(element) if element.value.is_some() => element.value.clone(),
-        Some(element) if secret_elements::is_masked(element) => {
-            match replaced.and_then(secret_elements::secret) {
-                // What is stored for it stays, and the marker that names it.
-                Some(kept) if secret_elements::set_at(kept).is_some() => {
-                    *slot = Some(Box::new(kept.clone()));
-                    return Ok(SecretWrite::Keep);
-                }
-                // A secret still in its resource leaves it now.
-                Some(kept) => kept.value.clone().filter(|secret| !secret.is_empty()),
-                None => None,
-            }
+    // The masked secret, sent back: what is stored for the live resource's
+    // secret stays, and the marker that names it.
+    if slot.as_deref().is_some_and(secret_elements::is_masked) {
+        let kept = replaced
+            .and_then(secret_elements::secret)
+            .filter(|kept| secret_elements::set_at(kept).is_some());
+        if let Some(kept) = kept {
+            *slot = Some(Box::new(kept.clone()));
+            return Ok(SecretWrite::Keep);
         }
-        // No secret, or an element without one.
-        _ => None,
-    };
+    }
 
-    let Some(secret) = secret else {
-        *slot = None;
+    // The secret the write sends, or none: an element without a value is no
+    // secret.
+    let Some(secret) = slot.take().and_then(|element| element.value) else {
         return Ok(SecretWrite::Delete);
     };
 
@@ -186,7 +174,7 @@ async fn store_secret(
 }
 
 /// `request`, a write of a resource that holds a secret, made ready to store:
-/// a patch is applied to what the caller was shown and becomes an update.
+/// a patch is applied to the live resource and becomes an update.
 /// Returns it with what becomes of what is stored for its secret, and whether
 /// it was a patch.
 async fn prepare<B: Backend>(
@@ -223,9 +211,7 @@ async fn prepare<B: Backend>(
                 // Nothing to patch: storage says so.
                 return Ok((FHIRRequest::Patch(patch), None, false));
             };
-            let mut shown = stored.clone();
-            mask(&mut shown);
-            let mut resource = patch_resource(&shown, &patch, state.config.max_request_body_size)?;
+            let mut resource = patch_resource(&stored, &patch, state.config.max_request_body_size)?;
             let write = store_secret(&mut resource, Some(&stored)).await?;
             Ok((
                 FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
@@ -400,40 +386,6 @@ async fn write_in_transaction<'a, B: Backend>(
     }
 }
 
-/// Masks every resource `response` carries. Each kind of response is named,
-/// so a new one has to say here what it carries.
-fn mask_response(response: &mut FHIRResponse) {
-    match response {
-        FHIRResponse::Create(create) => mask(&mut create.resource),
-        FHIRResponse::Read(read) => {
-            if let Some(resource) = &mut read.resource {
-                mask(resource);
-            }
-        }
-        FHIRResponse::VersionRead(vread) => mask(&mut vread.resource),
-        FHIRResponse::Update(update) => mask(&mut update.resource),
-        FHIRResponse::Patch(patch) => mask(&mut patch.resource),
-        FHIRResponse::Delete(DeleteResponse::Instance(delete)) => mask(&mut delete.resource),
-        FHIRResponse::Search(SearchResponse::Type(search)) => mask_bundle(&mut search.bundle),
-        FHIRResponse::Search(SearchResponse::System(search)) => mask_bundle(&mut search.bundle),
-        FHIRResponse::History(HistoryResponse::Instance(history)) => {
-            mask_bundle(&mut history.bundle);
-        }
-        FHIRResponse::History(HistoryResponse::Type(history)) => mask_bundle(&mut history.bundle),
-        FHIRResponse::History(HistoryResponse::System(history)) => {
-            mask_bundle(&mut history.bundle);
-        }
-        FHIRResponse::Invoke(InvokeResponse::Instance(invoke)) => mask(&mut invoke.resource),
-        FHIRResponse::Invoke(InvokeResponse::Type(invoke)) => mask(&mut invoke.resource),
-        FHIRResponse::Invoke(InvokeResponse::System(invoke)) => mask(&mut invoke.resource),
-        FHIRResponse::Batch(batch) => mask_bundle(&mut batch.resource),
-        FHIRResponse::Transaction(transaction) => mask_bundle(&mut transaction.resource),
-        FHIRResponse::Delete(DeleteResponse::Type(_) | DeleteResponse::System(_))
-        | FHIRResponse::Capabilities(_)
-        | FHIRResponse::Accepted(_) => {}
-    }
-}
-
 impl<B: Backend> Middleware<B> for SecretElements {
     fn call<'a>(
         &'a self,
@@ -443,13 +395,11 @@ impl<B: Backend> Middleware<B> for SecretElements {
         next: Next<'a, B>,
     ) -> Output<'a> {
         Box::pin(async move {
-            let mut response = if writes_secret(&request) {
-                write_in_transaction(state, ctx, request, next).await?
+            if writes_secret(&request) {
+                write_in_transaction(state, ctx, request, next).await
             } else {
-                next.run(state, ctx, request).await?
-            };
-            mask_response(&mut response);
-            Ok(response)
+                next.run(state, ctx, request).await
+            }
         })
     }
 }
@@ -652,39 +602,35 @@ mod tests {
         assert!(secret_elements::secret(&written).is_none());
     }
 
+    /// A live resource whose secret has no marker has nothing stored for it,
+    /// so the masked secret sent back keeps nothing: not a bare mark, and not
+    /// a value a server from before the tables left in the resource.
     #[tokio::test]
-    async fn a_kept_secret_stored_before_hashing_is_hashed() {
-        let live = resource(client(Some(json!("legacy")), None));
-        let mut written = resource(client(None, Some(masked())));
+    async fn the_masked_secret_keeps_nothing_from_a_resource_without_a_marker() {
+        let unmarked = [
+            (client(None, Some(masked())), client(None, Some(masked()))),
+            (
+                client(None, Some(masked())),
+                client(Some(json!("legacy")), None),
+            ),
+            (
+                provider(None, Some(masked())),
+                provider(None, Some(masked())),
+            ),
+            (
+                provider(None, Some(masked())),
+                provider(Some(json!("legacy")), None),
+            ),
+        ];
+        for (written, live) in unmarked {
+            let (mut written, live) = (resource(written), resource(live));
 
-        let SecretWrite::PutHash { hash, set_at } =
-            store_secret(&mut written, Some(&live)).await.unwrap()
-        else {
-            panic!("no hash to put");
-        };
-        let current =
-            client_secret::Current::Hash(haste_repository::client_secret_hash::ClientSecretHash {
-                hash,
-                set_at: client_secret::offset_date_time(set_at),
-            });
-        assert!(client_secret::matches(&current, Some("legacy")).await);
-        assert_eq!(set_at_of(&written), Some(set_at));
-        assert!(!json_of(&written).to_string().contains("legacy"));
-    }
-
-    #[tokio::test]
-    async fn a_kept_identity_provider_secret_still_in_its_resource_leaves_it() {
-        let live = resource(provider(Some(json!("legacy")), None));
-        let mut written = resource(provider(None, Some(masked())));
-
-        let SecretWrite::PutEncrypted { secret, set_at } =
-            store_secret(&mut written, Some(&live)).await.unwrap()
-        else {
-            panic!("no secret to encrypt");
-        };
-        assert_eq!(secret.expose_bytes(), b"legacy");
-        assert_eq!(set_at_of(&written), Some(set_at));
-        assert!(!json_of(&written).to_string().contains("legacy"));
+            assert!(matches!(
+                store_secret(&mut written, Some(&live)).await.unwrap(),
+                SecretWrite::Delete
+            ));
+            assert!(secret_elements::secret(&written).is_none());
+        }
     }
 
     /// An empty secret reads as an element without one, which no client
@@ -728,17 +674,5 @@ mod tests {
         assert!(writes_secret(&delete(AnyResourceType::ClientApplication)));
         assert!(writes_secret(&delete(AnyResourceType::IdentityProvider)));
         assert!(!writes_secret(&delete(AnyResourceType::Patient)));
-    }
-
-    #[test]
-    fn every_response_is_masked() {
-        let mut response = FHIRResponse::Read(haste_fhir_client::request::FHIRReadResponse {
-            resource: Some(resource(client(Some(json!("s3cret")), None))),
-        });
-        mask_response(&mut response);
-        let FHIRResponse::Read(read) = response else {
-            unreachable!()
-        };
-        assert_eq!(json_of(&read.resource.unwrap())["_secret"], masked());
     }
 }

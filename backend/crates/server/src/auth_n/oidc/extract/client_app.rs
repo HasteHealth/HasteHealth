@@ -80,8 +80,8 @@ pub async fn find_client_app<
                 None,
             ));
         }
-        // Read from the repository: the FHIR API masks the stored secret,
-        // which authenticating the client needs.
+        // Read from the repository: the client as it is stored, with the
+        // marker that names the hash of its secret.
         let client_app = state
             .repo
             .read_latest(

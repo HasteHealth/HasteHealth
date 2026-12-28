@@ -2,6 +2,8 @@
 //! run as `admin migrate repo` runs it: its step moves the secret a
 //! ClientApplication or an IdentityProvider holds in its resource to where
 //! the server keeps it, and takes it out of every stored version.
+//! `20261228140000_move_client_and_provider_secrets_again` runs the step once
+//! more, for what a resource was given in between.
 //!
 //! Requires a reachable Postgres instance, with `DATABASE_URL` set to an
 //! admin-capable connection string (`sqlx::test` creates and drops a database
@@ -17,12 +19,11 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
 use haste_migrations::repository::{Context, migrate, migrator};
-use haste_repository::{fhir::FHIRRepository, pg::PGConnection, secret_elements};
+use haste_repository::{
+    client_secret_hash::ClientSecretHash, fhir::FHIRRepository, pg::PGConnection, secret_elements,
+};
 use haste_server::{
-    auth_n::{
-        client_secret::{self, Current},
-        provider_secret,
-    },
+    auth_n::{client_secret, provider_secret},
     config::{SecurityConfig, ServerConfig},
     services,
     tenant_secrets::TenantSecrets,
@@ -79,20 +80,31 @@ fn project() -> ProjectId {
     ProjectId::new(PROJECT.to_string()).unwrap()
 }
 
-/// The version of the migration whose step moves the secrets.
-fn move_secrets() -> i64 {
+/// The version of the migration `description` names.
+fn version_of(description: &str) -> i64 {
     migrator()
         .iter()
-        .find(|migration| migration.description == "move client and provider secrets")
+        .find(|migration| migration.description == description)
         .expect("the repository has the migration")
         .version
+}
+
+/// The version of the migration whose step moves the secrets.
+fn move_secrets() -> i64 {
+    version_of("move client and provider secrets")
 }
 
 /// Migrates a new database up to the move, which is left to run: the database
 /// of a server that kept secrets in their resources. Adds the tenants `acme`
 /// and `globex`, each with the project `system`.
 async fn migrate_to_before_the_move(pool: &PgPool) {
-    migrator().run_to(move_secrets() - 1, pool).await.unwrap();
+    migrate_to_before(pool, move_secrets()).await;
+}
+
+/// [`migrate_to_before_the_move`], up to the migration of `version`. A
+/// migration before it is recorded without the work of its step.
+async fn migrate_to_before(pool: &PgPool, version: i64) {
+    migrator().run_to(version - 1, pool).await.unwrap();
     sqlx::query("INSERT INTO tenants (id) VALUES ('acme'), ('globex')")
         .execute(pool)
         .await
@@ -168,8 +180,8 @@ async fn read(
         .unwrap()
 }
 
-/// The secret the server holds for the client as it is now.
-async fn client_secret(pool: &PgPool, tenant_id: &str, id: &str) -> Current {
+/// The hash the server holds for the secret of the client as it is now.
+async fn client_secret(pool: &PgPool, tenant_id: &str, id: &str) -> Option<ClientSecretHash> {
     let resource = read(pool, tenant_id, AnyResourceType::ClientApplication, id)
         .await
         .expect("the client is stored");
@@ -260,16 +272,12 @@ async fn a_clients_secret_is_hashed_and_leaves_every_version(pool: PgPool) {
 
     migrate(&pool, &context(&pool)).await.unwrap();
 
-    let current = client_secret(&pool, "acme", "c1").await;
-    assert!(matches!(current, Current::Hash(_)), "{current:?}");
-    assert!(client_secret::matches(&current, Some("second-s3cret")).await);
-    assert!(!client_secret::matches(&current, Some("first-s3cret")).await);
+    let hash = client_secret(&pool, "acme", "c1").await.expect("a hash");
+    assert!(client_secret::matches(Some(&hash), Some("second-s3cret")).await);
+    assert!(!client_secret::matches(Some(&hash), Some("first-s3cret")).await);
     assert_eq!(versions_holding(&pool, "s3cret").await, 0);
 
     // The client holds what a write of a secret stores, to the letter.
-    let Current::Hash(hash) = current else {
-        unreachable!()
-    };
     let set_at = i64::try_from(hash.set_at.unix_timestamp_nanos() / 1000).unwrap();
     let resource = read(&pool, "acme", AnyResourceType::ClientApplication, "c1")
         .await
@@ -395,11 +403,7 @@ async fn a_secret_no_resource_has_now_is_not_stored(pool: PgPool) {
     assert_eq!(versions_holding(&pool, "s3cret").await, 0);
     assert_eq!(versions_holding(&pool, r#""secret""#).await, 0);
     for id in ["public", "empty"] {
-        assert_eq!(
-            client_secret(&pool, "acme", id).await,
-            Current::None,
-            "{id}"
-        );
+        assert_eq!(client_secret(&pool, "acme", id).await, None, "{id}");
     }
     assert_eq!(mark(&pool, "public-v2", "{_secret}").await, None);
 }
@@ -440,12 +444,12 @@ async fn a_hash_stored_before_is_kept_unless_the_client_holds_a_newer_secret(poo
     migrate(&pool, &context(&pool)).await.unwrap();
 
     let hashed = client_secret(&pool, "acme", "hashed").await;
-    assert!(client_secret::matches(&hashed, Some("hashed-first")).await);
+    assert!(client_secret::matches(hashed.as_ref(), Some("hashed-first")).await);
     assert_eq!(mark(&pool, "hashed-v1", "{}").await, before);
 
     let rewritten = client_secret(&pool, "acme", "rewritten").await;
-    assert!(client_secret::matches(&rewritten, Some("rewritten-s3cret")).await);
-    assert!(!client_secret::matches(&rewritten, Some("rewritten-first")).await);
+    assert!(client_secret::matches(rewritten.as_ref(), Some("rewritten-s3cret")).await);
+    assert!(!client_secret::matches(rewritten.as_ref(), Some("rewritten-first")).await);
     assert_eq!(versions_holding(&pool, "s3cret").await, 0);
     assert_eq!(count(&pool, CLIENT_SECRET_HASHES).await, 2);
 }
@@ -494,7 +498,7 @@ async fn a_write_in_progress_is_waited_for(pool: PgPool) {
     migration.await.unwrap().unwrap();
 
     let current = client_secret(&pool, "acme", "c1").await;
-    assert!(client_secret::matches(&current, Some("second-s3cret")).await);
+    assert!(client_secret::matches(current.as_ref(), Some("second-s3cret")).await);
     assert_eq!(versions_holding(&pool, "s3cret").await, 0);
     assert_eq!(
         mark(&pool, "c1-v1", "{_secret}").await.as_deref(),
@@ -522,4 +526,39 @@ async fn nothing_is_moved_when_no_resource_holds_a_secret(pool: PgPool) {
     assert_eq!(count(&pool, CLIENT_SECRET_HASHES).await, 0);
     assert_eq!(count(&pool, TENANT_SECRETS).await, 0);
     assert_eq!(count(&pool, TENANT_KEYS).await, 0);
+}
+
+/// A server from before the tables went on storing secrets as written after
+/// the first move. The second move, which comes with the server that reads the
+/// tables only, moves those: the client authenticates with the secret it was
+/// given, the provider's is what the server sends, and no version holds one.
+#[sqlx::test(migrations = false)]
+async fn a_secret_stored_after_the_first_move_is_moved_by_the_second(pool: PgPool) {
+    migrate_to_before(&pool, version_of("move client and provider secrets again")).await;
+    store(
+        &pool,
+        "acme",
+        &client("c1", "v1", &secret("late-s3cret")),
+        false,
+    )
+    .await;
+    store(
+        &pool,
+        "acme",
+        &provider("idp", "v1", &secret("late-idp-s3cret")),
+        false,
+    )
+    .await;
+    assert_eq!(client_secret(&pool, "acme", "c1").await, None);
+    assert_eq!(provider_secret(&pool, "acme", "idp").await, None);
+
+    migrate(&pool, &context(&pool)).await.unwrap();
+
+    let hash = client_secret(&pool, "acme", "c1").await;
+    assert!(client_secret::matches(hash.as_ref(), Some("late-s3cret")).await);
+    assert_eq!(
+        provider_secret(&pool, "acme", "idp").await.as_deref(),
+        Some("late-idp-s3cret")
+    );
+    assert_eq!(versions_holding(&pool, "s3cret").await, 0);
 }

@@ -868,7 +868,7 @@ pub(crate) async fn verify_client_credentials<Repo: Repository>(
             )
         })?;
 
-    if client_secret::matches(&current, client_secret).await {
+    if client_secret::matches(current.as_ref(), client_secret).await {
         Ok(())
     } else {
         Err(invalid())

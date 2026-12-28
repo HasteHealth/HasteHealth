@@ -7,15 +7,11 @@
 //! left from a deleted client, or replaced since, never authenticates a
 //! client written later with the same id.
 //!
-//! A client last written before secrets moved to the table still holds the
-//! secret itself, and is checked against that until it is written again.
-//!
 //! Argon2 takes tens of milliseconds and megabytes of memory by design. The
 //! work runs off the async threads, and only as many at a time as there are
 //! cores: a burst of requests waits its turn rather than taking a thread and
 //! a hash's memory each.
 
-use crate::auth_n::constant_time;
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use haste_fhir_model::{shared::generated::resources::ClientApplication, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -97,20 +93,9 @@ fn micros(at: OffsetDateTime) -> i128 {
     at.unix_timestamp_nanos() / 1000
 }
 
-/// The secret a client has now.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Current {
-    /// Its hash, the one its marker names.
-    Hash(ClientSecretHash),
-    /// The secret itself, in a client last written before secrets were
-    /// hashed, or one the server's configuration holds.
-    Plain(String),
-    /// None: a public client, or one whose marker names a hash that is not
-    /// stored, which no secret matches.
-    None,
-}
-
-/// The secret `client`, as stored in `tenant`'s `project`, has now.
+/// The hash of the secret `client`, as stored in `tenant`'s `project`, has
+/// now: the one its marker names. `None` for a public client, and for one
+/// whose marker names a hash that is not stored, which no secret matches.
 ///
 /// # Errors
 ///
@@ -120,46 +105,33 @@ pub async fn current<Repo: ClientSecretHashProvider>(
     tenant: &TenantId,
     project: &ProjectId,
     client: &ClientApplication,
-) -> Result<Current, OperationOutcomeError> {
-    let Some(element) = client.secret.as_deref() else {
-        return Ok(Current::None);
+) -> Result<Option<ClientSecretHash>, OperationOutcomeError> {
+    let set_at = secret_elements::of_client(client).and_then(secret_elements::set_at);
+    let (Some(set_at), Some(id)) = (set_at, client.id.as_deref()) else {
+        return Ok(None);
     };
 
-    match (secret_elements::set_at(element), client.id.as_deref()) {
-        (Some(set_at), Some(id)) => Ok(repo
-            .client_secret_hash(tenant, project, id)
-            .await?
-            .filter(|stored| micros(stored.set_at) == i128::from(set_at))
-            .map_or(Current::None, Current::Hash)),
-        (Some(_), None) => Ok(Current::None),
-        (None, _) => Ok(element
-            .value
-            .clone()
-            .filter(|secret| !secret.is_empty())
-            .map_or(Current::None, Current::Plain)),
-    }
+    Ok(repo
+        .client_secret_hash(tenant, project, id)
+        .await?
+        .filter(|stored| micros(stored.set_at) == i128::from(set_at)))
 }
 
 /// Whether `client` has a secret to authenticate with. A marker whose hash
 /// is gone counts: the client is confidential, and no secret matches.
 #[must_use]
 pub fn has_secret(client: &ClientApplication) -> bool {
-    client.secret.as_deref().is_some_and(|element| {
-        secret_elements::set_at(element).is_some()
-            || element
-                .value
-                .as_deref()
-                .is_some_and(|secret| !secret.is_empty())
-    })
+    secret_elements::of_client(client)
+        .and_then(secret_elements::set_at)
+        .is_some()
 }
 
-/// Whether `presented` is the secret `current` stands for. Two missing
+/// Whether `presented` is the secret `current` is the hash of. Two missing
 /// secrets match: what a public client sends.
-pub async fn matches(current: &Current, presented: Option<&str>) -> bool {
+pub async fn matches(current: Option<&ClientSecretHash>, presented: Option<&str>) -> bool {
     match (current, presented) {
-        (Current::None, None) => true,
-        (Current::Plain(secret), Some(presented)) => constant_time::str_eq(secret, presented),
-        (Current::Hash(stored), Some(presented)) => {
+        (None, None) => true,
+        (Some(stored), Some(presented)) => {
             let (hash, presented) = (stored.hash.clone(), presented.to_owned());
             run(move || {
                 Argon2::default()
@@ -232,7 +204,7 @@ mod tests {
 
     async fn authenticates(repo: &PGConnection, client: &ClientApplication, secret: &str) -> bool {
         let current = current(repo, &tenant(), &project(), client).await.unwrap();
-        matches(&current, Some(secret)).await
+        matches(current.as_ref(), Some(secret)).await
     }
 
     #[sqlx::test(migrations = "../migrations/sql/repository")]
@@ -249,14 +221,12 @@ mod tests {
         assert!(!authenticates(&repo, &stored, "s3cre").await);
         assert!(!authenticates(&repo, &stored, "").await);
         // The hash is not a secret a client can send.
-        let Current::Hash(row) = current(&repo, &tenant(), &project(), &stored)
+        let row = current(&repo, &tenant(), &project(), &stored)
             .await
             .unwrap()
-        else {
-            panic!("no hash");
-        };
+            .expect("a hash");
         assert!(!authenticates(&repo, &stored, &row.hash).await);
-        assert!(!matches(&Current::Hash(row), None).await);
+        assert!(!matches(Some(&row), None).await);
         Ok(())
     }
 
@@ -300,22 +270,23 @@ mod tests {
             current(&repo, &tenant(), &project(), &new_marker)
                 .await
                 .unwrap(),
-            Current::None
+            None
         );
         assert!(!authenticates(&repo, &new_marker, "new").await);
         Ok(())
     }
 
+    /// A secret in the client itself, as a server from before the table
+    /// stored it, is not one the client authenticates with: the migrations
+    /// moved every such secret to the table.
     #[sqlx::test(migrations = "../migrations/sql/repository")]
-    async fn a_secret_stored_before_hashing_still_matches(pool: PgPool) -> sqlx::Result<()> {
+    async fn a_secret_in_the_client_itself_does_not_authenticate(pool: PgPool) -> sqlx::Result<()> {
         let repo = repo(pool).await?;
-        // A hash left under the client's id does not count for it.
         put(&repo, "hashed", now()).await;
 
-        assert!(authenticates(&repo, &plain("testing"), "testing").await);
-        assert!(!authenticates(&repo, &plain("testing"), "testing2").await);
+        assert!(!has_secret(&plain("testing")));
+        assert!(!authenticates(&repo, &plain("testing"), "testing").await);
         assert!(!authenticates(&repo, &plain("testing"), "hashed").await);
-        assert!(!authenticates(&repo, &plain("testing"), "").await);
         Ok(())
     }
 
@@ -323,9 +294,8 @@ mod tests {
     async fn a_public_client_sends_no_secret() {
         assert!(!has_secret(&client(None)));
         assert!(!has_secret(&plain("")));
-        assert!(matches(&Current::None, None).await);
-        assert!(!matches(&Current::None, Some("anything")).await);
-        assert!(!matches(&Current::Plain("testing".to_string()), None).await);
+        assert!(matches(None, None).await);
+        assert!(!matches(None, Some("anything")).await);
     }
 
     #[tokio::test]
@@ -337,16 +307,15 @@ mod tests {
 
     #[tokio::test]
     async fn more_checks_than_workers_all_finish() {
-        let stored = Current::Hash(ClientSecretHash {
+        let stored = Arc::new(ClientSecretHash {
             hash: hash("secret".to_string()).await.unwrap(),
             set_at: offset_date_time(0),
         });
-        let stored = Arc::new(stored);
         let checks = (0..2 * WORKERS.available_permits() + 3).map(|index| {
             let stored = stored.clone();
             tokio::spawn(async move {
                 let secret = if index % 2 == 0 { "secret" } else { "wrong" };
-                (index, matches(&stored, Some(secret)).await)
+                (index, matches(Some(&stored), Some(secret)).await)
             })
         });
 

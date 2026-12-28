@@ -1,0 +1,16 @@
+-- The work of this migration is done by its step,
+-- backend/crates/migrations/src/repository/m20261228140000_move_client_and_provider_secrets_again.rs,
+-- which runs in the transaction that applies this file.
+--
+-- The step moves the secret a ClientApplication or an IdentityProvider holds
+-- in its resource to client_secret_hash or tenant_secret, and takes it out of
+-- every stored version, as 20261228130000_move_client_and_provider_secrets
+-- did. A server from before those tables went on storing a secret as it was
+-- written after that migration, and the server that came with it read the
+-- secret there and hid it from responses.
+--
+-- The server that comes with this migration reads a secret from the tables
+-- only, and shows a resource as it is stored. Run it once every server stores
+-- secrets in the tables: a secret stored in a resource after it authenticates
+-- no client, is sent to no identity provider, and is shown to whoever reads
+-- the resource.

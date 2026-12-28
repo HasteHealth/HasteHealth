@@ -127,8 +127,11 @@ Writing a secret needs [`security.aes_key`](/docs/reference/configuration), the
 key that wraps each tenant's key. A provider stored by a version of the server
 that kept the secret in the resource keeps it: `haste-health admin migrate repo`
 encrypts it under the tenant's key and takes it out of every stored version of
-the provider. A server from before that change reads the secret from the
-resource only, so migrate once the whole deployment is upgraded.
+the provider. The server reads the secret from there only, and shows a provider
+as it is stored. A server from before that change reads the secret from the
+resource only, and a secret it stores after the migration is not encrypted: it
+is not sent to the provider, and whoever reads the resource sees it. Migrate
+once no such server is running.
 
 ## Scopes
 

@@ -187,7 +187,7 @@ A secret that is replaced or removed, or whose client is deleted, is refused at 
 
 A PATCH applies to the resource as it is read: `add /secret` sets a new secret and `remove /_secret` removes it. There is no secret to `copy`, `move` or `test`.
 
-A client stored by a version of the server that kept its secret as written keeps that secret: `haste-health admin migrate repo` hashes it and takes it out of every stored version of the client. A server from before that change cannot check a hashed secret, so migrate once the whole deployment is upgraded.
+A client stored by a version of the server that kept its secret as written keeps that secret: `haste-health admin migrate repo` hashes it and takes it out of every stored version of the client. The server checks a secret against its hash only, and shows a client as it is stored. A server from before that change cannot check a hashed secret, and a secret it stores after the migration is not hashed: it authenticates nothing, and whoever reads the client sees it. Migrate once no such server is running.
 
 ## Client Configuration Examples
 
