@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798493880447,
+  "lastUpdate": 1798494556922,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5940,6 +5940,36 @@ window.BENCHMARK_DATA = {
             "value": 58.3,
             "unit": "%",
             "extra": "52479 of 90048 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "25c4f95992dd12d9b36f0222a0ba042f1d08b38b",
+          "message": "Remove masking of response and force all to be saved under tables (#1809)",
+          "timestamp": "2026-12-28T15:31:30-06:00",
+          "tree_id": "7adad847eec3fda569efa1880406db2b79f0ceb4",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/25c4f95992dd12d9b36f0222a0ba042f1d08b38b"
+        },
+        "date": 1798494555816,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.2,
+            "unit": "%",
+            "extra": "52325 of 89879 lines"
           }
         ]
       }
