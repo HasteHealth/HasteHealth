@@ -55,6 +55,7 @@ This is the same `HASTE_` prefix and TOML file used by the [server](./server_con
 | `max_bytes_in_flight`  | `HASTE_MAX_BYTES_IN_FLIGHT`  | `67108864` | The most the worker holds of rows it has read and not yet acknowledged, over every project, in bytes of their resources as the repository stores them (larger resources are stored compressed, and a resource takes several times this in memory). A read may pass it by its last row. The projects being read share it equally. |
 | `extract_threads`      | `HASTE_EXTRACT_THREADS`      | see notes  | How many threads extract what is indexed from resources. Unset, one for each of the machine's processors; fewer are enough where the worker shares its processors with the search index. See [Runs](#runs). |
 | `lease_seconds`        | `HASTE_LEASE_SECONDS`        | `30`       | How long a claim holds a project for this worker. See [Leases](#leases).              |
+| `split_lag_rows`       | `HASTE_SPLIT_LAG_ROWS`       | unset      | How many rows a project has still to be indexed when this worker splits it into slots, to be merged again once it is quiet. Unset, the worker splits no project. See [Split projects](#split-projects). |
 
 #### Runs
 
@@ -164,6 +165,33 @@ Both commands act on the search backend the configuration names, and fail on
 a project they do not apply to (one that is split already, or not split).
 Neither waits for the runs under way: those move no cursor afterwards, and
 what they had written past their cursors is written again.
+
+##### Splitting a project that falls behind
+
+A worker that has `split_lag_rows` set splits a project by itself. A run that
+has read a batch of a project's rows, and finds that many rows or more of the
+project still to index, stops reading, writes what it has read and splits the
+project where it stands: nothing is written again. The rows left are indexed
+through the slots, by every worker.
+
+- The run counts the rows left once a second at most, from an index, and
+  only while it is behind.
+- Set it well above what a run indexes in the time a project may be behind
+  (several seconds of the project's indexing rate, tens of thousands of rows
+  at least): a split project costs what is listed above for as long as it is
+  split, which a short burst is not worth.
+- Set it once every worker runs a version that indexes slots, as for the
+  command.
+
+A project that a worker split is merged by a worker, any of them whether it
+has `split_lag_rows` set or not, once the project has no row left to index, no
+slot of it is being indexed, and none has been for 5 minutes: nothing was
+written to the project for as long. An import that comes in bursts less than
+5 minutes apart keeps its project split throughout. Such a merge has nothing
+indexed again.
+
+A project that `admin index split` split is merged by `admin index merge`
+alone, and that command merges a project a worker split as well.
 
 A slot's rows are read through the index `resources_slot_sequence_idx`, which
 `admin migrate repo` builds without blocking writes. On a large `resources`

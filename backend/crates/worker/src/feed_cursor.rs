@@ -14,6 +14,11 @@
 //! whole project's cursor is not used while the project is split: it is
 //! marked, never claimed and does not move, until a [merge] makes it the
 //! project's one cursor again.
+//!
+//! A project is split by `admin index split`, or by the run that finds it
+//! far behind ([`Leaseholder::acknowledge_and_split`]). One that a run split is
+//! merged once it is quiet ([`merge_quiet`]); one that the command split,
+//! by `admin index merge` alone.
 
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::{ProjectId, TenantId};
@@ -104,7 +109,7 @@ pub async fn split(
         r"
             WITH whole AS (
                 UPDATE feed_cursors
-                SET split = TRUE, owner = NULL, lease_expires_at = NULL,
+                SET split = TRUE, merges_when_quiet = FALSE, owner = NULL, lease_expires_at = NULL,
                     epoch = nextval('feed_cursors_epoch_seq')
                 WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1 AND NOT split
                 RETURNING position
@@ -148,7 +153,8 @@ pub async fn merge(
                 RETURNING position
             )
             UPDATE feed_cursors
-            SET split = FALSE, position = (SELECT min(position) FROM slots),
+            SET split = FALSE, merges_when_quiet = FALSE,
+                position = (SELECT min(position) FROM slots),
                 epoch = nextval('feed_cursors_epoch_seq')
             WHERE tenant = $1 AND project = $2 AND consumer = $3 AND slot = -1 AND split
         ",
@@ -160,6 +166,128 @@ pub async fn merge(
     .await
     .map_err(FeedCursorError::from)?;
     Ok(merged.rows_affected() > 0)
+}
+
+/// [Merges](merge) each of `consumer`'s projects that a run split
+/// ([`Leaseholder::acknowledge_and_split`]) and that is quiet, and returns
+/// them. A project is quiet when:
+///
+/// - no slot of it is leased, and none has been claimed for `quiet_for`.
+///   A write to a split project has every idle slot of it claimed, so
+///   nothing was written to it for as long either. A project that is
+///   written to in bursts then stays split between them;
+/// - it has no row above the lowest position of its slots, so the merge has
+///   no row read again, and a project left behind while no worker ran stays
+///   split.
+///
+/// The time is the cursors' own (`updated_at`, which a trigger sets on every
+/// change), not a resource's: `resources.created_at` is the resource's
+/// `meta.lastUpdated`.
+///
+/// One statement, which any number of workers may send at once: a project
+/// another is merging is skipped. A row written to a project as it is
+/// merged is above the position its cursor takes, and is read from there. A
+/// slot claimed for such a row as its project is merged loses its lease, as
+/// in any [merge].
+///
+/// # Errors
+///
+/// Fails if the statement fails.
+pub async fn merge_quiet(
+    repo: &PGConnection,
+    consumer: &str,
+    quiet_for: Duration,
+) -> Result<Vec<(TenantId, ProjectId)>, OperationOutcomeError> {
+    // Whether a row is above the slots is asked as the first row in the
+    // order of `resources_project_sequence_idx`, as the claim asks it: asked
+    // as any row that matches, the planner may read every row of a project
+    // that has none.
+    let merged = sqlx::query_as::<_, (TenantId, ProjectId)>(
+        r"
+            WITH quiet AS (
+                SELECT c.tenant, c.project
+                FROM feed_cursors c
+                WHERE c.consumer = $1 AND c.slot = -1 AND c.split AND c.merges_when_quiet
+                  AND NOT EXISTS (
+                      SELECT 1 FROM feed_cursors s
+                      WHERE s.tenant = c.tenant AND s.project = c.project
+                        AND s.consumer = c.consumer AND s.slot >= 0
+                        AND ((s.owner IS NOT NULL AND s.lease_expires_at >= now())
+                          OR s.updated_at > now() - make_interval(secs => $2)))
+                  AND NOT EXISTS (
+                      SELECT 1 FROM (
+                          SELECT r.sequence FROM resources r
+                          WHERE r.tenant = c.tenant AND r.project = c.project
+                            AND r.sequence > (
+                                SELECT min(s.position) FROM feed_cursors s
+                                WHERE s.tenant = c.tenant AND s.project = c.project
+                                  AND s.consumer = c.consumer AND s.slot >= 0)
+                          ORDER BY r.sequence
+                          LIMIT 1) next)
+                FOR NO KEY UPDATE OF c SKIP LOCKED
+            ), slots AS (
+                DELETE FROM feed_cursors s
+                USING quiet
+                WHERE s.tenant = quiet.tenant AND s.project = quiet.project
+                  AND s.consumer = $1 AND s.slot >= 0
+                RETURNING s.tenant, s.project, s.position
+            )
+            UPDATE feed_cursors c
+            SET split = FALSE, merges_when_quiet = FALSE, position = lowest.position,
+                epoch = nextval('feed_cursors_epoch_seq')
+            FROM (
+                SELECT tenant, project, min(position) AS position
+                FROM slots
+                GROUP BY tenant, project) lowest
+            WHERE c.tenant = lowest.tenant AND c.project = lowest.project
+              AND c.consumer = $1 AND c.slot = -1
+            RETURNING c.tenant, c.project
+        ",
+    )
+    .bind(consumer)
+    .bind(quiet_for.as_secs_f64())
+    .fetch_all(pool(repo)?)
+    .await
+    .map_err(FeedCursorError::from)?;
+    Ok(merged)
+}
+
+/// Whether the project has `rows` rows or more above `position` at or below
+/// `watermark`: whether a run that has read up to `position` is that far
+/// behind. It reads `rows` entries of an index at most, and none of the
+/// rows.
+///
+/// # Errors
+///
+/// Fails if the statement fails.
+pub async fn is_behind_by(
+    repo: &PGConnection,
+    tenant: &TenantId,
+    project: &ProjectId,
+    position: i64,
+    watermark: i64,
+    rows: u64,
+) -> Result<bool, OperationOutcomeError> {
+    // Whether there is a `rows`th row, in the order of
+    // `resources_project_sequence_idx`, which is the index it is read from.
+    let behind = sqlx::query_scalar::<_, bool>(
+        r"
+            SELECT EXISTS (
+                SELECT 1 FROM resources r
+                WHERE r.tenant = $1 AND r.project = $2 AND r.sequence > $3 AND r.sequence <= $4
+                ORDER BY r.sequence
+                OFFSET $5 LIMIT 1)
+        ",
+    )
+    .bind(tenant.as_ref())
+    .bind(project.as_ref())
+    .bind(position)
+    .bind(watermark)
+    .bind(i64::try_from(rows.max(1) - 1).unwrap_or(i64::MAX))
+    .fetch_one(pool(repo)?)
+    .await
+    .map_err(FeedCursorError::from)?;
+    Ok(behind)
 }
 
 impl Leaseholder {
@@ -367,6 +495,7 @@ impl Leaseholder {
             lease,
             position,
             failures,
+            None,
         )
         .await
     }
@@ -393,13 +522,56 @@ impl Leaseholder {
             lease,
             position,
             failures,
+            None,
         )
         .await
     }
 
-    /// Runs `statement`, [`advance`](Self::advance)'s or
-    /// [`acknowledge`](Self::acknowledge)'s, and parks `failures` if it
-    /// moved the cursor.
+    /// [`acknowledge`](Self::acknowledge), and [splits](split) the project
+    /// in the same statement: its cursor is moved to `position`, where each
+    /// of its slots' cursors starts, so no row is read again. The project
+    /// is marked as one to merge once it is quiet ([`merge_quiet`]).
+    ///
+    /// `lease` is of a project's own cursor.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a statement fails; the cursor has then not moved, the
+    /// project is not split, and the lease has not ended.
+    pub async fn acknowledge_and_split(
+        &self,
+        repo: &PGConnection,
+        lease: &Lease,
+        position: i64,
+        failures: &[FailedIndexRecord],
+    ) -> Result<bool, OperationOutcomeError> {
+        self.move_cursor(
+            r"
+                WITH whole AS (
+                    UPDATE feed_cursors
+                    SET position = $6, split = TRUE, merges_when_quiet = TRUE,
+                        owner = NULL, lease_expires_at = NULL,
+                        epoch = nextval('feed_cursors_epoch_seq')
+                    WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
+                      AND slot = -1
+                    RETURNING position
+                )
+                INSERT INTO feed_cursors (tenant, project, consumer, slot, position)
+                SELECT $1, $2, $3, slot, whole.position
+                FROM whole, generate_series(0, $7 - 1) AS slot
+            ",
+            repo,
+            lease,
+            position,
+            failures,
+            Some(SLOTS),
+        )
+        .await
+    }
+
+    /// Runs `statement`, which moves the cursor of `lease` to `position`
+    /// if the lease still holds it, and parks `failures` if it did. With
+    /// `slots`, the statement also creates the cursors of that many slots.
     async fn move_cursor(
         &self,
         statement: &'static str,
@@ -407,22 +579,27 @@ impl Leaseholder {
         lease: &Lease,
         position: i64,
         failures: &[FailedIndexRecord],
+        slots: Option<i16>,
     ) -> Result<bool, OperationOutcomeError> {
         let pool = pool(repo)?;
-        let move_cursor = sqlx::query(statement)
+        let mut move_cursor = sqlx::query(statement)
             .bind(lease.tenant.as_ref())
             .bind(lease.project.as_ref())
             .bind(self.consumer)
             .bind(&self.owner)
             .bind(lease.epoch)
             .bind(position);
+        if let Some(slots) = slots {
+            move_cursor = move_cursor.bind(i32::from(slots));
+        }
 
+        // One row, or one for each slot's cursor.
         if failures.is_empty() {
             let moved = move_cursor
                 .execute(pool)
                 .await
                 .map_err(FeedCursorError::from)?;
-            return Ok(moved.rows_affected() == 1);
+            return Ok(moved.rows_affected() > 0);
         }
 
         // Dropped, and so rolled back, unless it commits.
@@ -435,7 +612,7 @@ impl Leaseholder {
             .await
             .map_err(FeedCursorError::from)?
             .rows_affected()
-            == 1;
+            > 0;
         if moved {
             tx.record_failures(failures).await?;
             tx.commit().await?;
