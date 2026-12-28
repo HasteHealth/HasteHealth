@@ -308,12 +308,12 @@ async fn write_stored<B: Backend>(
         // provider's id, which a create has only now.
         SecretWrite::PutEncrypted { secret, set_at } => {
             TenantSecrets::new(&state.tenant_keys, state.repo.as_ref())
-                .put_set_at(
+                .put(
                     &ctx.tenant,
                     TenantSecretKind::IdpClientSecret,
                     id,
                     secret.expose_bytes(),
-                    client_secret::offset_date_time(set_at),
+                    Some(client_secret::offset_date_time(set_at)),
                 )
                 .await
         }

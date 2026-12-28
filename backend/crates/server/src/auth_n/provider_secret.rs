@@ -47,11 +47,11 @@ where
 
     match (secret_elements::set_at(element), provider.id.as_deref()) {
         (Some(set_at), Some(id)) => secrets
-            .get_set_at(
+            .get(
                 tenant,
                 TenantSecretKind::IdpClientSecret,
                 id,
-                offset_date_time(set_at),
+                Some(offset_date_time(set_at)),
             )
             .await?
             .map(|secret| String::from_utf8(secret.expose_bytes().to_vec()))
@@ -116,12 +116,12 @@ mod tests {
         let secrets = TenantSecrets::new(&keys, repo.as_ref());
         let set_at = 1_800_000_000_123_456;
         secrets
-            .put_set_at(
+            .put(
                 &tenant(),
                 TenantSecretKind::IdpClientSecret,
                 "idp-1",
                 b"idp-s3cret",
-                offset_date_time(set_at),
+                Some(offset_date_time(set_at)),
             )
             .await
             .unwrap();
@@ -142,12 +142,12 @@ mod tests {
         let secrets = TenantSecrets::new(&keys, repo.as_ref());
         let set_at = 1_800_000_000_123_456;
         secrets
-            .put_set_at(
+            .put(
                 &tenant(),
                 TenantSecretKind::IdpClientSecret,
                 "idp-1",
                 b"idp-s3cret",
-                offset_date_time(set_at),
+                Some(offset_date_time(set_at)),
             )
             .await
             .unwrap();

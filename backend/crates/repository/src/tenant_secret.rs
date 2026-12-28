@@ -47,6 +47,11 @@ pub trait TenantSecretProvider {
     /// Stores `secret` as the `kind` secret of `owner`, in place of the one
     /// it has.
     ///
+    /// `set_at` is the time the secret was set, now when `None`. A caller
+    /// gives it when the resource the secret belongs to says which secret is
+    /// its own: it writes the same time into the resource's `secret-set-at`
+    /// marker, and the time is kept to the microsecond.
+    ///
     /// Fails when `tenant` has no key of `secret.key_version`.
     fn put_tenant_secret(
         &self,
@@ -54,38 +59,19 @@ pub trait TenantSecretProvider {
         kind: TenantSecretKind,
         owner: &str,
         secret: &TenantSecret,
-    ) -> impl std::future::Future<Output = Result<(), OperationOutcomeError>> + Send;
-
-    /// [`put_tenant_secret`](Self::put_tenant_secret), with `set_at` as the
-    /// time the secret was set. It is kept to the microsecond: the caller
-    /// writes the same time into the `secret-set-at` marker of the resource
-    /// the secret belongs to, and the secret counts only for a resource whose
-    /// marker matches it.
-    fn put_tenant_secret_set_at(
-        &self,
-        tenant: &TenantId,
-        kind: TenantSecretKind,
-        owner: &str,
-        secret: &TenantSecret,
-        set_at: OffsetDateTime,
+        set_at: Option<OffsetDateTime>,
     ) -> impl std::future::Future<Output = Result<(), OperationOutcomeError>> + Send;
 
     /// The `kind` secret of `owner`, or `None` when it has none.
+    ///
+    /// With `set_at`, only the secret set at that time, to the microsecond:
+    /// `None` also when the owner's secret was set at another time.
     fn tenant_secret(
         &self,
         tenant: &TenantId,
         kind: TenantSecretKind,
         owner: &str,
-    ) -> impl std::future::Future<Output = Result<Option<TenantSecret>, OperationOutcomeError>> + Send;
-
-    /// The `kind` secret of `owner` that was set at `set_at`, to the
-    /// microsecond: `None` when it has none, or one set at another time.
-    fn tenant_secret_set_at(
-        &self,
-        tenant: &TenantId,
-        kind: TenantSecretKind,
-        owner: &str,
-        set_at: OffsetDateTime,
+        set_at: Option<OffsetDateTime>,
     ) -> impl std::future::Future<Output = Result<Option<TenantSecret>, OperationOutcomeError>> + Send;
 
     /// Removes the `kind` secret of `owner`. `false` when it had none.

@@ -119,7 +119,7 @@ impl Server {
     /// The secret the store holds for the credential.
     async fn stored_secret(&self, tenant_id: &str, id: &str) -> Option<Vec<u8>> {
         self.secrets()
-            .get(&tenant(tenant_id), MfaTotp, id)
+            .get(&tenant(tenant_id), MfaTotp, id, None)
             .await
             .unwrap()
             .map(|secret| secret.expose_bytes().to_vec())
