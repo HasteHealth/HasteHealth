@@ -971,20 +971,20 @@ pub(super) async fn run<Engine: SearchEngine + 'static>(
     if !read.chunks.is_empty() {
         return Err(Unacknowledged::WriteFailed(IndexingWorkerError::Fatal));
     }
-    if !read.splits {
-        indexing.held_leases.forget(lease.epoch);
-        release(indexing, lease).await;
+    if read.splits {
+        // The cursor has moved past every row the run read: the project is
+        // split where it stands.
+        let split = last_move(indexing, lease, stands, &[], true)
+            .await
+            .map_err(Unacknowledged::write_failed)?;
+        if !split {
+            return Err(Unacknowledged::LeaseLost);
+        }
+        progress.moved.store(true, Ordering::Relaxed);
         return Ok(());
     }
-    // The cursor has moved past every row the run read: the project is
-    // split where it stands.
-    let split = last_move(indexing, lease, stands, &[], true)
-        .await
-        .map_err(Unacknowledged::write_failed)?;
-    if !split {
-        return Err(Unacknowledged::LeaseLost);
-    }
-    progress.moved.store(true, Ordering::Relaxed);
+    indexing.held_leases.forget(lease.epoch);
+    release(indexing, lease).await;
     Ok(())
 }
 
@@ -1000,22 +1000,22 @@ async fn last_move<Engine>(
 ) -> Result<bool, OperationOutcomeError> {
     let (holder, repo) = (&indexing.holder, &indexing.repo);
     indexing.held_leases.forget(lease.epoch);
-    if !splits {
-        return holder.acknowledge(repo, lease, position, failures).await;
+    if splits {
+        let split = holder
+            .acknowledge_and_split(repo, lease, position, failures)
+            .await?;
+        if split {
+            tracing::info!(
+                "Split the {} cursor of tenant '{}' project '{}' into its slots: it was {} rows or more behind. It is merged once the project is quiet.",
+                holder.consumer,
+                lease.tenant,
+                lease.project.as_ref(),
+                indexing.limits.split_lag_rows.unwrap_or_default()
+            );
+        }
+        return Ok(split);
     }
-    let split = holder
-        .acknowledge_split(repo, lease, position, failures)
-        .await?;
-    if split {
-        tracing::info!(
-            "Split the {} cursor of tenant '{}' project '{}' into its slots: it was {} rows or more behind. It is merged once the project is quiet.",
-            holder.consumer,
-            lease.tenant,
-            lease.project.as_ref(),
-            indexing.limits.split_lag_rows.unwrap_or_default()
-        );
-    }
-    Ok(split)
+    holder.acknowledge(repo, lease, position, failures).await
 }
 
 #[cfg(test)]

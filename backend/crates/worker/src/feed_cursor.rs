@@ -16,7 +16,7 @@
 //! project's one cursor again.
 //!
 //! A project is split by `admin index split`, or by the run that finds it
-//! far behind ([`Leaseholder::acknowledge_split`]). One that a run split is
+//! far behind ([`Leaseholder::acknowledge_and_split`]). One that a run split is
 //! merged once it is quiet ([`merge_quiet`]); one that the command split,
 //! by `admin index merge` alone.
 
@@ -169,7 +169,7 @@ pub async fn merge(
 }
 
 /// [Merges](merge) each of `consumer`'s projects that a run split
-/// ([`Leaseholder::acknowledge_split`]) and that is quiet, and returns
+/// ([`Leaseholder::acknowledge_and_split`]) and that is quiet, and returns
 /// them. A project is quiet when:
 ///
 /// - no slot of it is leased, and none has been claimed for `quiet_for`.
@@ -538,7 +538,7 @@ impl Leaseholder {
     ///
     /// Fails if a statement fails; the cursor has then not moved, the
     /// project is not split, and the lease has not ended.
-    pub async fn acknowledge_split(
+    pub async fn acknowledge_and_split(
         &self,
         repo: &PGConnection,
         lease: &Lease,
