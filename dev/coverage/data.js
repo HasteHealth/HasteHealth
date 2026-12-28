@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798332293137,
+  "lastUpdate": 1798419703921,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5730,6 +5730,36 @@ window.BENCHMARK_DATA = {
             "value": 57.9,
             "unit": "%",
             "extra": "51318 of 88566 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b83fa7e2e50bd6d7b50ecbdffa3a8f1920816f3b",
+          "message": "The stale-write tests migrate one database at a time, and the scenarios share one (#1802)",
+          "timestamp": "2026-12-27T18:45:57-06:00",
+          "tree_id": "9a81e56f716d4cec1d9d670aa360f185f57d4013",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/b83fa7e2e50bd6d7b50ecbdffa3a8f1920816f3b"
+        },
+        "date": 1798419702358,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 57.9,
+            "unit": "%",
+            "extra": "51316 of 88566 lines"
           }
         ]
       }
