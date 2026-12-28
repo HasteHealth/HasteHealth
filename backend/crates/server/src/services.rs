@@ -171,7 +171,8 @@ pub fn secret_provider(
 /// Encryption under each tenant's own key, the keys kept in `repo`.
 ///
 /// Tenant keys are wrapped by the key `security.aes_key` names. Without one
-/// the server runs, and whatever needs a tenant key fails.
+/// the server runs, and whatever needs a tenant key fails. A key one of
+/// `security.retired_aes_keys` wrapped is still unwrapped.
 #[must_use]
 pub fn tenant_keys<Repo: TenantKeyProvider + Send + Sync + 'static>(
     config: &ServerConfig,
@@ -181,7 +182,18 @@ pub fn tenant_keys<Repo: TenantKeyProvider + Send + Sync + 'static>(
     let key_wrapper = config.security.aes_key.clone().map(|secret_name| {
         Arc::new(LocalKeyWrapper::new(secret_provider.clone(), secret_name)) as Arc<dyn KeyWrapper>
     });
-    Arc::new(TenantKeys::new(repo, key_wrapper))
+    let retired = config
+        .security
+        .retired_aes_keys
+        .iter()
+        .map(|secret_name| {
+            Arc::new(LocalKeyWrapper::new(
+                secret_provider.clone(),
+                secret_name.clone(),
+            )) as Arc<dyn KeyWrapper>
+        })
+        .collect();
+    Arc::new(TenantKeys::new(repo, key_wrapper).with_retired_wrappers(retired))
 }
 
 /// The services of the HTTP server. Owns the search index's shape: this is the

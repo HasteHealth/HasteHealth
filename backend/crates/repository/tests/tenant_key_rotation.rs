@@ -378,3 +378,107 @@ async fn a_secret_replaced_meanwhile_is_not_overwritten(pool: PgPool) {
         );
     }
 }
+
+async fn wrapped_at(pool: &PgPool, tenant: &str, version: i32) -> (OffsetDateTime, OffsetDateTime) {
+    sqlx::query_as(
+        "SELECT wrapped_at, created_at FROM tenant_key WHERE tenant = $1 AND version = $2",
+    )
+    .bind(tenant)
+    .bind(version)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// What a change of the platform key has left to wrap again: every key
+/// version another platform key wraps, retired ones too, in pages by tenant
+/// and version.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn the_keys_another_platform_key_wraps_are_read_in_pages(pool: PgPool) {
+    let repo = repository(&pool).await;
+    let (acme, globex) = (tenant("acme"), tenant("globex"));
+    repo.rotate_tenant_key(&acme, b"second", "platform")
+        .await
+        .unwrap();
+    repo.rotate_tenant_key(&acme, b"third", "new-platform")
+        .await
+        .unwrap();
+    repo.create_first_tenant_key(&globex, b"theirs", "platform")
+        .await
+        .unwrap();
+
+    let found = |page: Vec<haste_repository::tenant_key_rotation::OwnedTenantKey>| {
+        page.into_iter()
+            .map(|held| (held.tenant, held.key.version, held.key.wrapped_key))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        found(
+            repo.tenant_keys_not_wrapped_by("new-platform", None, 2)
+                .await
+                .unwrap()
+        ),
+        [
+            ("acme".to_string(), 1, b"first".to_vec()),
+            ("acme".to_string(), 2, b"second".to_vec()),
+        ]
+    );
+    assert_eq!(
+        found(
+            repo.tenant_keys_not_wrapped_by("new-platform", Some(("acme", 2)), 2)
+                .await
+                .unwrap()
+        ),
+        [("globex".to_string(), 1, b"theirs".to_vec())]
+    );
+    assert_eq!(
+        repo.tenant_keys_not_wrapped_by("new-platform", Some(("globex", 1)), 2)
+            .await
+            .unwrap(),
+        []
+    );
+}
+
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_key_is_stored_wrapped_by_another_platform_key(pool: PgPool) {
+    let repo = repository(&pool).await;
+    let acme = tenant("acme");
+    let first = repo.active_tenant_key(&acme).await.unwrap().unwrap();
+    let (wrapped, created) = wrapped_at(&pool, "acme", 1).await;
+    assert_eq!(wrapped, created);
+
+    assert!(
+        repo.rewrap_tenant_key(&acme, &first, b"rewrapped", "new-platform")
+            .await
+            .unwrap()
+    );
+
+    let stored = repo.active_tenant_key(&acme).await.unwrap().unwrap();
+    assert_eq!(
+        (
+            stored.version,
+            stored.wrapped_key.as_slice(),
+            stored.wrapped_by.as_str()
+        ),
+        (1, b"rewrapped".as_slice(), "new-platform")
+    );
+    let (wrapped, created_after) = wrapped_at(&pool, "acme", 1).await;
+    assert!(wrapped > created);
+    assert_eq!(created_after, created);
+
+    // The key it replaced is no longer what is stored: a second caller with
+    // the same key, or one for another tenant or version, stores nothing.
+    assert!(
+        !repo
+            .rewrap_tenant_key(&acme, &first, b"again", "new-platform")
+            .await
+            .unwrap()
+    );
+    assert!(
+        !repo
+            .rewrap_tenant_key(&tenant("globex"), &stored, b"again", "platform")
+            .await
+            .unwrap()
+    );
+    assert_eq!(repo.active_tenant_key(&acme).await.unwrap(), Some(stored));
+}

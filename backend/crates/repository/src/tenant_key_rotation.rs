@@ -5,8 +5,12 @@
 //! the version it was stored with and encrypted again under the active one.
 //! A retired version is kept: it still decrypts what a backup holds.
 //!
-//! This module stores what the rotation produced. The keys and the
-//! encryption are the caller's (`haste-server`'s `tenant_key_rotation`).
+//! A change of the platform key touches no secret: each tenant key is
+//! unwrapped with the platform key that wrapped it and wrapped again with the
+//! new one.
+//!
+//! This module stores what either produced. The keys and the encryption are
+//! the caller's (`haste-server`'s `tenant_key_rotation` and `tenant_keys`).
 
 use crate::{tenant_key::TenantKey, tenant_secret::TenantSecret};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -43,6 +47,9 @@ pub struct TenantKeyStatus {
     pub state: TenantKeyState,
     /// The platform key that wraps this version.
     pub wrapped_by: String,
+    /// When it was wrapped by that platform key: when it was created, or
+    /// when the platform key was last changed.
+    pub wrapped_at: OffsetDateTime,
     pub created_at: OffsetDateTime,
     pub retired_at: Option<OffsetDateTime>,
     pub secrets: i64,
@@ -56,6 +63,13 @@ pub struct OwnedTenantSecret {
     pub owner: String,
     /// What the store holds for it.
     pub stored: TenantSecret,
+}
+
+/// A stored key version with the tenant it belongs to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnedTenantKey {
+    pub tenant: String,
+    pub key: TenantKey,
 }
 
 pub trait TenantKeyRotation {
@@ -102,6 +116,32 @@ pub trait TenantKeyRotation {
         after_kind_and_owner: Option<(&str, &str)>,
         limit: i64,
     ) -> impl std::future::Future<Output = Result<Vec<OwnedTenantSecret>, OperationOutcomeError>> + Send;
+
+    /// One page of the key versions, of every tenant and active or retired,
+    /// that the platform key `wrapped_by` does not wrap.
+    ///
+    /// The page holds up to `limit` key versions in order of tenant and
+    /// version. It starts after `after_tenant_and_version`, the tenant and
+    /// version of the last key of the page before, and at the first key when
+    /// `None`.
+    fn tenant_keys_not_wrapped_by(
+        &self,
+        wrapped_by: &str,
+        after_tenant_and_version: Option<(&str, i32)>,
+        limit: i64,
+    ) -> impl std::future::Future<Output = Result<Vec<OwnedTenantKey>, OperationOutcomeError>> + Send;
+
+    /// Stores `wrapped_key`, wrapped by the platform key `wrapped_by`, in
+    /// place of `from`: the same key of `tenant` under another platform key.
+    ///
+    /// `false`, and nothing stored, when the stored key is no longer `from`.
+    fn rewrap_tenant_key(
+        &self,
+        tenant: &TenantId,
+        from: &TenantKey,
+        wrapped_key: &[u8],
+        wrapped_by: &str,
+    ) -> impl std::future::Future<Output = Result<bool, OperationOutcomeError>> + Send;
 
     /// Stores `to` in place of `from`, the same secret under another key
     /// version, and leaves the time the secret was set as it is.

@@ -344,6 +344,10 @@ pub struct SecurityConfig {
     pub mfa: MFAConfig,
     pub encryption: SecretProviderConfig,
     pub aes_key: Option<String>,
+    /// The names of platform keys that no longer wrap and still unwrap: the
+    /// ones `aes_key` replaced, until `admin keys rewrap` has moved every
+    /// tenant key off them.
+    pub retired_aes_keys: Vec<String>,
     pub certification_key: Option<String>,
 }
 
@@ -542,6 +546,7 @@ impl Default for SecurityConfig {
             mfa: MFAConfig::default(),
             encryption: SecretProviderConfig::default(),
             aes_key: None,
+            retired_aes_keys: Vec::new(),
             certification_key: None,
         }
     }

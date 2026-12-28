@@ -8,6 +8,10 @@
 //! Keys have versions. A value is encrypted under the tenant's active key and
 //! is stored with that key's version, which is what decrypts it later, also
 //! once another version has become the active one.
+//!
+//! The platform key can be changed: the new one wraps from then on, the one
+//! it replaced is kept as a retired wrapper, which only unwraps, and
+//! [`TenantKeys::rewrap`] moves every tenant key to the new one.
 
 use haste_encryption::{
     Encryptor as _, KeyWrapper, encryption::aes::AesGcmEncryptor, traits::EncryptionResult,
@@ -16,7 +20,7 @@ use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcome
 use haste_jwt::TenantId;
 use haste_repository::{
     tenant_key::{TenantKey, TenantKeyProvider},
-    tenant_key_rotation::TenantKeyRotation,
+    tenant_key_rotation::{OwnedTenantKey, TenantKeyRotation},
 };
 use moka::future::Cache;
 use std::{sync::Arc, time::Duration};
@@ -30,6 +34,9 @@ pub const UNWRAPPED_KEY_LIFETIME: Duration = Duration::from_mins(5);
 
 /// The most unwrapped keys held at once, per cache.
 const UNWRAPPED_KEY_CAPACITY: u64 = 10_000;
+
+/// The tenant keys read at a time when they are wrapped again.
+const REWRAP_BATCH: i64 = 500;
 
 #[derive(OperationOutcomeError, Debug)]
 pub enum TenantKeyError {
@@ -48,9 +55,24 @@ pub enum TenantKeyError {
     UnknownVersion(i32),
     #[fatal(
         code = "exception",
-        diagnostic = "The tenant's key is protected by a platform key other than the configured one."
+        diagnostic = "The tenant's key is protected by a platform key that is not configured."
     )]
     OtherPlatformKey,
+    #[fatal(
+        code = "exception",
+        diagnostic = "The tenant's key did not unwrap from the new platform key as it was."
+    )]
+    RewrapDiffers,
+}
+
+/// What [`TenantKeys::rewrap`] did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rewrapped {
+    /// Tenant keys now wrapped by the configured platform key.
+    pub rewrapped: u64,
+    /// Tenant keys that could not be. Each is logged, and stays wrapped as it
+    /// was.
+    pub failed: u64,
 }
 
 /// A value encrypted for a tenant, with the version of the tenant's key that
@@ -71,6 +93,8 @@ pub struct TenantKeys<Store> {
     store: Arc<Store>,
     /// `None` when no platform key is configured: every use then fails.
     wrapper: Option<Arc<dyn KeyWrapper>>,
+    /// The platform keys that were replaced: they unwrap what they wrapped.
+    retired_wrappers: Vec<Arc<dyn KeyWrapper>>,
     /// The key that encrypts for a tenant.
     active: Cache<TenantId, Arc<UnwrappedKey>>,
     /// The keys that decrypt, by version.
@@ -91,6 +115,7 @@ impl<Store: TenantKeyProvider + Send + Sync + 'static> TenantKeys<Store> {
         Self {
             store,
             wrapper,
+            retired_wrappers: Vec::new(),
             active: Cache::builder()
                 .max_capacity(UNWRAPPED_KEY_CAPACITY)
                 .time_to_live(UNWRAPPED_KEY_LIFETIME)
@@ -100,6 +125,14 @@ impl<Store: TenantKeyProvider + Send + Sync + 'static> TenantKeys<Store> {
                 .time_to_live(UNWRAPPED_KEY_LIFETIME)
                 .build(),
         }
+    }
+
+    /// Also unwraps the tenant keys that `retired_wrappers` wrapped: the
+    /// platform keys the configured one replaced.
+    #[must_use]
+    pub fn with_retired_wrappers(mut self, retired_wrappers: Vec<Arc<dyn KeyWrapper>>) -> Self {
+        self.retired_wrappers = retired_wrappers;
+        self
     }
 
     /// Encrypts `plaintext` under the active key of `tenant`, creating the
@@ -157,6 +190,17 @@ impl<Store: TenantKeyProvider + Send + Sync + 'static> TenantKeys<Store> {
 
     fn wrapper(&self) -> Result<&dyn KeyWrapper, TenantKeyError> {
         self.wrapper.as_deref().ok_or(TenantKeyError::NotConfigured)
+    }
+
+    /// The platform key `wrapped_by` names: the configured one, or one it
+    /// replaced.
+    fn unwrapper(&self, wrapped_by: &str) -> Result<&dyn KeyWrapper, TenantKeyError> {
+        let wrapper = self.wrapper()?;
+
+        std::iter::once(wrapper)
+            .chain(self.retired_wrappers.iter().map(AsRef::as_ref))
+            .find(|wrapper| wrapper.key_id() == wrapped_by)
+            .ok_or(TenantKeyError::OtherPlatformKey)
     }
 
     async fn load_active(
@@ -222,18 +266,14 @@ impl<Store: TenantKeyProvider + Send + Sync + 'static> TenantKeys<Store> {
         tenant: &TenantId,
         stored: TenantKey,
     ) -> Result<Arc<UnwrappedKey>, OperationOutcomeError> {
-        let wrapper = self.wrapper()?;
-
-        if stored.wrapped_by != wrapper.key_id() {
+        let wrapper = self.unwrapper(&stored.wrapped_by).inspect_err(|_| {
             tracing::error!(
                 tenant = %tenant,
                 version = stored.version,
                 wrapped_by = %stored.wrapped_by,
-                configured = %wrapper.key_id(),
-                "The tenant's key is wrapped by a platform key other than the configured one"
+                "The tenant's key is wrapped by a platform key that is not configured"
             );
-            return Err(TenantKeyError::OtherPlatformKey.into());
-        }
+        })?;
 
         let key = wrapper
             .unwrap_key(&stored.wrapped_key, tenant.as_ref())
@@ -289,6 +329,86 @@ impl<Store: TenantKeyProvider + TenantKeyRotation + Send + Sync + 'static> Tenan
             );
         }
         Ok(rotated.map(|new| new.version))
+    }
+}
+
+impl<Store: TenantKeyProvider + TenantKeyRotation + Send + Sync + 'static> TenantKeys<Store> {
+    /// Wraps every tenant key, of every tenant and active or retired, that
+    /// the configured platform key does not wrap, under it. A key is
+    /// unwrapped with the retired platform key that wrapped it. No secret is
+    /// touched: the tenant keys stay what they are.
+    ///
+    /// One key that cannot be wrapped again does not stop the others.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no platform key is configured, or when the tenant keys
+    /// cannot be read.
+    pub async fn rewrap(&self) -> Result<Rewrapped, OperationOutcomeError> {
+        let wrapper = self.wrapper()?;
+
+        let mut result = Rewrapped::default();
+        let mut after_tenant_and_version: Option<(String, i32)> = None;
+        loop {
+            let batch = self
+                .store
+                .tenant_keys_not_wrapped_by(
+                    wrapper.key_id(),
+                    after_tenant_and_version
+                        .as_ref()
+                        .map(|(tenant, version)| (tenant.as_str(), *version)),
+                    REWRAP_BATCH,
+                )
+                .await?;
+
+            for held in &batch {
+                match self.rewrap_key(wrapper, held).await {
+                    Ok(true) => result.rewrapped += 1,
+                    Ok(false) => {}
+                    Err(error) => {
+                        tracing::error!(
+                            tenant = %held.tenant,
+                            version = held.key.version,
+                            wrapped_by = %held.key.wrapped_by,
+                            ?error,
+                            "A tenant key could not be wrapped by the configured platform key"
+                        );
+                        result.failed += 1;
+                    }
+                }
+            }
+
+            match batch.into_iter().next_back() {
+                Some(last) => after_tenant_and_version = Some((last.tenant, last.key.version)),
+                None => return Ok(result),
+            }
+        }
+    }
+
+    /// Wraps `held` under `wrapper` and stores that in its place. `false`
+    /// when the stored key was wrapped again meanwhile.
+    async fn rewrap_key(
+        &self,
+        wrapper: &dyn KeyWrapper,
+        held: &OwnedTenantKey,
+    ) -> Result<bool, OperationOutcomeError> {
+        let tenant = TenantId::new(held.tenant.clone())?;
+
+        let key = self
+            .unwrapper(&held.key.wrapped_by)?
+            .unwrap_key(&held.key.wrapped_key, &held.tenant)
+            .await?;
+        let wrapped_key = wrapper.wrap_key(key.expose_bytes(), &held.tenant).await?;
+
+        // Unwrapped again before it replaces what is stored.
+        let read_back = wrapper.unwrap_key(&wrapped_key, &held.tenant).await?;
+        if read_back.expose_bytes() != key.expose_bytes() {
+            return Err(TenantKeyError::RewrapDiffers.into());
+        }
+
+        self.store
+            .rewrap_tenant_key(&tenant, &held.key, &wrapped_key, wrapper.key_id())
+            .await
     }
 }
 
@@ -692,9 +812,38 @@ pub(crate) mod tests {
                 .await
                 .unwrap_err(),
         ] {
-            assert!(format!("{error:?}").contains("other than the configured one"));
+            assert!(format!("{error:?}").contains("that is not configured"));
         }
         assert_eq!(store.versions(&acme).len(), 1);
+    }
+
+    /// The platform key was changed: the one it replaced still unwraps what
+    /// it wrapped, and a tenant's first key is wrapped by the new one.
+    #[tokio::test]
+    async fn a_key_wrapped_by_a_retired_platform_key_is_used() {
+        let store = Arc::new(MemoryStore::default());
+        let (acme, globex) = (tenant("acme"), tenant("globex"));
+        let result = tenant_keys(&store)
+            .encrypt(&acme, b"totp-secret", b"label")
+            .await
+            .unwrap();
+
+        let changed = TenantKeys::new(store.clone(), Some(wrapper("OTHER_PLATFORM_KEY")))
+            .with_retired_wrappers(vec![wrapper("PLATFORM_KEY")]);
+
+        assert_eq!(
+            changed
+                .decrypt(&acme, result.key_version, &result.encrypted, b"label")
+                .await
+                .unwrap(),
+            b"totp-secret"
+        );
+        let again = changed.encrypt(&acme, b"another", b"label").await.unwrap();
+        assert_eq!(again.key_version, result.key_version);
+        assert_eq!(store.versions(&acme)[0].wrapped_by, "PLATFORM_KEY");
+
+        changed.encrypt(&globex, b"theirs", b"label").await.unwrap();
+        assert_eq!(store.versions(&globex)[0].wrapped_by, "OTHER_PLATFORM_KEY");
     }
 
     /// A failure to load a key is not remembered: the next use tries again.

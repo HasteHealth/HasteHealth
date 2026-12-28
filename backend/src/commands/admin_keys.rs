@@ -12,9 +12,9 @@ use haste_server::{
     config::ServerConfig,
     services,
     tenant_key_rotation::{self, Moved, NewKey, SETTLED_AFTER},
-    tenant_keys::TenantKeys,
+    tenant_keys::{Rewrapped, TenantKeys},
 };
-use std::{sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 /// Manage the keys that encrypt tenants' secrets.
 #[derive(Subcommand, Debug)]
@@ -46,6 +46,10 @@ pub(crate) enum KeysCommands {
         #[arg(long)]
         no_wait: bool,
     },
+    /// Wrap every tenant key under the platform key `security.aes_key`
+    /// names. Run it after changing that setting, with the key it replaced
+    /// named in `security.retired_aes_keys`. No secret is touched.
+    Rewrap,
     /// List each tenant's key versions, with their dates, the platform key
     /// that wraps each and how many secrets each encrypts.
     Status {
@@ -210,6 +214,60 @@ async fn rotate(
     }
 }
 
+fn tenant_keys(count: u64) -> String {
+    match count {
+        1 => "1 tenant key".to_string(),
+        count => format!("{count} tenant keys"),
+    }
+}
+
+/// Wraps every tenant key under the configured platform key, and says what
+/// is still wrapped by another.
+async fn rewrap(
+    config: &Arc<ServerConfig>,
+    repo: Arc<PGConnection>,
+) -> Result<(), OperationOutcomeError> {
+    let keys = services::tenant_keys(config, &services::secret_provider(config)?, repo.clone());
+
+    let Rewrapped { rewrapped, failed } = keys.rewrap().await?;
+    let platform_key = config.security.aes_key.as_deref().unwrap_or_default();
+    println!(
+        "{} wrapped again, by the platform key '{platform_key}'.",
+        tenant_keys(rewrapped)
+    );
+
+    let mut others = BTreeMap::<String, u64>::new();
+    for key in repo.tenant_key_status(None).await? {
+        if key.wrapped_by != platform_key {
+            *others.entry(key.wrapped_by).or_default() += 1;
+        }
+    }
+    for (other, count) in &others {
+        println!(
+            "{} still wrapped by the platform key '{other}'.",
+            tenant_keys(*count)
+        );
+    }
+    if others.is_empty() {
+        println!(
+            "Every tenant key is wrapped by '{platform_key}'. Once every server runs with it, \
+             `security.retired_aes_keys` can be emptied."
+        );
+    }
+
+    if failed == 0 {
+        Ok(())
+    } else {
+        Err(OperationOutcomeError::error(
+            IssueType::exception(),
+            format!(
+                "{} could not be wrapped again and stay as they were. The log names each.",
+                tenant_keys(failed)
+            ),
+        ))
+    }
+}
+
 /// Runs the `admin keys` command group.
 pub(crate) async fn run(
     config: &Arc<ServerConfig>,
@@ -235,6 +293,7 @@ pub(crate) async fn run(
             };
             rotate(config, repo, tenant, new_key, *no_wait).await
         }
+        KeysCommands::Rewrap => rewrap(config, repo).await,
         KeysCommands::Status { tenant } => {
             let tenant = tenant.clone().map(TenantId::new).transpose()?;
             let keys = repo.tenant_key_status(tenant.as_ref()).await?;
