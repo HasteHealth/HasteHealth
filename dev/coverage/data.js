@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798433190361,
+  "lastUpdate": 1798483964835,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5820,6 +5820,36 @@ window.BENCHMARK_DATA = {
             "value": 58,
             "unit": "%",
             "extra": "51564 of 88878 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2fa54b33f5b742e530c5e7746e7458b61de0d8b6",
+          "message": "Middleware Client secret into table + extensions (#1805)",
+          "timestamp": "2026-12-28T12:36:55-06:00",
+          "tree_id": "aa69b906defab7d81a5639991d7768cc85103045",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/2fa54b33f5b742e530c5e7746e7458b61de0d8b6"
+        },
+        "date": 1798483962733,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.1,
+            "unit": "%",
+            "extra": "52182 of 89740 lines"
           }
         ]
       }
