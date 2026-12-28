@@ -183,6 +183,8 @@ An update is read against that:
 
 So a client read, changed and written back keeps its secret. A conditional update keeps the secret only when the resource it sends has its `id`. A secret is kept only from the client as it is now: a client created, or written again with the id of a deleted one, has no secret unless the write sends one, whatever `_secret` it sends.
 
+A secret that is replaced or removed, or whose client is deleted, is refused at the token endpoint at once. Sent as Basic authentication on the FHIR API, it can be accepted for up to five more minutes: the server reuses the token it issued for those credentials for that long.
+
 A PATCH applies to the resource as it is read: `add /secret` sets a new secret and `remove /_secret` removes it. There is no secret to `copy`, `move` or `test`.
 
 A client stored by a version of the server that kept its secret as written still authenticates with that secret, and its secret is hashed the next time the client is written. A server from before that change cannot check a hashed secret, so write clients only once the whole deployment is upgraded.
