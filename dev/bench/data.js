@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798394036104,
+  "lastUpdate": 1798494071445,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Criterion": [
@@ -20461,6 +20461,772 @@ window.BENCHMARK_DATA = {
             "name": "fhir-profiling::validate_vital_signs_200_categories",
             "value": 17574,
             "range": "± 58",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "RP",
+            "username": "confused-moniker",
+            "email": "ralph@haste.health"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "2fa54b33f5b742e530c5e7746e7458b61de0d8b6",
+          "message": "Middleware Client secret into table + extensions (#1805)",
+          "timestamp": "2026-12-28T18:36:55Z",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/2fa54b33f5b742e530c5e7746e7458b61de0d8b6"
+        },
+        "date": 1798494070335,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "fhir-model::datetime_parse/date year",
+            "value": 15,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/date month",
+            "value": 21,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/date day",
+            "value": 23,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/dateTime day",
+            "value": 24,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/dateTime full",
+            "value": 74,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/instant",
+            "value": 58,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/time",
+            "value": 118,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_render/date year",
+            "value": 21,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_render/dateTime day",
+            "value": 23,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_serialize/date year",
+            "value": 19,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_serialize/date day",
+            "value": 24,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_serialize/dateTime full",
+            "value": 35,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_serialize/20 dates",
+            "value": 557,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_serialize/instant",
+            "value": 31,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_serialize/Observation",
+            "value": 849,
+            "range": "± 4",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion/synthea_patient",
+            "value": 20492,
+            "range": "± 418",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion/observation",
+            "value": 41568,
+            "range": "± 269",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion/encounter",
+            "value": 27550,
+            "range": "± 181",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion_pruned/synthea_patient",
+            "value": 14543,
+            "range": "± 37",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion_pruned/observation",
+            "value": 18935,
+            "range": "± 51",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion_pruned/encounter",
+            "value": 7824,
+            "range": "± 41",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::es_index/bulk_lines/synthea_744",
+            "value": 14568560,
+            "range": "± 125840",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::own_parameters/synthea_744",
+            "value": 1640,
+            "range": "± 6",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/45",
+            "value": 13,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/45.123",
+            "value": 19,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/-0.000123",
+            "value": 20,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/123456789.5",
+            "value": 21,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/1e2",
+            "value": 15,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/1.5E-3",
+            "value": 19,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-terminology::expand_synthetic_1000",
+            "value": 296811,
+            "range": "± 2231",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-terminology::expand_synthetic_10000",
+            "value": 3387534,
+            "range": "± 14712",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::raw_json_complex_patient",
+            "value": 11524,
+            "range": "± 218",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::raw_json_complex_patient_serde",
+            "value": 6651,
+            "range": "± 30",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::raw_json_complex_patient_serde serialize",
+            "value": 2022,
+            "range": "± 17",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::hl7_general_patient_example_serde",
+            "value": 9574,
+            "range": "± 34",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::hl7_general_patient_example_serialize_serde",
+            "value": 2561,
+            "range": "± 13",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::complex_patient_serde deserialize",
+            "value": 6620,
+            "range": "± 25",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::complex_patient_serde serialize",
+            "value": 2020,
+            "range": "± 12",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::synthia_transaction_bundle_serde",
+            "value": 8586314,
+            "range": "± 26105",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::synthia_transaction_bundle_serde serialize",
+            "value": 1359004,
+            "range": "± 10451",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hl7v2::simple message",
+            "value": 20911,
+            "range": "± 137",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hl7v2::large message",
+            "value": 401776,
+            "range": "± 2522",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hl7v2::simple message round trip",
+            "value": 21893,
+            "range": "± 156",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hl7v2::simple message serialize",
+            "value": 1567,
+            "range": "± 8",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hl7v2::large message serialize",
+            "value": 31222,
+            "range": "± 340",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::path/4",
+            "value": 183,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::where_eq/4",
+            "value": 1603,
+            "range": "± 7",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::where_eq_value/4",
+            "value": 1651,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::exists_ne/4",
+            "value": 796,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::descendants/4",
+            "value": 3123,
+            "range": "± 10",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::select/4",
+            "value": 659,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::arith/4",
+            "value": 1161,
+            "range": "± 3",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::union/4",
+            "value": 679,
+            "range": "± 3",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::union_elements/4",
+            "value": 522,
+            "range": "± 4",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::distinct/4",
+            "value": 443,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::intersect/4",
+            "value": 674,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::equivalent/4",
+            "value": 870,
+            "range": "± 3",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::path/64",
+            "value": 183,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::where_eq/64",
+            "value": 24155,
+            "range": "± 100",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::where_eq_value/64",
+            "value": 24334,
+            "range": "± 93",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::exists_ne/64",
+            "value": 799,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::descendants/64",
+            "value": 6965,
+            "range": "± 33",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::select/64",
+            "value": 6716,
+            "range": "± 122",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::arith/64",
+            "value": 1166,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::union/64",
+            "value": 8070,
+            "range": "± 26",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::union_elements/64",
+            "value": 6841,
+            "range": "± 58",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::distinct/64",
+            "value": 7945,
+            "range": "± 29",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::intersect/64",
+            "value": 13597,
+            "range": "± 56",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::equivalent/64",
+            "value": 8185,
+            "range": "± 36",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::path/1024",
+            "value": 183,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::where_eq/1024",
+            "value": 360741,
+            "range": "± 818",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::where_eq_value/1024",
+            "value": 361782,
+            "range": "± 810",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::exists_ne/1024",
+            "value": 799,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::descendants/1024",
+            "value": 63342,
+            "range": "± 207",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::select/1024",
+            "value": 97936,
+            "range": "± 1000",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::arith/1024",
+            "value": 1164,
+            "range": "± 15",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::union/1024",
+            "value": 79572,
+            "range": "± 216",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::union_elements/1024",
+            "value": 80378,
+            "range": "± 324",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::distinct/1024",
+            "value": 80029,
+            "range": "± 318",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::intersect/1024",
+            "value": 169491,
+            "range": "± 884",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::equivalent/1024",
+            "value": 115263,
+            "range": "± 425",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::request/type name, R4's own",
+            "value": 8,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::request/type name, for a release",
+            "value": 4,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::request/type defined in the release",
+            "value": 0,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::request/own type to any",
+            "value": 0,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::request/body, R4's own",
+            "value": 1827,
+            "range": "± 10",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::request/body, through the release",
+            "value": 1871,
+            "range": "± 8",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/type, R4's own",
+            "value": 0,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/type, any release",
+            "value": 0,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/to JSON, R4's own",
+            "value": 507,
+            "range": "± 4",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/to JSON, any release",
+            "value": 506,
+            "range": "± 4",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/to JSON, any release, by the model's writer",
+            "value": 518,
+            "range": "± 4",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/into an entry, R4's own",
+            "value": 94,
+            "range": "± 8",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/into an entry, any release",
+            "value": 116,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/entry's resource, borrowed",
+            "value": 0,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::resource/entry's resource, moved out and back",
+            "value": 46,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::codes/an outcome of 3 issues",
+            "value": 708,
+            "range": "± 11",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::codes/a FHIR version",
+            "value": 78,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::codes/an issue type",
+            "value": 72,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/release_own/deserialize",
+            "value": 203632,
+            "range": "± 3044",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/release_own/serialize",
+            "value": 46272,
+            "range": "± 218",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/release_own/clone",
+            "value": 96794,
+            "range": "± 16505",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/release_own/drop",
+            "value": 39163,
+            "range": "± 2636",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/shared/deserialize",
+            "value": 154602,
+            "range": "± 1179",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/shared/serialize",
+            "value": 46890,
+            "range": "± 255",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/shared/clone",
+            "value": 95912,
+            "range": "± 16595",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::extension_values/shared/drop",
+            "value": 39925,
+            "range": "± 2497",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::validate_vital_signs_1_categories",
+            "value": 1010,
+            "range": "± 6",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::validate_vital_signs_50_categories",
+            "value": 5671,
+            "range": "± 20",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::validate_vital_signs_200_categories",
+            "value": 18340,
+            "range": "± 93",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::index_synthea_patient",
+            "value": 5965,
+            "range": "± 587",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::fp_performance_simple",
+            "value": 167,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::parser_test_performance",
+            "value": 1071,
+            "range": "± 11",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::parser_test_complex",
+            "value": 531,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::parser_test_simple",
+            "value": 110,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::corpus_us-core-7",
+            "value": 396593,
+            "range": "± 4212",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::corpus_carin-bb",
+            "value": 441205,
+            "range": "± 2023",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::reflect collect_references bundle",
+            "value": 1753467,
+            "range": "± 11948",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::reflect descendants bundle",
+            "value": 2057343,
+            "range": "± 10016",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/observation",
+            "value": 1094,
+            "range": "± 20",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/observation_traced",
+            "value": 3828,
+            "range": "± 228",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/patient",
+            "value": 4635,
+            "range": "± 10291",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/record",
+            "value": 2027972,
+            "range": "± 15249",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::compile",
+            "value": 1698175,
+            "range": "± 16174",
             "unit": "ns/iter"
           }
         ]
