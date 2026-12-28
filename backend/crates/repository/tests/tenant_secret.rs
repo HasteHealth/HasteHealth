@@ -16,7 +16,7 @@ use haste_repository::{
     tenant_key::TenantKeyProvider,
     tenant_secret::{TenantSecret, TenantSecretKind, TenantSecretProvider},
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, types::time::OffsetDateTime};
 
 use TenantSecretKind::{IdpClientSecret, MfaTotp};
 
@@ -176,6 +176,97 @@ async fn a_put_replaces_the_secret(pool: PgPool) -> sqlx::Result<()> {
             .fetch_one(&pool)
             .await?;
     assert!(set_recently);
+    Ok(())
+}
+
+/// `micros` since the Unix epoch.
+fn at(micros: i64) -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(micros) * 1000).unwrap()
+}
+
+/// A secret put with the time it was set is found by that time, to the
+/// microsecond, and by no other.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_secret_is_found_by_the_time_it_was_set(pool: PgPool) -> sqlx::Result<()> {
+    create_tenant(&pool, "acme").await?;
+    let repo = PGConnection::pool(pool.clone());
+    let set_at = 1_800_000_000_123_456;
+    let secret = encrypted(1, b"ciphertext");
+    repo.put_tenant_secret_set_at(
+        &tenant("acme"),
+        IdpClientSecret,
+        "idp-1",
+        &secret,
+        at(set_at),
+    )
+    .await
+    .unwrap();
+
+    let found = |micros| {
+        let repo = &repo;
+        async move {
+            repo.tenant_secret_set_at(&tenant("acme"), IdpClientSecret, "idp-1", at(micros))
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(found(set_at).await, Some(secret.clone()));
+    assert_eq!(found(set_at - 1).await, None);
+    assert_eq!(found(set_at + 1).await, None);
+    assert_eq!(
+        repo.tenant_secret(&tenant("acme"), IdpClientSecret, "idp-1")
+            .await
+            .unwrap(),
+        Some(secret)
+    );
+    Ok(())
+}
+
+/// A secret put again is the one set at the new time: the old time finds
+/// nothing, whether the new put names a time or not.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_put_replaces_the_time_a_secret_was_set(pool: PgPool) -> sqlx::Result<()> {
+    create_tenant(&pool, "acme").await?;
+    let repo = PGConnection::pool(pool.clone());
+    let (first, second) = (1_800_000_000_000_001, 1_800_000_000_000_002);
+    let put = |ciphertext: &'static [u8], micros| {
+        let repo = &repo;
+        async move {
+            repo.put_tenant_secret_set_at(
+                &tenant("acme"),
+                IdpClientSecret,
+                "idp-1",
+                &encrypted(1, ciphertext),
+                at(micros),
+            )
+            .await
+            .unwrap();
+        }
+    };
+    let found = |micros| {
+        let repo = &repo;
+        async move {
+            repo.tenant_secret_set_at(&tenant("acme"), IdpClientSecret, "idp-1", at(micros))
+                .await
+                .unwrap()
+        }
+    };
+
+    put(b"first", first).await;
+    put(b"second", second).await;
+    assert_eq!(found(first).await, None);
+    assert_eq!(found(second).await, Some(encrypted(1, b"second")));
+    assert_eq!(secret_count(&pool, "acme").await?, 1);
+
+    repo.put_tenant_secret(
+        &tenant("acme"),
+        IdpClientSecret,
+        "idp-1",
+        &encrypted(1, b"third"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(found(second).await, None);
     Ok(())
 }
 

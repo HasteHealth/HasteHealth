@@ -2,12 +2,13 @@
 //! `IdentityProvider.oidc.client.secret`. Neither is shown to a caller.
 //!
 //! A secret is shown [masked](mask): no value, and a `data-absent-reason` of
-//! `masked`, which says that one is set. Responses are masked. A client's
-//! secret is stored masked too, with the time it was set in the
-//! `secret-set-at` extension; its hash is in `client_secret_hash` (see
-//! [`crate::client_secret_hash`]) under the same time. An identity provider's
-//! secret is still stored as written, since the server sends it to the
-//! provider.
+//! `masked`, which says that one is set. Responses are masked. A secret is
+//! stored masked too, with the time it was set in the `secret-set-at`
+//! extension, and what the server keeps of it is stored under the same time:
+//! a client's as a hash in `client_secret_hash` (see
+//! [`crate::client_secret_hash`]), an identity provider's encrypted in
+//! `tenant_secret` (see [`crate::tenant_secret`]), since the server sends it
+//! to the provider.
 
 use haste_fhir_model::{
     AnyResourceType, Bundle, FHIRRelease, Resource,
@@ -70,10 +71,10 @@ pub fn set_at(element: &FHIRString) -> Option<i64> {
     })
 }
 
-/// How a client's secret set at `set_at` (microseconds since the Unix epoch)
-/// is stored: masked, and when it was set.
+/// How a secret set at `set_at` (microseconds since the Unix epoch) is stored
+/// in its resource: masked, and when it was set.
 #[must_use]
-pub fn stored_client_secret(set_at: i64) -> FHIRString {
+pub fn stored_secret(set_at: i64) -> FHIRString {
     FHIRString {
         extension: Some(vec![
             masked_mark(),
@@ -257,9 +258,9 @@ mod tests {
     }
 
     #[test]
-    fn a_stored_client_secret_says_when_it_was_set_to_the_microsecond() {
+    fn a_stored_secret_says_when_it_was_set_to_the_microsecond() {
         let set_at_micros = 1_765_800_000_123_456;
-        let element = stored_client_secret(set_at_micros);
+        let element = stored_secret(set_at_micros);
 
         assert!(is_masked(&element));
         assert_eq!(set_at(&element), Some(set_at_micros));
@@ -280,7 +281,7 @@ mod tests {
 
     #[test]
     fn a_secret_set_at_from_another_extension_is_not_read() {
-        let mut element = stored_client_secret(1);
+        let mut element = stored_secret(1);
         element.extension.as_mut().unwrap()[1].url = "https://example.org/set-at".to_string();
         assert_eq!(set_at(&element), None);
     }

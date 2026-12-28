@@ -18,6 +18,7 @@ use haste_repository::{
     tenant_key::TenantKeyProvider,
     tenant_secret::{TenantSecret, TenantSecretKind, TenantSecretProvider},
 };
+use sqlx::types::time::OffsetDateTime;
 
 /// Says that a label is one of this store, and not of something else that
 /// encrypts under a tenant's key.
@@ -156,6 +157,56 @@ where
             .await
     }
 
+    /// [`put`](Self::put), with `set_at` as the time the secret was set, to
+    /// the microsecond: the time in the `secret-set-at` marker of the
+    /// resource the secret belongs to.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the secret cannot be encrypted (see [`encrypt`]) or cannot
+    /// be stored.
+    pub async fn put_set_at(
+        &self,
+        tenant: &TenantId,
+        kind: TenantSecretKind,
+        owner: &str,
+        secret: &[u8],
+        set_at: OffsetDateTime,
+    ) -> Result<(), OperationOutcomeError> {
+        let encrypted = encrypt(self.tenant_keys, tenant, kind, owner, secret).await?;
+
+        self.secret_store
+            .put_tenant_secret_set_at(tenant, kind, owner, &encrypted, set_at)
+            .await
+    }
+
+    /// The `kind` secret of `owner` that was set at `set_at`: `None` when it
+    /// has none, or one set at another time.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the secret cannot be read, or when it does not decrypt (see
+    /// [`decrypt`]).
+    pub async fn get_set_at(
+        &self,
+        tenant: &TenantId,
+        kind: TenantSecretKind,
+        owner: &str,
+        set_at: OffsetDateTime,
+    ) -> Result<Option<Secret>, OperationOutcomeError> {
+        let stored = self
+            .secret_store
+            .tenant_secret_set_at(tenant, kind, owner, set_at)
+            .await?;
+        let Some(stored) = stored else {
+            return Ok(None);
+        };
+
+        decrypt(self.tenant_keys, tenant, kind, owner, stored)
+            .await
+            .map(Some)
+    }
+
     /// The `kind` secret of `owner`, or `None` when it has none.
     ///
     /// # Errors
@@ -210,6 +261,8 @@ mod tests {
     #[derive(Default)]
     struct MemorySecretStore {
         secrets: Mutex<HashMap<SecretId, TenantSecret>>,
+        /// When a secret stored with a time was set.
+        set_at: Mutex<HashMap<SecretId, OffsetDateTime>>,
     }
 
     impl MemorySecretStore {
@@ -249,6 +302,20 @@ mod tests {
             Ok(())
         }
 
+        async fn put_tenant_secret_set_at(
+            &self,
+            tenant: &TenantId,
+            kind: TenantSecretKind,
+            owner: &str,
+            secret: &TenantSecret,
+            set_at: OffsetDateTime,
+        ) -> Result<(), OperationOutcomeError> {
+            self.store(tenant, kind, owner, secret.clone());
+            let mut times = self.set_at.lock().unwrap();
+            times.insert(Self::id(tenant, kind, owner), set_at);
+            Ok(())
+        }
+
         async fn tenant_secret(
             &self,
             tenant: &TenantId,
@@ -257,6 +324,20 @@ mod tests {
         ) -> Result<Option<TenantSecret>, OperationOutcomeError> {
             let secrets = self.secrets.lock().unwrap();
             Ok(secrets.get(&Self::id(tenant, kind, owner)).cloned())
+        }
+
+        async fn tenant_secret_set_at(
+            &self,
+            tenant: &TenantId,
+            kind: TenantSecretKind,
+            owner: &str,
+            set_at: OffsetDateTime,
+        ) -> Result<Option<TenantSecret>, OperationOutcomeError> {
+            let id = Self::id(tenant, kind, owner);
+            if self.set_at.lock().unwrap().get(&id) != Some(&set_at) {
+                return Ok(None);
+            }
+            Ok(self.secrets.lock().unwrap().get(&id).cloned())
         }
 
         async fn delete_tenant_secret(

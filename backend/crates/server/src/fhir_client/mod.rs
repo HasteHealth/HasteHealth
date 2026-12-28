@@ -5,6 +5,7 @@ use crate::{
         middleware::{Handler, Output, Pipeline},
         utilities::request_to_resource_type,
     },
+    tenant_keys::TenantKeys,
 };
 use derivative::Derivative;
 use haste_access_control::request_reflection::Channel;
@@ -326,6 +327,9 @@ pub struct ClientState<B: Backend> {
     policy_cache: Arc<ServerPolicyCache<B::Repo, B::Search>>,
     /// What the de-identification policies in use compile to, shared likewise.
     compiled_policies: Arc<CompiledPolicies>,
+    /// Encryption under each tenant's own key, shared likewise. It keeps the
+    /// repository it was built with, also inside a transaction.
+    tenant_keys: Arc<TenantKeys<B::Repo>>,
 }
 
 impl<B: Backend> ClientState<B> {
@@ -341,6 +345,7 @@ impl<B: Backend> ClientState<B> {
             binary_storage: self.binary_storage.clone(),
             policy_cache: self.policy_cache.clone(),
             compiled_policies: self.compiled_policies.clone(),
+            tenant_keys: self.tenant_keys.clone(),
         }
     }
 }
@@ -527,6 +532,7 @@ pub struct ServerClientConfig<
     pub binary_storage: Option<Arc<dyn DocumentStorage>>,
     pub policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
     pub compiled_policies: Arc<CompiledPolicies>,
+    pub tenant_keys: Arc<TenantKeys<Repo>>,
 }
 
 impl<
@@ -543,6 +549,7 @@ impl<
         deno_pool: Arc<DenoPool>,
         policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
         compiled_policies: Arc<CompiledPolicies>,
+        tenant_keys: Arc<TenantKeys<Repo>>,
     ) -> Self {
         ServerClientConfig {
             repo,
@@ -554,6 +561,7 @@ impl<
             binary_storage: None,
             policy_cache,
             compiled_policies,
+            tenant_keys,
         }
     }
 
@@ -665,6 +673,7 @@ impl<
                 binary_storage: config.binary_storage,
                 policy_cache: config.policy_cache,
                 compiled_policies: config.compiled_policies,
+                tenant_keys: config.tenant_keys,
             },
             pipeline: Pipeline::new(
                 vec![

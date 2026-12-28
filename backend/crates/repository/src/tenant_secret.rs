@@ -11,6 +11,7 @@
 
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
+use sqlx::types::time::OffsetDateTime;
 
 /// What a secret is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -55,12 +56,36 @@ pub trait TenantSecretProvider {
         secret: &TenantSecret,
     ) -> impl std::future::Future<Output = Result<(), OperationOutcomeError>> + Send;
 
+    /// [`put_tenant_secret`](Self::put_tenant_secret), with `set_at` as the
+    /// time the secret was set. It is kept to the microsecond: the caller
+    /// writes the same time into the `secret-set-at` marker of the resource
+    /// the secret belongs to, and the secret counts only for a resource whose
+    /// marker matches it.
+    fn put_tenant_secret_set_at(
+        &self,
+        tenant: &TenantId,
+        kind: TenantSecretKind,
+        owner: &str,
+        secret: &TenantSecret,
+        set_at: OffsetDateTime,
+    ) -> impl std::future::Future<Output = Result<(), OperationOutcomeError>> + Send;
+
     /// The `kind` secret of `owner`, or `None` when it has none.
     fn tenant_secret(
         &self,
         tenant: &TenantId,
         kind: TenantSecretKind,
         owner: &str,
+    ) -> impl std::future::Future<Output = Result<Option<TenantSecret>, OperationOutcomeError>> + Send;
+
+    /// The `kind` secret of `owner` that was set at `set_at`, to the
+    /// microsecond: `None` when it has none, or one set at another time.
+    fn tenant_secret_set_at(
+        &self,
+        tenant: &TenantId,
+        kind: TenantSecretKind,
+        owner: &str,
+        set_at: OffsetDateTime,
     ) -> impl std::future::Future<Output = Result<Option<TenantSecret>, OperationOutcomeError>> + Send;
 
     /// Removes the `kind` secret of `owner`. `false` when it had none.

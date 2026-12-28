@@ -1,10 +1,14 @@
 // A ClientApplication's secret: stored as a hash, never shown, and good only
-// for the client it was set on. An IdentityProvider's secret is never shown
-// either. Each test writes or deletes a client the ways
+// for the client it was set on. Each test writes or deletes a client the ways
 // a FHIR API caller can, then checks which secrets still authenticate it: at
 // the token endpoint, and through Basic auth, which caches the token it mints.
 // A client deleted, and one written again with the same id, never takes the
 // old secret, however it is deleted and whatever the new write sends back.
+//
+// An IdentityProvider's secret: stored encrypted outside the resource, never
+// shown, found by no search parameter, and sent only to the provider it was
+// set on. The suite stands in for the provider: it starts a federated login
+// and reads the secret the server sends to the provider's token endpoint.
 //
 // Run against a running server (test_e2e_base.yml), as the admin client the
 // workflow creates. Every client the suite writes has an id of its own, and
@@ -15,6 +19,7 @@
 //      TENANT (my-health), PROJECT (system), HASTE_API_URI (http://localhost:3000)
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -222,29 +227,206 @@ describe("A deleted client's secret", () => {
 });
 
 describe("An identity provider's secret", () => {
-  test("is shown masked", async () => {
-    const id = newId("idp", "IdentityProvider");
-    const { status, body: stored } = await fhir("PUT", `IdentityProvider/${id}`, {
+  // The provider's token endpoint: it keeps the form of each token request
+  // under the request's `code`, and refuses the request.
+  const tokenRequests = new Map();
+  const provider = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      const form = new URLSearchParams(body);
+      tokenRequests.set(form.get("code"), form);
+      response.writeHead(400, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ error: "invalid_grant" }));
+    });
+  });
+  let providerUrl;
+  // A project of the suite's own: a login is federated only to the providers
+  // its project lists.
+  let project;
+
+  before(async () => {
+    await new Promise((resolve) => provider.listen(0, "127.0.0.1", resolve));
+    providerUrl = `http://127.0.0.1:${provider.address().port}`;
+
+    const { status, body } = await fhir("POST", "Project", {
+      resourceType: "Project",
+      name: "Client secrets test project",
+      fhirVersion: "r4",
+    });
+    assert.equal(status, 201, JSON.stringify(body));
+    project = body;
+    written.push(["Project", project.id]);
+  });
+
+  after(async () => {
+    // The server keeps its connection to the provider open.
+    provider.closeAllConnections();
+    await new Promise((resolve) => provider.close(resolve));
+  });
+
+  function identityProvider(id, secret) {
+    return {
       resourceType: "IdentityProvider",
       id,
       name: "Client secrets test provider",
       status: "active",
       accessType: "oidc",
       oidc: {
-        authorization_endpoint: "https://idp.example/authorize",
-        token_endpoint: "https://idp.example/token",
-        client: { clientId: `client-${id}`, secret: `secret-${id}` },
+        authorization_endpoint: `${providerUrl}/authorize`,
+        token_endpoint: `${providerUrl}/token`,
+        jwks_uri: `${providerUrl}/jwks`,
+        client: { clientId: `client-${id}`, ...(secret === undefined ? {} : { secret }) },
       },
+    };
+  }
+
+  async function putProvider(id, resource) {
+    const response = await fhir("PUT", `IdentityProvider/${id}`, resource);
+    assert.ok([200, 201].includes(response.status), JSON.stringify(response.body));
+    return response;
+  }
+
+  // Lists provider `id` in the project, so a login there can be federated to it.
+  async function listed(id) {
+    const { status, body } = await fhir("PUT", `Project/${project.id}`, {
+      ...asRead(project),
+      identityProvider: [...(project.identityProvider ?? []), { reference: `IdentityProvider/${id}` }],
     });
-    assert.ok([200, 201].includes(status), JSON.stringify(stored));
+    assert.equal(status, 200, JSON.stringify(body));
+    project = body;
+  }
+
+  // The client secret the server sends to provider `id`: starts a federated
+  // login, comes back from the provider with a code, and reads the token
+  // request the server then makes. `undefined` when it sends none.
+  async function sentSecret(id) {
+    const oidc = `${HASTE_API_URI}/w/${TENANT}/${project.id}/api/v1/oidc`;
+    const authorize = new URLSearchParams({
+      // The admin app: a client of every project.
+      client_id: "admin-app",
+      response_type: "code",
+      state: "state",
+      code_challenge: "challenge",
+      code_challenge_method: "S256",
+    });
+    const initiated = await fetch(`${oidc}/federated/${id}/initiate?${authorize}`, { redirect: "manual" });
+    const location = initiated.headers.get("location");
+    assert.ok(location?.startsWith(`${providerUrl}/authorize`), `${initiated.status}: ${await initiated.text()}`);
+    const toProvider = new URL(location).searchParams;
+
+    const code = randomBytes(8).toString("hex");
+    const callback = new URL(toProvider.get("redirect_uri"));
+    callback.searchParams.set("code", code);
+    callback.searchParams.set("state", toProvider.get("state"));
+    const cookie = initiated.headers
+      .getSetCookie()
+      .map((set) => set.split(";")[0])
+      .join("; ");
+    await fetch(callback, { redirect: "manual", headers: { Cookie: cookie } });
+
+    const tokenRequest = tokenRequests.get(code);
+    assert.ok(tokenRequest, "the server made no token request");
+    assert.equal(tokenRequest.get("client_id"), `client-${id}`);
+    return tokenRequest.get("client_secret") ?? undefined;
+  }
+
+  test("is stored outside the provider and shown only as set, and when", async () => {
+    const id = newId("idp-shown", "IdentityProvider");
+    const { body: stored } = await putProvider(id, identityProvider(id, "first-secret"));
+
+    const reads = [
+      stored,
+      (await fhir("GET", `IdentityProvider/${id}`)).body,
+      (await fhir("GET", `IdentityProvider/${id}/_history/${stored.meta.versionId}`)).body,
+      ...(await fhir("GET", `IdentityProvider/${id}/_history`)).body.entry.map((e) => e.resource),
+    ];
+    for (const read of reads) {
+      assert.equal(read.oidc.client.secret, undefined, JSON.stringify(read));
+      assert.ok(isMasked(read.oidc.client._secret), JSON.stringify(read));
+      assert.ok(setAt(read.oidc.client._secret), JSON.stringify(read));
+    }
+    assert.ok(!JSON.stringify(reads).includes("first-secret"));
+  });
+
+  test("is sent to its provider: kept when written back as read, replaced, and removed", async () => {
+    const id = newId("idp-sent", "IdentityProvider");
+    await putProvider(id, identityProvider(id, "first-secret"));
+    await listed(id);
+    assert.equal(await sentSecret(id), "first-secret");
 
     const { body: read } = await fhir("GET", `IdentityProvider/${id}`);
-    for (const shown of [stored, read]) {
-      assert.equal(shown.oidc.client.secret, undefined, JSON.stringify(shown));
-      assert.ok(isMasked(shown.oidc.client._secret), JSON.stringify(shown));
+    const { body: renamed } = await putProvider(id, { ...asRead(read), name: "Renamed" });
+    assert.equal(setAt(renamed.oidc.client._secret), setAt(read.oidc.client._secret));
+    assert.equal(await sentSecret(id), "first-secret");
+
+    const { body: replaced } = await putProvider(id, identityProvider(id, "second-secret"));
+    assert.notEqual(setAt(replaced.oidc.client._secret), setAt(read.oidc.client._secret));
+    assert.equal(await sentSecret(id), "second-secret");
+
+    const { body: removed } = await putProvider(id, identityProvider(id));
+    assert.equal(removed.oidc.client._secret, undefined);
+    assert.equal(await sentSecret(id), undefined);
+  });
+
+  test("is not sent for a provider written again with a deleted provider's id", async () => {
+    const id = newId("idp-deleted", "IdentityProvider");
+    await putProvider(id, identityProvider(id, "deleted-secret"));
+    await listed(id);
+    const { body: read } = await fhir("GET", `IdentityProvider/${id}`);
+    assert.equal(await sentSecret(id), "deleted-secret");
+
+    assert.equal((await fhir("DELETE", `IdentityProvider/${id}`)).status, 200);
+    // Sent back as it was read: the masked secret and when it was set.
+    const { body: again } = await putProvider(id, asRead(read));
+
+    assert.equal(again.oidc.client._secret, undefined, JSON.stringify(again));
+    assert.equal(await sentSecret(id), undefined);
+  });
+
+  test("is found by no search parameter", async () => {
+    // Two parameters of the project's own: one on the secret, and one on the
+    // client id beside it, which shows when the provider is indexed.
+    const parameter = (name, expression) => ({
+      resourceType: "SearchParameter",
+      id: newId(name, "SearchParameter"),
+      url: `https://example.org/SearchParameter/${name}`,
+      name,
+      status: "active",
+      description: "Client secrets test parameter",
+      code: name,
+      base: ["IdentityProvider"],
+      type: "token",
+      expression,
+    });
+    const bySecret = parameter(`idp-secret-${randomBytes(4).toString("hex")}`, "IdentityProvider.oidc.client.secret");
+    const byClient = parameter(`idp-client-${randomBytes(4).toString("hex")}`, "IdentityProvider.oidc.client.clientId");
+    for (const searchParameter of [bySecret, byClient]) {
+      const { status, body } = await fhir("PUT", `SearchParameter/${searchParameter.id}`, searchParameter);
+      assert.ok([200, 201].includes(status), JSON.stringify(body));
     }
+    await until(async () => (await fhir("GET", `IdentityProvider?${byClient.code}=none`)).status === 200);
+
+    const id = newId("idp-searched", "IdentityProvider");
+    const secret = `secret-${id}`;
+    await putProvider(id, identityProvider(id, secret));
+
+    const found = async (code, value) =>
+      ((await fhir("GET", `IdentityProvider?${code}=${value}`)).body.entry ?? []).map(
+        (entry) => entry.resource.id,
+      );
+    await until(async () => (await found(byClient.code, `client-${id}`)).includes(id));
+    assert.deepEqual(await found(bySecret.code, secret), []);
   });
 });
+
+// Waits up to a minute for `condition`.
+async function until(condition) {
+  for (const deadline = Date.now() + 60_000; Date.now() < deadline; await sleep(200)) {
+    if (await condition()) return;
+  }
+  throw new Error("timed out");
+}
 
 function newId(name, resourceType = "ClientApplication") {
   const id = `client-secrets-${name}-${randomBytes(4).toString("hex")}`;

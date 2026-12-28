@@ -242,7 +242,7 @@ mod tests {
         let repo = repo(pool).await?;
         let set_at = now();
         put(&repo, "s3cret", set_at).await;
-        let stored = client(Some(secret_elements::stored_client_secret(set_at)));
+        let stored = client(Some(secret_elements::stored_secret(set_at)));
 
         assert!(has_secret(&stored));
         assert!(authenticates(&repo, &stored, "s3cret").await);
@@ -274,8 +274,8 @@ mod tests {
         // time, while the old hash is still there.
         for stored in [
             client(None),
-            client(Some(secret_elements::stored_client_secret(first + 1))),
-            client(Some(secret_elements::stored_client_secret(first - 1))),
+            client(Some(secret_elements::stored_secret(first + 1))),
+            client(Some(secret_elements::stored_secret(first - 1))),
         ] {
             assert!(!authenticates(&repo, &stored, "old").await);
         }
@@ -283,8 +283,8 @@ mod tests {
         // The secret is replaced: the old marker no longer names a hash, and
         // the new one names only the new secret.
         put(&repo, "new", first + 10).await;
-        let old_marker = client(Some(secret_elements::stored_client_secret(first)));
-        let new_marker = client(Some(secret_elements::stored_client_secret(first + 10)));
+        let old_marker = client(Some(secret_elements::stored_secret(first)));
+        let new_marker = client(Some(secret_elements::stored_secret(first + 10)));
         assert!(!authenticates(&repo, &old_marker, "old").await);
         assert!(!authenticates(&repo, &old_marker, "new").await);
         assert!(!authenticates(&repo, &new_marker, "old").await);

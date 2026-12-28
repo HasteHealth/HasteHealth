@@ -518,6 +518,7 @@ async fn delete_each<B: Backend>(
             state.deno_pool.clone(),
             state.policy_cache.clone(),
             state.compiled_policies.clone(),
+            state.tenant_keys.clone(),
         )
         .with_audit_repo(state.audit_repo.clone())
         .with_binary_storage(state.binary_storage.clone()),
@@ -988,6 +989,7 @@ impl<B: Backend> Handler<B> for Storage {
                                 state.deno_pool.clone(),
                                 state.policy_cache.clone(),
                                 state.compiled_policies.clone(),
+                                state.tenant_keys.clone(),
                             )
                             .with_audit_repo(state.audit_repo.clone())
                             .with_binary_storage(state.binary_storage.clone()),
@@ -1031,6 +1033,7 @@ impl<B: Backend> Handler<B> for Storage {
                             state.deno_pool.clone(),
                             state.policy_cache.clone(),
                             state.compiled_policies.clone(),
+                            state.tenant_keys.clone(),
                         )
                         .with_audit_repo(state.audit_repo.clone())
                         .with_binary_storage(state.binary_storage.clone()),

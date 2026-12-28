@@ -9,5 +9,6 @@ pub mod invitations;
 pub mod mfa;
 pub mod middleware;
 pub mod oidc;
+pub mod provider_secret;
 pub mod session;
 pub mod tenant;

@@ -122,6 +122,7 @@ impl<
                         self.fhir_client.deno_pool(),
                         self.fhir_client.policy_cache(),
                         self.fhir_client.compiled_policies(),
+                        self.tenant_keys.clone(),
                     )
                     .with_binary_storage(self.binary_storage.clone()),
                 )),
@@ -248,6 +249,9 @@ async fn build_services(
         config.access_control.policy_cache_lifetime(),
     ));
 
+    let secret_provider = secret_provider(&config)?;
+    let tenant_keys = tenant_keys(&config, &secret_provider, pool.clone());
+
     let fhir_client = Arc::new(FHIRServerClient::new(
         ServerClientConfig::new(
             pool.clone(),
@@ -259,6 +263,7 @@ async fn build_services(
             Arc::new(CompiledPolicies::new(
                 config.deidentify.policy_cache_lifetime(),
             )),
+            tenant_keys.clone(),
         )
         .with_audit_repo(if config.monitoring.audit_enabled {
             Some(pool.clone())
@@ -268,13 +273,11 @@ async fn build_services(
         .with_binary_storage(binary_storage.clone()),
     ));
 
-    let secret_provider = secret_provider(&config)?;
-
     let shared_state = Arc::new(ServerState {
         config: config.clone(),
         binary_storage,
         rate_limit: pool.clone(),
-        tenant_keys: tenant_keys(&config, &secret_provider, pool.clone()),
+        tenant_keys,
         repo: pool,
         terminology,
         search: search_engine,
