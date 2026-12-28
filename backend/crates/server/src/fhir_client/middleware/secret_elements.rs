@@ -19,14 +19,17 @@
 //! it sends back, so a new client never takes up a secret an earlier client
 //! of the same id had.
 //!
-//! A client's new secret is hashed into `client_secret_hash` and the client
-//! keeps only the marker of when it was set. Its hash is written, kept or
-//! deleted in the same transaction as the client, after storage, which is
-//! when a new client has its id. Deleting a client deletes its hash. Even a
-//! hash left behind is never used: it counts only for a client whose marker
-//! names it (see [`crate::auth_n::client_secret`]).
+//! A new secret leaves its resource, which keeps only the marker of when it
+//! was set. A client's is hashed into `client_secret_hash`; an identity
+//! provider's is encrypted under its tenant's key into `tenant_secret`. What
+//! is stored for a secret is written, kept or deleted in the same transaction
+//! as its resource, after storage, which is when a new resource has its id.
+//! Deleting the resource deletes it. Even one left behind is never used: it
+//! counts only for a resource whose marker names it (see
+//! [`crate::auth_n::client_secret`] and [`crate::auth_n::provider_secret`]).
 //!
-//! An identity provider's secret is still stored as written.
+//! A resource last written before its secret left it holds the secret itself
+//! until it is written again.
 //!
 //! A patch is applied to the masked resource: it changes what the caller can
 //! read, and cannot copy or test what they cannot.
@@ -38,21 +41,21 @@ use crate::{
         middleware::{Backend, Middleware, Next, Output, storage::patch_resource},
     },
     services::TransactionError,
+    tenant_secrets::TenantSecrets,
 };
+use haste_encryption::Secret;
 use haste_fhir_client::request::{
     DeleteRequest, DeleteResponse, FHIRPatchResponse, FHIRRequest, FHIRResponse,
     FHIRUpdateInstanceRequest, HistoryResponse, InvokeResponse, SearchResponse, UpdateRequest,
 };
-use haste_fhir_model::{
-    AnyResourceType, Resource, shared::generated::resources::ClientApplication,
-    terminology::IssueType,
-};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::ResourceId;
 use haste_repository::{
     client_secret_hash::ClientSecretHashProvider,
     fhir::FHIRRepository,
     secret_elements::{self, mask, mask_bundle},
+    tenant_secret::{TenantSecretKind, TenantSecretProvider},
 };
 use std::sync::Arc;
 
@@ -65,13 +68,18 @@ fn holds_secret(resource_type: AnyResourceType) -> bool {
     )
 }
 
-/// What a client's write does to its hash, once storage has written it.
-enum HashWrite {
-    /// A new secret: its hash, under the time in the client's marker.
-    Put { hash: String, set_at: i64 },
-    /// The client kept its secret, and its hash stays.
+/// What a write does to what is stored for its resource's secret, once
+/// storage has written the resource.
+enum SecretWrite {
+    /// A client's new secret: its hash, under the time in the client's
+    /// marker.
+    PutHash { hash: String, set_at: i64 },
+    /// An identity provider's new secret, encrypted once the provider has its
+    /// id, under the time in the provider's marker.
+    PutEncrypted { secret: Secret, set_at: i64 },
+    /// The resource kept its secret, and what is stored for it stays.
     Keep,
-    /// The client has no secret: whatever hash its id has goes.
+    /// The resource has no secret: whatever is stored for its id goes.
     Delete,
 }
 
@@ -124,24 +132,32 @@ async fn replaced<B: Backend>(
     live(state, ctx, &written.resource_type(), id).await
 }
 
-/// A client's secret as it is to be stored, and what that does to its hash.
-async fn store_client_secret(
-    written: &mut ClientApplication,
+/// Gives `written`, a client or an identity provider, its secret as it is
+/// stored: the marker of the secret it sends, the marker it keeps from
+/// `replaced` when it sends the masked secret back, or none. Says what that
+/// does to what is stored for the secret.
+async fn store_secret(
+    written: &mut Resource,
     replaced: Option<&Resource>,
-) -> Result<HashWrite, OperationOutcomeError> {
+) -> Result<SecretWrite, OperationOutcomeError> {
+    let is_client = written.resource_type() == AnyResourceType::ClientApplication;
+    // An identity provider without `oidc` has nowhere to hold a secret.
+    let Some(slot) = secret_elements::secret_mut(written) else {
+        return Ok(SecretWrite::Delete);
+    };
+
     // The secret the write sends, the one it keeps, or none.
-    let secret = match written.secret.as_deref() {
+    let secret = match slot.as_deref() {
         Some(element) if element.value.is_some() => element.value.clone(),
         Some(element) if secret_elements::is_masked(element) => {
-            let kept = replaced.and_then(secret_elements::secret).cloned();
-            match kept {
-                // Its hash is stored: the marker that names it stays.
-                Some(kept) if secret_elements::set_at(&kept).is_some() => {
-                    written.secret = Some(Box::new(kept));
-                    return Ok(HashWrite::Keep);
+            match replaced.and_then(secret_elements::secret) {
+                // What is stored for it stays, and the marker that names it.
+                Some(kept) if secret_elements::set_at(kept).is_some() => {
+                    *slot = Some(Box::new(kept.clone()));
+                    return Ok(SecretWrite::Keep);
                 }
-                // A secret stored before hashing is hashed now.
-                Some(kept) => kept.value.filter(|secret| !secret.is_empty()),
+                // A secret still in its resource leaves it now.
+                Some(kept) => kept.value.clone().filter(|secret| !secret.is_empty()),
                 None => None,
             }
         }
@@ -150,65 +166,45 @@ async fn store_client_secret(
     };
 
     let Some(secret) = secret else {
-        written.secret = None;
-        return Ok(HashWrite::Delete);
+        *slot = None;
+        return Ok(SecretWrite::Delete);
     };
 
-    let hash = client_secret::hash(secret).await?;
     let set_at = client_secret::now();
-    written.secret = Some(Box::new(secret_elements::stored_client_secret(set_at)));
-    Ok(HashWrite::Put { hash, set_at })
-}
-
-/// An identity provider's secret as it is to be stored: the one it sends, as
-/// sent, or the one it keeps.
-fn store_provider_secret(written: &mut Resource, replaced: Option<&Resource>) {
-    let keeps = keeps_secret(written);
-    let Some(slot) = secret_elements::secret_mut(written) else {
-        return;
-    };
-
-    if keeps {
-        *slot = replaced
-            .and_then(secret_elements::secret)
-            .filter(|kept| kept.value.is_some())
-            .cloned()
-            .map(Box::new);
-    }
-}
-
-/// Gives `written` the secret to store, keeping the one of `replaced` when it
-/// sends the masked secret back. For a client, says what becomes of its hash.
-async fn store_secret(
-    written: &mut Resource,
-    replaced: Option<&Resource>,
-) -> Result<Option<HashWrite>, OperationOutcomeError> {
-    if let Some(client) = written.as_version_agnostic_mut::<ClientApplication>() {
-        return store_client_secret(client, replaced).await.map(Some);
-    }
-    store_provider_secret(written, replaced);
-    Ok(None)
+    *slot = Some(Box::new(secret_elements::stored_secret(set_at)));
+    Ok(if is_client {
+        SecretWrite::PutHash {
+            hash: client_secret::hash(secret).await?,
+            set_at,
+        }
+    } else {
+        SecretWrite::PutEncrypted {
+            secret: Secret::new(secret.into_bytes()),
+            set_at,
+        }
+    })
 }
 
 /// `request`, a write of a resource that holds a secret, made ready to store:
 /// a patch is applied to what the caller was shown and becomes an update.
-/// Returns it with what becomes of a client's hash, and whether it was a patch.
+/// Returns it with what becomes of what is stored for its secret, and whether
+/// it was a patch.
 async fn prepare<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
     request: FHIRRequest,
-) -> Result<(FHIRRequest, Option<HashWrite>, bool), OperationOutcomeError> {
+) -> Result<(FHIRRequest, Option<SecretWrite>, bool), OperationOutcomeError> {
     match request {
         FHIRRequest::Create(mut create) => {
             let write = store_secret(&mut create.resource, None).await?;
-            Ok((FHIRRequest::Create(create), write, false))
+            Ok((FHIRRequest::Create(create), Some(write), false))
         }
         FHIRRequest::Update(UpdateRequest::Instance(mut update)) => {
             let replaced = replaced(state, ctx, &update.resource, Some(&update.id)).await?;
             let write = store_secret(&mut update.resource, replaced.as_ref()).await?;
             Ok((
                 FHIRRequest::Update(UpdateRequest::Instance(update)),
-                write,
+                Some(write),
                 false,
             ))
         }
@@ -218,7 +214,7 @@ async fn prepare<B: Backend>(
             let write = store_secret(&mut update.resource, replaced.as_ref()).await?;
             Ok((
                 FHIRRequest::Update(UpdateRequest::Conditional(update)),
-                write,
+                Some(write),
                 false,
             ))
         }
@@ -237,7 +233,7 @@ async fn prepare<B: Backend>(
                     id: patch.id,
                     resource,
                 })),
-                write,
+                Some(write),
                 true,
             ))
         }
@@ -245,31 +241,58 @@ async fn prepare<B: Backend>(
     }
 }
 
-/// The id of the client a write stored.
-fn stored_id(response: &FHIRResponse) -> Option<&str> {
+/// The resource a write stored.
+fn stored(response: &FHIRResponse) -> Option<&Resource> {
     match response {
-        FHIRResponse::Create(create) => create.resource.id().as_deref(),
-        FHIRResponse::Update(update) => update.resource.id().as_deref(),
+        FHIRResponse::Create(create) => Some(&create.resource),
+        FHIRResponse::Update(update) => Some(&update.resource),
         _ => None,
     }
 }
 
-/// Writes, keeps or deletes the hash of the client `response` stored.
-async fn write_hash<B: Backend>(
+/// Deletes what is stored for the secret of the `resource_type` that `id`
+/// names. An identity provider is written only in the system project, so its
+/// id names it in its tenant.
+async fn delete_stored<B: Backend>(
+    state: &ClientState<B>,
+    ctx: &ServerCTX<B>,
+    resource_type: AnyResourceType,
+    id: &str,
+) -> Result<(), OperationOutcomeError> {
+    match resource_type {
+        AnyResourceType::ClientApplication => state
+            .repo
+            .delete_client_secret_hash(&ctx.tenant, &ctx.project, id)
+            .await
+            .map(|_| ()),
+        AnyResourceType::IdentityProvider => state
+            .repo
+            .delete_tenant_secret(&ctx.tenant, TenantSecretKind::IdpClientSecret, id)
+            .await
+            .map(|_| ()),
+        _ => Ok(()),
+    }
+}
+
+/// Writes, keeps or deletes what is stored for the secret of the resource
+/// `response` stored.
+async fn write_stored<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
     response: &FHIRResponse,
-    write: HashWrite,
+    write: SecretWrite,
 ) -> Result<(), OperationOutcomeError> {
-    let id = stored_id(response).ok_or_else(|| {
-        OperationOutcomeError::fatal(
+    let resource = stored(response);
+    let Some((resource, id)) = resource.zip(resource.and_then(|stored| stored.id().as_deref()))
+    else {
+        return Err(OperationOutcomeError::fatal(
             IssueType::exception(),
-            "A ClientApplication was written without an id.".to_string(),
-        )
-    })?;
+            "A resource that holds a secret was written without an id.".to_string(),
+        ));
+    };
 
     match write {
-        HashWrite::Put { hash, set_at } => {
+        SecretWrite::PutHash { hash, set_at } => {
             state
                 .repo
                 .put_client_secret_hash(
@@ -281,44 +304,48 @@ async fn write_hash<B: Backend>(
                 )
                 .await
         }
-        HashWrite::Keep => Ok(()),
-        HashWrite::Delete => state
-            .repo
-            .delete_client_secret_hash(&ctx.tenant, &ctx.project, id)
-            .await
-            .map(|_| ()),
+        // Encrypted here and not before storage: the secret is bound to its
+        // provider's id, which a create has only now.
+        SecretWrite::PutEncrypted { secret, set_at } => {
+            TenantSecrets::new(&state.tenant_keys, state.repo.as_ref())
+                .put(
+                    &ctx.tenant,
+                    TenantSecretKind::IdpClientSecret,
+                    id,
+                    secret.expose_bytes(),
+                    Some(client_secret::offset_date_time(set_at)),
+                )
+                .await
+        }
+        SecretWrite::Keep => Ok(()),
+        SecretWrite::Delete => delete_stored(state, ctx, resource.resource_type(), id).await,
     }
 }
 
-/// Stores a write of a resource that holds a secret, and a client's hash
-/// with it.
+/// Stores a write of a resource that holds a secret, and what is stored for
+/// the secret with it.
 async fn write<'a, B: Backend>(
     state: &'a ClientState<B>,
     ctx: Arc<ServerCTX<B>>,
     request: FHIRRequest,
     next: Next<'a, B>,
 ) -> Result<FHIRResponse, OperationOutcomeError> {
-    // A client's id once it is deleted: its hash goes with it.
-    let deleted_client = match &request {
-        FHIRRequest::Delete(DeleteRequest::Instance(delete))
-            if delete.resource_type == AnyResourceType::ClientApplication =>
-        {
-            Some(delete.id.clone())
+    // What a delete names: what is stored for its secret goes with it.
+    let deleted = match &request {
+        FHIRRequest::Delete(DeleteRequest::Instance(delete)) => {
+            Some((delete.resource_type, delete.id.clone()))
         }
         _ => None,
     };
 
-    let (request, hash_write, patched) = prepare(state, &ctx, request).await?;
+    let (request, secret_write, patched) = prepare(state, &ctx, request).await?;
     let response = next.run(state, ctx.clone(), request).await?;
 
-    if let Some(id) = deleted_client {
-        state
-            .repo
-            .delete_client_secret_hash(&ctx.tenant, &ctx.project, &id)
-            .await?;
+    if let Some((resource_type, id)) = deleted {
+        delete_stored(state, &ctx, resource_type, &id).await?;
     }
-    if let Some(hash_write) = hash_write {
-        write_hash(state, &ctx, &response, hash_write).await?;
+    if let Some(secret_write) = secret_write {
+        write_stored(state, &ctx, &response, secret_write).await?;
     }
 
     Ok(match response {
@@ -329,31 +356,18 @@ async fn write<'a, B: Backend>(
     })
 }
 
-/// Whether `request` writes or deletes a client, which has to happen in one
-/// transaction with its hash.
-fn writes_client(request: &FHIRRequest) -> bool {
+/// Whether `request` writes or deletes a resource that holds a secret, which
+/// has to happen in one transaction with what is stored for the secret.
+fn writes_secret(request: &FHIRRequest) -> bool {
     let resource_type = match request {
-        FHIRRequest::Create(create) => &create.resource_type,
-        FHIRRequest::Update(UpdateRequest::Instance(update)) => &update.resource_type,
-        FHIRRequest::Update(UpdateRequest::Conditional(update)) => &update.resource_type,
-        FHIRRequest::Patch(patch) => &patch.resource_type,
-        FHIRRequest::Delete(DeleteRequest::Instance(delete)) => &delete.resource_type,
+        FHIRRequest::Create(create) => create.resource_type,
+        FHIRRequest::Update(UpdateRequest::Instance(update)) => update.resource_type,
+        FHIRRequest::Update(UpdateRequest::Conditional(update)) => update.resource_type,
+        FHIRRequest::Patch(patch) => patch.resource_type,
+        FHIRRequest::Delete(DeleteRequest::Instance(delete)) => delete.resource_type,
         _ => return false,
     };
-    *resource_type == AnyResourceType::ClientApplication
-}
-
-/// Whether `request` writes a resource that holds a secret.
-fn writes_secret(request: &FHIRRequest) -> bool {
-    match request {
-        FHIRRequest::Create(create) => holds_secret(create.resource_type),
-        FHIRRequest::Update(UpdateRequest::Instance(update)) => holds_secret(update.resource_type),
-        FHIRRequest::Update(UpdateRequest::Conditional(update)) => {
-            holds_secret(update.resource_type)
-        }
-        FHIRRequest::Patch(patch) => holds_secret(patch.resource_type),
-        _ => writes_client(request),
-    }
+    holds_secret(resource_type)
 }
 
 /// [`write`] in a transaction of its own, unless the caller holds one.
@@ -429,10 +443,8 @@ impl<B: Backend> Middleware<B> for SecretElements {
         next: Next<'a, B>,
     ) -> Output<'a> {
         Box::pin(async move {
-            let mut response = if writes_client(&request) {
+            let mut response = if writes_secret(&request) {
                 write_in_transaction(state, ctx, request, next).await?
-            } else if writes_secret(&request) {
-                write(state, ctx, request, next).await?
             } else {
                 next.run(state, ctx, request).await?
             };
@@ -503,8 +515,25 @@ mod tests {
     fn hashed_client(set_at: i64) -> Resource {
         let mut stored = resource(client(None, None));
         *secret_elements::secret_mut(&mut stored).unwrap() =
-            Some(Box::new(secret_elements::stored_client_secret(set_at)));
+            Some(Box::new(secret_elements::stored_secret(set_at)));
         stored
+    }
+
+    /// A provider stored with its secret in the secret store, set at `set_at`.
+    fn stored_provider(set_at: i64) -> Resource {
+        let mut stored = resource(provider(None, None));
+        *secret_elements::secret_mut(&mut stored).unwrap() =
+            Some(Box::new(secret_elements::stored_secret(set_at)));
+        stored
+    }
+
+    /// What the caller is shown of `stored`'s secret, to send back.
+    fn shown_secret(stored: &Resource) -> Value {
+        let stored = json_of(stored);
+        let element = stored
+            .get("_secret")
+            .unwrap_or_else(|| &stored["oidc"]["client"]["_secret"]);
+        element.clone()
     }
 
     fn set_at_of(resource: &Resource) -> Option<i64> {
@@ -516,7 +545,7 @@ mod tests {
         let mut written = resource(client(Some(json!("s3cret")), None));
         let before = client_secret::now();
 
-        let Some(HashWrite::Put { hash, set_at }) = store_secret(&mut written, None).await.unwrap()
+        let SecretWrite::PutHash { hash, set_at } = store_secret(&mut written, None).await.unwrap()
         else {
             panic!("no hash to put");
         };
@@ -530,49 +559,76 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_masked_secret_keeps_the_marker_of_the_live_client() {
-        let live = hashed_client(42);
-        let mut written = resource(client(None, Some(masked())));
+    async fn a_new_identity_provider_secret_leaves_only_its_marker() {
+        let mut written = resource(provider(Some(json!("idp-s3cret")), None));
+        let before = client_secret::now();
 
-        assert!(matches!(
-            store_secret(&mut written, Some(&live)).await.unwrap(),
-            Some(HashWrite::Keep)
-        ));
-        assert_eq!(set_at_of(&written), Some(42));
+        let SecretWrite::PutEncrypted { secret, set_at } =
+            store_secret(&mut written, None).await.unwrap()
+        else {
+            panic!("no secret to encrypt");
+        };
+
+        assert_eq!(secret.expose_bytes(), b"idp-s3cret");
+        assert!(set_at >= before);
+        assert_eq!(set_at_of(&written), Some(set_at));
+        let stored = json_of(&written);
+        assert!(stored["oidc"]["client"].get("secret").is_none(), "{stored}");
+        assert!(!stored.to_string().contains("idp-s3cret"));
     }
 
-    /// What a caller sends cannot name a hash: a `secret-set-at` comes only
-    /// from the live client, and with no live client there is nothing to keep.
+    #[tokio::test]
+    async fn the_masked_secret_keeps_the_marker_of_the_live_resource() {
+        let kept = [
+            (client(None, Some(masked())), hashed_client(42)),
+            (provider(None, Some(masked())), stored_provider(42)),
+        ];
+        for (written, live) in kept {
+            let mut written = resource(written);
+
+            assert!(matches!(
+                store_secret(&mut written, Some(&live)).await.unwrap(),
+                SecretWrite::Keep
+            ));
+            assert_eq!(set_at_of(&written), Some(42));
+        }
+    }
+
+    /// What a caller sends cannot name what is stored: a `secret-set-at`
+    /// comes only from the live resource, and with no live resource there is
+    /// nothing to keep.
     #[tokio::test]
     async fn a_marker_the_caller_sends_is_not_kept() {
-        let copied = json_of(&hashed_client(42))["_secret"].clone();
+        type Written = fn(Option<Value>, Option<Value>) -> Value;
+        let kinds: [(Written, fn(i64) -> Resource); 2] =
+            [(client, hashed_client), (provider, stored_provider)];
 
-        // A create, or an update of a deleted or new id: no live client.
-        let mut written = resource(client(None, Some(copied.clone())));
-        assert!(matches!(
-            store_secret(&mut written, None).await.unwrap(),
-            Some(HashWrite::Delete)
-        ));
-        assert!(secret_elements::secret(&written).is_none());
+        for (written_as, live) in kinds {
+            let copied = shown_secret(&live(42));
 
-        // A live client set at another time keeps its own marker.
-        let mut written = resource(client(None, Some(copied)));
-        store_secret(&mut written, Some(&hashed_client(7)))
-            .await
-            .unwrap();
-        assert_eq!(set_at_of(&written), Some(7));
+            // A create, or an update of a deleted or new id: nothing live.
+            let mut written = resource(written_as(None, Some(copied.clone())));
+            assert!(matches!(
+                store_secret(&mut written, None).await.unwrap(),
+                SecretWrite::Delete
+            ));
+            assert!(secret_elements::secret(&written).is_none());
 
-        // A marker without the masked mark is not a kept secret either.
-        let mut marker_only = json_of(&hashed_client(42))["_secret"].clone();
-        marker_only["extension"].as_array_mut().unwrap().remove(0);
-        let mut written = resource(client(None, Some(marker_only)));
-        assert!(matches!(
-            store_secret(&mut written, Some(&hashed_client(42)))
-                .await
-                .unwrap(),
-            Some(HashWrite::Delete)
-        ));
-        assert!(secret_elements::secret(&written).is_none());
+            // A live resource set at another time keeps its own marker.
+            let mut written = resource(written_as(None, Some(copied.clone())));
+            store_secret(&mut written, Some(&live(7))).await.unwrap();
+            assert_eq!(set_at_of(&written), Some(7));
+
+            // A marker without the masked mark is not a kept secret either.
+            let mut marker_only = copied;
+            marker_only["extension"].as_array_mut().unwrap().remove(0);
+            let mut written = resource(written_as(None, Some(marker_only)));
+            assert!(matches!(
+                store_secret(&mut written, Some(&live(42))).await.unwrap(),
+                SecretWrite::Delete
+            ));
+            assert!(secret_elements::secret(&written).is_none());
+        }
     }
 
     #[tokio::test]
@@ -582,7 +638,16 @@ mod tests {
             store_secret(&mut written, Some(&hashed_client(42)))
                 .await
                 .unwrap(),
-            Some(HashWrite::Delete)
+            SecretWrite::Delete
+        ));
+        assert!(secret_elements::secret(&written).is_none());
+
+        let mut written = resource(provider(None, None));
+        assert!(matches!(
+            store_secret(&mut written, Some(&stored_provider(42)))
+                .await
+                .unwrap(),
+            SecretWrite::Delete
         ));
         assert!(secret_elements::secret(&written).is_none());
     }
@@ -592,7 +657,7 @@ mod tests {
         let live = resource(client(Some(json!("legacy")), None));
         let mut written = resource(client(None, Some(masked())));
 
-        let Some(HashWrite::Put { hash, set_at }) =
+        let SecretWrite::PutHash { hash, set_at } =
             store_secret(&mut written, Some(&live)).await.unwrap()
         else {
             panic!("no hash to put");
@@ -607,6 +672,21 @@ mod tests {
         assert!(!json_of(&written).to_string().contains("legacy"));
     }
 
+    #[tokio::test]
+    async fn a_kept_identity_provider_secret_still_in_its_resource_leaves_it() {
+        let live = resource(provider(Some(json!("legacy")), None));
+        let mut written = resource(provider(None, Some(masked())));
+
+        let SecretWrite::PutEncrypted { secret, set_at } =
+            store_secret(&mut written, Some(&live)).await.unwrap()
+        else {
+            panic!("no secret to encrypt");
+        };
+        assert_eq!(secret.expose_bytes(), b"legacy");
+        assert_eq!(set_at_of(&written), Some(set_at));
+        assert!(!json_of(&written).to_string().contains("legacy"));
+    }
+
     /// An empty secret reads as an element without one, which no client
     /// could authenticate with: the client has no secret.
     #[tokio::test]
@@ -616,36 +696,27 @@ mod tests {
             store_secret(&mut written, Some(&hashed_client(42)))
                 .await
                 .unwrap(),
-            Some(HashWrite::Delete)
+            SecretWrite::Delete
         ));
         assert!(secret_elements::secret(&written).is_none());
     }
 
     #[tokio::test]
-    async fn an_identity_provider_secret_is_stored_as_sent_or_kept() {
-        let live = resource(provider(Some(json!("idp-s3cret")), None));
+    async fn an_identity_provider_without_oidc_has_no_secret() {
+        let mut without = provider(None, None);
+        without.as_object_mut().unwrap().remove("oidc");
+        let mut written = resource(without);
 
-        let mut written = resource(provider(None, Some(masked())));
-        assert!(
-            store_secret(&mut written, Some(&live))
+        assert!(matches!(
+            store_secret(&mut written, Some(&stored_provider(42)))
                 .await
-                .unwrap()
-                .is_none()
-        );
-        assert_eq!(json_of(&written), json_of(&live));
-
-        // Nothing live to keep: no secret.
-        let mut written = resource(provider(None, Some(masked())));
-        store_secret(&mut written, None).await.unwrap();
-        assert!(secret_elements::secret(&written).is_none());
-
-        let mut written = resource(provider(Some(json!("new")), None));
-        store_secret(&mut written, Some(&live)).await.unwrap();
-        assert_eq!(json_of(&written)["oidc"]["client"]["secret"], json!("new"));
+                .unwrap(),
+            SecretWrite::Delete
+        ));
     }
 
     #[test]
-    fn only_client_writes_and_deletes_take_a_transaction() {
+    fn writes_and_deletes_of_a_resource_that_holds_a_secret_take_a_transaction() {
         let delete = |resource_type| {
             FHIRRequest::Delete(DeleteRequest::Instance(
                 haste_fhir_client::request::FHIRDeleteInstanceRequest {
@@ -654,9 +725,8 @@ mod tests {
                 },
             ))
         };
-        assert!(writes_client(&delete(AnyResourceType::ClientApplication)));
-        assert!(!writes_client(&delete(AnyResourceType::IdentityProvider)));
-        assert!(!writes_client(&delete(AnyResourceType::Patient)));
+        assert!(writes_secret(&delete(AnyResourceType::ClientApplication)));
+        assert!(writes_secret(&delete(AnyResourceType::IdentityProvider)));
         assert!(!writes_secret(&delete(AnyResourceType::Patient)));
     }
 

@@ -114,10 +114,14 @@ The identity provider must also be listed in `Project.identityProvider`; a setti
 
 `IdentityProvider.oidc.client.secret` is the secret of the client registered
 with the provider. The server sends it to the provider's token endpoint and does
-not return it: a read shows `_secret` as masked, as it does for a
+not return it. It is not stored in the resource: the server keeps it encrypted
+under a key of the tenant's own. A read, a search or a history shows `_secret`
+as masked, with the time the secret was set, as it does for a
 [`ClientApplication` secret](/docs/auth/authentication/client_registration#client-secrets).
 Send the resource back as it was read to keep the secret, send `secret` to
-replace it, or leave both out to remove it.
+replace it, or leave both out to remove it. A secret is kept only from the
+provider as it is now: a provider created, or written again with the id of a
+deleted one, has no secret unless the write sends one.
 
 ## Scopes
 

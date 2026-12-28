@@ -31,6 +31,7 @@ use crate::{
         constant_time,
         mfa::routes::totp_verification::totp_verification_route,
         oidc::routes::federated::initiate::{get_idp, get_idp_session_info},
+        provider_secret,
         session::{self, user::SessionAuthorizationState},
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
@@ -564,12 +565,6 @@ pub async fn federated_callback<
             )
         })?;
 
-    let client_secret = identity_provider
-        .oidc
-        .as_ref()
-        .and_then(|oidc| oidc.client.secret.as_ref())
-        .and_then(|secret| secret.value.as_ref());
-
     // The provider sends `error` instead of `code` when it rejects the
     // authorization request, for instance when the client is not registered for
     // one of the scopes in `IdentityProvider.oidc.scopes`.
@@ -626,7 +621,12 @@ pub async fn federated_callback<
             &identity_provider_id,
         )?,
         client_id: client_id.clone(),
-        client_secret: client_secret.cloned(),
+        client_secret: provider_secret::current(
+            &app_state.tenant_secrets(),
+            &tenant,
+            &identity_provider,
+        )
+        .await?,
         code_verifier: idp_session_info.code_verifier,
     };
 

@@ -104,30 +104,30 @@ impl<
     }
 
     pub async fn transaction(&self) -> Result<Self, OperationOutcomeError> {
-        self.repo.transaction(true).await.map(|tx_repo| {
-            let tx_repo = Arc::new(tx_repo);
-            ServerState {
-                terminology: self.terminology.clone(),
-                search: self.search.clone(),
-                repo: tx_repo.clone(),
-                rate_limit: self.rate_limit.clone(),
-                secret_provider: self.secret_provider.clone(),
-                tenant_keys: self.tenant_keys.clone(),
-                fhir_client: Arc::new(FHIRServerClient::new(
-                    ServerClientConfig::new(
-                        tx_repo,
-                        self.search.clone(),
-                        self.terminology.clone(),
-                        self.config.clone(),
-                        self.fhir_client.deno_pool(),
-                        self.fhir_client.policy_cache(),
-                        self.fhir_client.compiled_policies(),
-                    )
-                    .with_binary_storage(self.binary_storage.clone()),
-                )),
-                config: self.config.clone(),
-                binary_storage: self.binary_storage.clone(),
-            }
+        let tx_repo = Arc::new(self.repo.transaction(true).await?);
+
+        Ok(ServerState {
+            terminology: self.terminology.clone(),
+            search: self.search.clone(),
+            repo: tx_repo.clone(),
+            rate_limit: self.rate_limit.clone(),
+            secret_provider: self.secret_provider.clone(),
+            tenant_keys: self.tenant_keys.clone(),
+            fhir_client: Arc::new(FHIRServerClient::new(
+                ServerClientConfig::builder()
+                    .repo(tx_repo)
+                    .search(self.search.clone())
+                    .terminology(self.terminology.clone())
+                    .config(self.config.clone())
+                    .deno_pool(self.fhir_client.deno_pool())
+                    .binary_storage(self.binary_storage.clone())
+                    .policy_cache(self.fhir_client.policy_cache())
+                    .compiled_policies(self.fhir_client.compiled_policies())
+                    .tenant_keys(self.tenant_keys.clone())
+                    .build()?,
+            )),
+            config: self.config.clone(),
+            binary_storage: self.binary_storage.clone(),
         })
     }
 
@@ -248,33 +248,35 @@ async fn build_services(
         config.access_control.policy_cache_lifetime(),
     ));
 
-    let fhir_client = Arc::new(FHIRServerClient::new(
-        ServerClientConfig::new(
-            pool.clone(),
-            search_engine.clone(),
-            terminology.clone(),
-            config.clone(),
-            deno_pool,
-            policy_cache,
-            Arc::new(CompiledPolicies::new(
-                config.deidentify.policy_cache_lifetime(),
-            )),
-        )
-        .with_audit_repo(if config.monitoring.audit_enabled {
-            Some(pool.clone())
-        } else {
-            None
-        })
-        .with_binary_storage(binary_storage.clone()),
-    ));
-
     let secret_provider = secret_provider(&config)?;
+    let tenant_keys = tenant_keys(&config, &secret_provider, pool.clone());
+
+    let fhir_client = Arc::new(FHIRServerClient::new(
+        ServerClientConfig::builder()
+            .repo(pool.clone())
+            .audit_repo(if config.monitoring.audit_enabled {
+                Some(pool.clone())
+            } else {
+                None
+            })
+            .search(search_engine.clone())
+            .terminology(terminology.clone())
+            .config(config.clone())
+            .deno_pool(deno_pool)
+            .binary_storage(binary_storage.clone())
+            .policy_cache(policy_cache)
+            .compiled_policies(Arc::new(CompiledPolicies::new(
+                config.deidentify.policy_cache_lifetime(),
+            )))
+            .tenant_keys(tenant_keys.clone())
+            .build()?,
+    ));
 
     let shared_state = Arc::new(ServerState {
         config: config.clone(),
         binary_storage,
         rate_limit: pool.clone(),
-        tenant_keys: tenant_keys(&config, &secret_provider, pool.clone()),
+        tenant_keys,
         repo: pool,
         terminology,
         search: search_engine,
