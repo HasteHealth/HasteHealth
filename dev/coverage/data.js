@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798492063836,
+  "lastUpdate": 1798493880447,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5910,6 +5910,36 @@ window.BENCHMARK_DATA = {
             "value": 58.3,
             "unit": "%",
             "extra": "52457 of 90048 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "10c075190d6b93a21fd00f0bfd76f945f1196f5a",
+          "message": "Update Docker compose with platform keys (#1808)",
+          "timestamp": "2026-12-28T15:20:53-06:00",
+          "tree_id": "04dba1c17f7b3ff3a9c2533ce61c24f4c2d104e2",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/10c075190d6b93a21fd00f0bfd76f945f1196f5a"
+        },
+        "date": 1798493878777,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.3,
+            "unit": "%",
+            "extra": "52479 of 90048 lines"
           }
         ]
       }
