@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798420616287,
+  "lastUpdate": 1798433190361,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5790,6 +5790,36 @@ window.BENCHMARK_DATA = {
             "value": 58,
             "unit": "%",
             "extra": "51430 of 88730 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "73b8ef18d6ec49dbb5d6f3492d6adf6ac03cd2a9",
+          "message": "Project split on lag thresholds (#1803)",
+          "timestamp": "2026-12-27T22:31:14-06:00",
+          "tree_id": "70179f90a902659bf7621ffe6bb1fcef925391f3",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/73b8ef18d6ec49dbb5d6f3492d6adf6ac03cd2a9"
+        },
+        "date": 1798433188678,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58,
+            "unit": "%",
+            "extra": "51564 of 88878 lines"
           }
         ]
       }
