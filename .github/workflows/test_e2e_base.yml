@@ -109,6 +109,12 @@ jobs:
           echo "Elasticsearch did not become ready" >&2
           exit 1
 
+      # The key backend/haste.toml names as `security.aes_key`, which wraps
+      # each tenant's key: an identity provider's secret is encrypted under
+      # its tenant's. One made for this run.
+      - name: Create the platform key
+        run: echo "HASTE_SECRET_AES_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
       - name: Run migrations
         run: ./target/debug/haste-health admin migrate search && ./target/debug/haste-health admin migrate repo
         working-directory: ./backend
