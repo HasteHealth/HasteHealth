@@ -102,31 +102,13 @@ impl TenantSecretProvider for PGConnection {
         kind: TenantSecretKind,
         owner: &str,
         secret: &TenantSecret,
+        set_at: Option<OffsetDateTime>,
     ) -> Result<(), OperationOutcomeError> {
         match self {
-            PGConnection::Pool(pool, _) => put(pool, tenant, kind, owner, secret, None).await,
+            PGConnection::Pool(pool, _) => put(pool, tenant, kind, owner, secret, set_at).await,
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
-                put(&mut **tx, tenant, kind, owner, secret, None).await
-            }
-        }
-    }
-
-    async fn put_tenant_secret_set_at(
-        &self,
-        tenant: &TenantId,
-        kind: TenantSecretKind,
-        owner: &str,
-        secret: &TenantSecret,
-        set_at: OffsetDateTime,
-    ) -> Result<(), OperationOutcomeError> {
-        match self {
-            PGConnection::Pool(pool, _) => {
-                put(pool, tenant, kind, owner, secret, Some(set_at)).await
-            }
-            PGConnection::Transaction(tx, _, _) => {
-                let mut tx = tx.lock().await;
-                put(&mut **tx, tenant, kind, owner, secret, Some(set_at)).await
+                put(&mut **tx, tenant, kind, owner, secret, set_at).await
             }
         }
     }
@@ -136,28 +118,13 @@ impl TenantSecretProvider for PGConnection {
         tenant: &TenantId,
         kind: TenantSecretKind,
         owner: &str,
+        set_at: Option<OffsetDateTime>,
     ) -> Result<Option<TenantSecret>, OperationOutcomeError> {
         match self {
-            PGConnection::Pool(pool, _) => get(pool, tenant, kind, owner, None).await,
+            PGConnection::Pool(pool, _) => get(pool, tenant, kind, owner, set_at).await,
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
-                get(&mut **tx, tenant, kind, owner, None).await
-            }
-        }
-    }
-
-    async fn tenant_secret_set_at(
-        &self,
-        tenant: &TenantId,
-        kind: TenantSecretKind,
-        owner: &str,
-        set_at: OffsetDateTime,
-    ) -> Result<Option<TenantSecret>, OperationOutcomeError> {
-        match self {
-            PGConnection::Pool(pool, _) => get(pool, tenant, kind, owner, Some(set_at)).await,
-            PGConnection::Transaction(tx, _, _) => {
-                let mut tx = tx.lock().await;
-                get(&mut **tx, tenant, kind, owner, Some(set_at)).await
+                get(&mut **tx, tenant, kind, owner, set_at).await
             }
         }
     }

@@ -170,7 +170,7 @@ async fn stored_secret(pool: &PgPool, tenant_id: &str, id: &str) -> Option<Vec<u
     let context = context(pool, Some(AES_KEY));
     let repo = PGConnection::pool(pool.clone());
     TenantSecrets::new(&context.tenant_keys, &repo)
-        .get(&tenant(tenant_id), MfaTotp, id)
+        .get(&tenant(tenant_id), MfaTotp, id, None)
         .await
         .unwrap()
         .map(|secret| secret.expose_bytes().to_vec())
@@ -295,7 +295,7 @@ async fn a_secret_put_in_a_row_after_the_copies_keeps_the_columns(pool: PgPool) 
     let context = context(&pool, Some(AES_KEY));
     let repo = PGConnection::pool(pool.clone());
     TenantSecrets::new(&context.tenant_keys, &repo)
-        .put(&tenant("acme"), MfaTotp, &in_the_store, b"copied")
+        .put(&tenant("acme"), MfaTotp, &in_the_store, b"copied", None)
         .await
         .unwrap();
     create_credential_with_own_secret(&pool, "acme", b"late", AES_KEY).await;
@@ -374,7 +374,13 @@ async fn the_second_copy_copies_what_a_row_was_given_since_the_first(pool: PgPoo
     let context = context(&pool, Some(AES_KEY));
     let repo = PGConnection::pool(pool.clone());
     TenantSecrets::new(&context.tenant_keys, &repo)
-        .put(&tenant("acme"), MfaTotp, &copied_before, b"in-the-store")
+        .put(
+            &tenant("acme"),
+            MfaTotp,
+            &copied_before,
+            b"in-the-store",
+            None,
+        )
         .await
         .unwrap();
     let since = [

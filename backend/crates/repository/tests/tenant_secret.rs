@@ -83,7 +83,7 @@ async fn an_owner_starts_without_a_secret(pool: PgPool) -> sqlx::Result<()> {
     let repo = PGConnection::pool(pool);
 
     assert_eq!(
-        repo.tenant_secret(&tenant("acme"), MfaTotp, "credential-1")
+        repo.tenant_secret(&tenant("acme"), MfaTotp, "credential-1", None)
             .await
             .unwrap(),
         None
@@ -103,12 +103,12 @@ async fn a_stored_secret_is_read_back(pool: PgPool) -> sqlx::Result<()> {
     let repo = PGConnection::pool(pool);
     let secret = encrypted(1, b"ciphertext");
 
-    repo.put_tenant_secret(&tenant("acme"), MfaTotp, "credential-1", &secret)
+    repo.put_tenant_secret(&tenant("acme"), MfaTotp, "credential-1", &secret, None)
         .await
         .unwrap();
 
     assert_eq!(
-        repo.tenant_secret(&tenant("acme"), MfaTotp, "credential-1")
+        repo.tenant_secret(&tenant("acme"), MfaTotp, "credential-1", None)
             .await
             .unwrap(),
         Some(secret)
@@ -123,9 +123,15 @@ async fn every_kind_is_stored(pool: PgPool) -> sqlx::Result<()> {
     let repo = PGConnection::pool(pool.clone());
 
     for kind in [MfaTotp, IdpClientSecret] {
-        repo.put_tenant_secret(&tenant("acme"), kind, "owner", &encrypted(1, b"ciphertext"))
-            .await
-            .unwrap();
+        repo.put_tenant_secret(
+            &tenant("acme"),
+            kind,
+            "owner",
+            &encrypted(1, b"ciphertext"),
+            None,
+        )
+        .await
+        .unwrap();
     }
 
     let kinds: Vec<String> =
@@ -147,6 +153,7 @@ async fn a_put_replaces_the_secret(pool: PgPool) -> sqlx::Result<()> {
         MfaTotp,
         "credential-1",
         &encrypted(1, b"first"),
+        None,
     )
     .await
     .unwrap();
@@ -160,12 +167,12 @@ async fn a_put_replaces_the_secret(pool: PgPool) -> sqlx::Result<()> {
         nonce: b"other-nonce".to_vec(),
         ciphertext: b"second".to_vec(),
     };
-    repo.put_tenant_secret(&tenant("acme"), MfaTotp, "credential-1", &second)
+    repo.put_tenant_secret(&tenant("acme"), MfaTotp, "credential-1", &second, None)
         .await
         .unwrap();
 
     assert_eq!(
-        repo.tenant_secret(&tenant("acme"), MfaTotp, "credential-1")
+        repo.tenant_secret(&tenant("acme"), MfaTotp, "credential-1", None)
             .await
             .unwrap(),
         Some(second)
@@ -192,12 +199,12 @@ async fn a_secret_is_found_by_the_time_it_was_set(pool: PgPool) -> sqlx::Result<
     let repo = PGConnection::pool(pool.clone());
     let set_at = 1_800_000_000_123_456;
     let secret = encrypted(1, b"ciphertext");
-    repo.put_tenant_secret_set_at(
+    repo.put_tenant_secret(
         &tenant("acme"),
         IdpClientSecret,
         "idp-1",
         &secret,
-        at(set_at),
+        Some(at(set_at)),
     )
     .await
     .unwrap();
@@ -205,7 +212,7 @@ async fn a_secret_is_found_by_the_time_it_was_set(pool: PgPool) -> sqlx::Result<
     let found = |micros| {
         let repo = &repo;
         async move {
-            repo.tenant_secret_set_at(&tenant("acme"), IdpClientSecret, "idp-1", at(micros))
+            repo.tenant_secret(&tenant("acme"), IdpClientSecret, "idp-1", Some(at(micros)))
                 .await
                 .unwrap()
         }
@@ -214,7 +221,7 @@ async fn a_secret_is_found_by_the_time_it_was_set(pool: PgPool) -> sqlx::Result<
     assert_eq!(found(set_at - 1).await, None);
     assert_eq!(found(set_at + 1).await, None);
     assert_eq!(
-        repo.tenant_secret(&tenant("acme"), IdpClientSecret, "idp-1")
+        repo.tenant_secret(&tenant("acme"), IdpClientSecret, "idp-1", None)
             .await
             .unwrap(),
         Some(secret)
@@ -232,12 +239,12 @@ async fn a_put_replaces_the_time_a_secret_was_set(pool: PgPool) -> sqlx::Result<
     let put = |ciphertext: &'static [u8], micros| {
         let repo = &repo;
         async move {
-            repo.put_tenant_secret_set_at(
+            repo.put_tenant_secret(
                 &tenant("acme"),
                 IdpClientSecret,
                 "idp-1",
                 &encrypted(1, ciphertext),
-                at(micros),
+                Some(at(micros)),
             )
             .await
             .unwrap();
@@ -246,7 +253,7 @@ async fn a_put_replaces_the_time_a_secret_was_set(pool: PgPool) -> sqlx::Result<
     let found = |micros| {
         let repo = &repo;
         async move {
-            repo.tenant_secret_set_at(&tenant("acme"), IdpClientSecret, "idp-1", at(micros))
+            repo.tenant_secret(&tenant("acme"), IdpClientSecret, "idp-1", Some(at(micros)))
                 .await
                 .unwrap()
         }
@@ -263,6 +270,7 @@ async fn a_put_replaces_the_time_a_secret_was_set(pool: PgPool) -> sqlx::Result<
         IdpClientSecret,
         "idp-1",
         &encrypted(1, b"third"),
+        None,
     )
     .await
     .unwrap();
@@ -283,14 +291,20 @@ async fn secrets_are_kept_apart_by_tenant_kind_and_owner(pool: PgPool) -> sqlx::
         ("globex", MfaTotp, "one", b"globex-totp-one"),
     ];
     for (tenant_id, kind, owner, ciphertext) in secrets {
-        repo.put_tenant_secret(&tenant(tenant_id), kind, owner, &encrypted(1, ciphertext))
-            .await
-            .unwrap();
+        repo.put_tenant_secret(
+            &tenant(tenant_id),
+            kind,
+            owner,
+            &encrypted(1, ciphertext),
+            None,
+        )
+        .await
+        .unwrap();
     }
 
     for (tenant_id, kind, owner, ciphertext) in secrets {
         let stored = repo
-            .tenant_secret(&tenant(tenant_id), kind, owner)
+            .tenant_secret(&tenant(tenant_id), kind, owner, None)
             .await
             .unwrap()
             .unwrap();
@@ -305,7 +319,7 @@ async fn secrets_are_kept_apart_by_tenant_kind_and_owner(pool: PgPool) -> sqlx::
     );
     for (tenant_id, kind, owner, _) in secrets {
         let stored = repo
-            .tenant_secret(&tenant(tenant_id), kind, owner)
+            .tenant_secret(&tenant(tenant_id), kind, owner, None)
             .await
             .unwrap();
         assert_eq!(
@@ -338,7 +352,8 @@ async fn a_secret_needs_a_key_version_of_its_tenant(pool: PgPool) -> sqlx::Resul
             &tenant("acme"),
             MfaTotp,
             "credential-1",
-            &encrypted(2, b"x")
+            &encrypted(2, b"x"),
+            None
         )
         .await
         .is_err()
@@ -350,6 +365,7 @@ async fn a_secret_needs_a_key_version_of_its_tenant(pool: PgPool) -> sqlx::Resul
         MfaTotp,
         "credential-1",
         &encrypted(2, b"x"),
+        None,
     )
     .await
     .unwrap();
@@ -366,6 +382,7 @@ async fn a_key_version_in_use_is_not_removed(pool: PgPool) -> sqlx::Result<()> {
         MfaTotp,
         "credential-1",
         &encrypted(1, b"x"),
+        None,
     )
     .await
     .unwrap();
@@ -384,6 +401,7 @@ async fn a_key_version_in_use_is_not_removed(pool: PgPool) -> sqlx::Result<()> {
         MfaTotp,
         "credential-1",
         &encrypted(2, b"y"),
+        None,
     )
     .await
     .unwrap();
@@ -399,7 +417,7 @@ async fn deleting_a_tenant_deletes_its_secrets(pool: PgPool) -> sqlx::Result<()>
     let repo = PGConnection::pool(pool.clone());
     for id in ["acme", "globex"] {
         for kind in [MfaTotp, IdpClientSecret] {
-            repo.put_tenant_secret(&tenant(id), kind, "owner", &encrypted(1, b"x"))
+            repo.put_tenant_secret(&tenant(id), kind, "owner", &encrypted(1, b"x"), None)
                 .await
                 .unwrap();
         }
@@ -439,13 +457,13 @@ async fn a_transaction_commits_or_rolls_back_its_secrets(pool: PgPool) -> sqlx::
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
     let acme = tenant("acme");
-    repo.put_tenant_secret(&acme, MfaTotp, "kept", &encrypted(1, b"before"))
+    repo.put_tenant_secret(&acme, MfaTotp, "kept", &encrypted(1, b"before"), None)
         .await
         .unwrap();
 
     let transaction = repo.transaction(false).await.unwrap();
     transaction
-        .put_tenant_secret(&acme, MfaTotp, "new", &encrypted(1, b"new"))
+        .put_tenant_secret(&acme, MfaTotp, "new", &encrypted(1, b"new"), None)
         .await
         .unwrap();
     assert!(
@@ -457,35 +475,43 @@ async fn a_transaction_commits_or_rolls_back_its_secrets(pool: PgPool) -> sqlx::
     // The transaction reads its own writes, and nobody else does yet.
     assert!(
         transaction
-            .tenant_secret(&acme, MfaTotp, "new")
+            .tenant_secret(&acme, MfaTotp, "new", None)
             .await
             .unwrap()
             .is_some()
     );
     assert_eq!(
-        repo.tenant_secret(&acme, MfaTotp, "new").await.unwrap(),
+        repo.tenant_secret(&acme, MfaTotp, "new", None)
+            .await
+            .unwrap(),
         None
     );
     transaction.rollback().await.unwrap();
 
     assert_eq!(
-        repo.tenant_secret(&acme, MfaTotp, "new").await.unwrap(),
+        repo.tenant_secret(&acme, MfaTotp, "new", None)
+            .await
+            .unwrap(),
         None
     );
     assert_eq!(
-        repo.tenant_secret(&acme, MfaTotp, "kept").await.unwrap(),
+        repo.tenant_secret(&acme, MfaTotp, "kept", None)
+            .await
+            .unwrap(),
         Some(encrypted(1, b"before"))
     );
 
     let transaction = repo.transaction(false).await.unwrap();
     transaction
-        .put_tenant_secret(&acme, MfaTotp, "new", &encrypted(1, b"new"))
+        .put_tenant_secret(&acme, MfaTotp, "new", &encrypted(1, b"new"), None)
         .await
         .unwrap();
     transaction.commit().await.unwrap();
 
     assert_eq!(
-        repo.tenant_secret(&acme, MfaTotp, "new").await.unwrap(),
+        repo.tenant_secret(&acme, MfaTotp, "new", None)
+            .await
+            .unwrap(),
         Some(encrypted(1, b"new"))
     );
     Ok(())
@@ -508,13 +534,13 @@ async fn a_transaction_stores_under_a_key_created_after_it_began(pool: PgPool) -
         .await
         .unwrap();
     transaction
-        .put_tenant_secret(&acme, MfaTotp, "credential-1", &encrypted(1, b"x"))
+        .put_tenant_secret(&acme, MfaTotp, "credential-1", &encrypted(1, b"x"), None)
         .await
         .unwrap();
     transaction.commit().await.unwrap();
 
     assert_eq!(
-        repo.tenant_secret(&acme, MfaTotp, "credential-1")
+        repo.tenant_secret(&acme, MfaTotp, "credential-1", None)
             .await
             .unwrap(),
         Some(encrypted(1, b"x"))
