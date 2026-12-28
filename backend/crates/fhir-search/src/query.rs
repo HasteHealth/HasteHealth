@@ -49,6 +49,11 @@ pub enum QueryBuildError {
         diagnostic = "A search sorts by at most {arg0} parameters."
     )]
     TooManySortParameters(usize),
+    #[error(
+        code = "invalid",
+        diagnostic = "A search of these resources takes at most {arg0} parameter values in all."
+    )]
+    TooManyValues(usize),
 }
 
 impl QueryBuildError {

@@ -122,9 +122,12 @@ in an issue, a comment, a pull request or a file in the repository.
   The script migrates the configured PostgreSQL search database, reads its catalog and writes
   a new migration creating whatever the search parameters need that the database still lacks
   (tables, columns, indexes); it does nothing when it lacks nothing. `admin migrate search`
-  fails after migrating if the database still lacks any of it. A change to an existing column
-  or index is written by hand (drop it, then create it). Never edit a migration that has
-  already run.
+  fails after migrating if the database still lacks any of it. Text that is matched byte for
+  byte (a code, an id, a URL: every text column but a string parameter's value) is held under
+  the `pg_c_utf8` collation, which needs Postgres 17 or later and a UTF-8 database; a column the
+  database holds under another collation is altered by the migration the script writes. Any
+  other change to an existing column or index is written by hand (drop it, then create it).
+  Never edit a migration that has already run.
 - frontend types - from frontend/ `pnpm --filter @haste-health/fhir-types run generate`.
   It writes every release's types (frontend/packages/fhir-types/src/generated/r4, r5; R4B's
   artifacts are kept and nothing is generated from them) and

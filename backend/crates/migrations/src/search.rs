@@ -4,9 +4,10 @@
 //! parameter, so it is what knows whether a database has them all. [`migrate`]
 //! applies the migrations and then has it check; [`pending_migration`] has it
 //! write the migration creating what the database lacks, which `generate
-//! search-migration` saves in `sql/search`. A change to an existing object (a
-//! column's type, an index's definition) is written by hand: drop it, then
-//! create it.
+//! search-migration` saves in `sql/search`. That migration also alters a
+//! column the database holds under another collation than the schema's. Any
+//! other change to an existing object (a column's type, an index's
+//! definition) is written by hand: drop it, then create it.
 
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::pg_search::migration as schema;
@@ -34,8 +35,9 @@ async fn apply(pool: &PgPool) -> Result<(), OperationOutcomeError> {
 /// # Errors
 ///
 /// Returns an error if a migration fails (see [`crate::run`]), or if the
-/// database still lacks a table, column or index the schema needs: a missing
-/// column would otherwise surface as a failed write or search later on.
+/// database still lacks a table, column or index the schema needs, or holds a
+/// column under another collation than the schema's: a missing column would
+/// otherwise surface as a failed write or search later on.
 pub async fn migrate(pool: &PgPool) -> Result<(), OperationOutcomeError> {
     apply(pool).await?;
     schema::check(pool).await?;

@@ -1871,8 +1871,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cb01cd46b0cf372153850f4c6c272d9cbea2da513e07538405148f95bd789f3"
 dependencies = [
  "atomic",
+ "parking_lot",
  "pear",
  "serde",
+ "tempfile",
  "toml 0.8.23",
  "uncased",
  "version_check",
@@ -2294,7 +2296,7 @@ dependencies = [
 
 [[package]]
 name = "haste-access-control"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "futures-util",
  "haste-fhir-client",
@@ -2310,7 +2312,7 @@ dependencies = [
 
 [[package]]
 name = "haste-artifact-patcher"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "json-patch",
  "pulldown-cmark",
@@ -2324,7 +2326,7 @@ dependencies = [
 
 [[package]]
 name = "haste-artifacts"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-client",
  "haste-fhir-model",
@@ -2338,7 +2340,7 @@ dependencies = [
 
 [[package]]
 name = "haste-codegen"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "clap",
  "indexmap 2.14.2",
@@ -2353,7 +2355,7 @@ dependencies = [
 
 [[package]]
 name = "haste-config"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "dotenvy",
  "haste-fhir-model",
@@ -2363,7 +2365,7 @@ dependencies = [
 
 [[package]]
 name = "haste-deidentify"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "chrono",
  "criterion",
@@ -2377,7 +2379,7 @@ dependencies = [
 
 [[package]]
 name = "haste-document-storage"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "bytes",
  "futures-core",
@@ -2398,7 +2400,7 @@ dependencies = [
 
 [[package]]
 name = "haste-encryption"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -2409,7 +2411,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-client"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2431,7 +2433,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-converter"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "clap",
  "haste-fhir-model",
@@ -2450,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-generated-ops"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-model",
  "haste-fhir-operation-error",
@@ -2460,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-model"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "chrono",
  "criterion",
@@ -2477,7 +2479,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-operation-error"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "axum",
  "haste-fhir-model",
@@ -2490,7 +2492,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-operation-error-derive"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2499,7 +2501,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-ops"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-client",
  "haste-fhir-model",
@@ -2510,7 +2512,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-ops-derive"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2519,7 +2521,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-package"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "flate2",
  "haste-fhir-model",
@@ -2533,7 +2535,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-profiling"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "criterion",
  "haste-codegen",
@@ -2550,7 +2552,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-search"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -2577,7 +2579,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-serialization-json"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-serialization-json-derive",
  "serde",
@@ -2587,7 +2589,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-serialization-json-derive"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2596,7 +2598,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-subscription-processor"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "criterion",
  "haste-artifacts",
@@ -2611,7 +2613,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhir-terminology"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "chrono",
  "criterion",
@@ -2629,7 +2631,7 @@ dependencies = [
 
 [[package]]
 name = "haste-fhirpath"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "base64 0.23.1",
  "bumpalo",
@@ -2652,7 +2654,7 @@ dependencies = [
 
 [[package]]
 name = "haste-health"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2706,7 +2708,7 @@ dependencies = [
 
 [[package]]
 name = "haste-hl7v2"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "criterion",
  "haste-fhir-model",
@@ -2719,7 +2721,7 @@ dependencies = [
 
 [[package]]
 name = "haste-jwt"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "criterion",
  "derivative",
@@ -2735,7 +2737,7 @@ dependencies = [
 
 [[package]]
 name = "haste-macro-loads"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -2744,7 +2746,7 @@ dependencies = [
 
 [[package]]
 name = "haste-migrations"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-encryption",
  "haste-fhir-model",
@@ -2760,7 +2762,7 @@ dependencies = [
 
 [[package]]
 name = "haste-openapi-schema-generator"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-model",
  "haste-fhir-operation-error",
@@ -2771,7 +2773,7 @@ dependencies = [
 
 [[package]]
 name = "haste-operation-executor"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "crossbeam-channel",
  "deno_ast",
@@ -2790,7 +2792,7 @@ dependencies = [
 
 [[package]]
 name = "haste-pointer"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-model",
  "haste-reflect",
@@ -2799,18 +2801,18 @@ dependencies = [
 
 [[package]]
 name = "haste-rate-limit"
-version = "0.134.2"
+version = "0.137.0"
 
 [[package]]
 name = "haste-reflect"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-reflect-derive",
 ]
 
 [[package]]
 name = "haste-reflect-derive"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -2818,7 +2820,7 @@ dependencies = [
 
 [[package]]
 name = "haste-repository"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "argon2",
  "chrono",
@@ -2826,6 +2828,7 @@ dependencies = [
  "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",
+ "haste-fhir-serialization-json",
  "haste-jwt",
  "haste-rate-limit",
  "haste-reflect",
@@ -2842,7 +2845,7 @@ dependencies = [
 
 [[package]]
 name = "haste-sd-to-json-schema"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-codegen",
  "haste-fhir-model",
@@ -2855,7 +2858,7 @@ dependencies = [
 
 [[package]]
 name = "haste-server"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "argon2",
  "axum",
@@ -2932,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "haste-sql-on-fhir"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "base64 0.23.1",
  "csv",
@@ -2954,7 +2957,7 @@ dependencies = [
 
 [[package]]
 name = "haste-subscription"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-model",
  "haste-jwt",
@@ -2964,9 +2967,10 @@ dependencies = [
 
 [[package]]
 name = "haste-testscript-runner"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",
@@ -2982,10 +2986,12 @@ dependencies = [
 
 [[package]]
 name = "haste-worker"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "elasticsearch",
+ "figment",
  "haste-artifacts",
+ "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",
  "haste-fhir-search",
@@ -3001,7 +3007,7 @@ dependencies = [
 
 [[package]]
 name = "haste-x-fhir-query"
-version = "0.134.2"
+version = "0.137.0"
 dependencies = [
  "haste-fhir-client",
  "haste-fhir-model",

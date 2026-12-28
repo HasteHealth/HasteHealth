@@ -37,6 +37,7 @@ use haste_server::{
     services,
     tenants::{create_tenant, create_user},
 };
+use haste_worker::search_indexing;
 use std::sync::Arc;
 
 /// Subscription tier to assign a newly created tenant.
@@ -131,6 +132,41 @@ pub(crate) enum AdminCommands {
     DocumentStorage {
         #[command(subcommand)]
         command: DocumentStorageCommands,
+    },
+
+    /// Change how a project is indexed for search.
+    Index {
+        #[command(subcommand)]
+        command: IndexCommands,
+    },
+}
+
+/// Change how a project is indexed for search. Each command is for the
+/// search backend this configuration names.
+#[derive(Subcommand, Debug)]
+pub(crate) enum IndexCommands {
+    /// Have a project indexed as 16 slots, each by a run of its own, so that
+    /// several workers index it at once. For a project written to faster
+    /// than one run indexes it. What the project's run had indexed since its
+    /// cursor last moved is indexed again.
+    Split {
+        /// Tenant of the project.
+        #[arg(short, long)]
+        tenant: String,
+        /// Project to split.
+        #[arg(short, long)]
+        project: String,
+    },
+    /// Have a split project indexed as one run again, from the lowest
+    /// position its slots reached: what the other slots had indexed past it
+    /// is indexed again.
+    Merge {
+        /// Tenant of the project.
+        #[arg(short, long)]
+        tenant: String,
+        /// Project to merge.
+        #[arg(short, long)]
+        project: String,
     },
 }
 
@@ -611,6 +647,49 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                 dry_run,
             } => sweep_document_storage(&config, *older_than_hours, *dry_run).await,
         },
+        AdminCommands::Index { command } => split_or_merge(&config, command).await,
+    }
+}
+
+/// Splits a project's search indexing into slots, or merges them, and says
+/// which it did. A project the command does not apply to is an error, so a
+/// script does not go on as if it had.
+async fn split_or_merge(
+    config: &ServerConfig,
+    command: &IndexCommands,
+) -> Result<(), OperationOutcomeError> {
+    let repo = PGConnection::pool(services::get_pool(config).await.clone());
+    let backend = config.search.lock_kind();
+    let (IndexCommands::Split { tenant, project } | IndexCommands::Merge { tenant, project }) =
+        command;
+    let (tenant, project) = (
+        TenantId::new(tenant.clone())?,
+        ProjectId::new(project.clone())?,
+    );
+    let (changed, done, refused) = match command {
+        IndexCommands::Split { .. } => (
+            search_indexing::split_project(&repo, backend, &tenant, &project).await?,
+            "is now indexed as slots",
+            "does not exist or is split already",
+        ),
+        IndexCommands::Merge { .. } => (
+            search_indexing::merge_project(&repo, backend, &tenant, &project).await?,
+            "is now indexed as one run",
+            "is not split",
+        ),
+    };
+    let subject = format!(
+        "Tenant '{tenant}' project '{}' ({backend})",
+        project.as_ref()
+    );
+    if changed {
+        println!("{subject} {done}.");
+        Ok(())
+    } else {
+        Err(OperationOutcomeError::error(
+            IssueType::invalid(),
+            format!("{subject} {refused}."),
+        ))
     }
 }
 
