@@ -22,6 +22,12 @@ curl https://raw.githubusercontent.com/HasteHealth/HasteHealth/refs/heads/main/d
 docker-compose up
 ```
 
+The compose file keeps two volumes: `postgres-data` holds the database, and
+`platform-key` holds the key that MFA secrets and identity provider client
+secrets are encrypted under. The key is made on the first run and is the only
+copy. Keep the two volumes together: without `platform-key`, those secrets in
+the database cannot be read.
+
 ## Login to the initial tenant
 By default we create a tenant called `my-health` with a test user. 
 Go to your local running admin app [here](http://my-health--system.localhost:3001) to access the admin application for this test tenant.

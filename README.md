@@ -24,6 +24,8 @@ Once the containers are healthy, open `http://my-health--system.localhost:3001` 
 
 This tenant and user are created automatically by the migration step in the compose file.
 
+The compose file makes a platform key on its first run and keeps it in the `platform-key` volume. MFA secrets and identity provider client secrets are encrypted under it, so keep that volume for as long as `postgres-data`.
+
 If you're actively developing on the backend or frontend instead of just running published images, see [Running for Development](#running-for-development) below.
 
 ## Running for Development
