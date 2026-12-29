@@ -674,7 +674,7 @@ pub async fn federated_callback<
             )
         })?;
 
-    let reach = app_state.config.security.identity_provider_reach();
+    let reach = app_state.config.security.identity_provider_urls;
     let (status, token_response) = safe_fetch::post_form(
         token_url,
         reach,

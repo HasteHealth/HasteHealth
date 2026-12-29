@@ -67,7 +67,7 @@ impl<B: Backend> Middleware<B> for IdentityProviderValidation {
         };
 
         if let Some(provider) = written.and_then(Resource::as_version_agnostic::<IdentityProvider>)
-            && let Err(error) = validate(provider, state.config.security.identity_provider_reach())
+            && let Err(error) = validate(provider, state.config.security.identity_provider_urls)
         {
             return Box::pin(std::future::ready(Err(error)));
         }
@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn public_https_endpoints_are_accepted() {
-        assert_eq!(refused(PUBLIC.0, PUBLIC.1, Reach::Public), None);
+        assert_eq!(refused(PUBLIC.0, PUBLIC.1, Reach::PublicHttps), None);
         assert_eq!(refused(PUBLIC.0, PUBLIC.1, Reach::Any), None);
     }
 
@@ -126,15 +126,17 @@ mod tests {
             "x",
         ] {
             assert!(
-                refused(url, PUBLIC.1, Reach::Public).is_some_and(|message| message.starts_with(
-                    "IdentityProvider.oidc.token_endpoint cannot be used: not an https URL"
-                )),
+                refused(url, PUBLIC.1, Reach::PublicHttps)
+                    .is_some_and(|message| message.starts_with(
+                        "IdentityProvider.oidc.token_endpoint cannot be used: not an https URL"
+                    )),
                 "{url}"
             );
             assert!(
-                refused(PUBLIC.0, url, Reach::Public).is_some_and(|message| message.starts_with(
-                    "IdentityProvider.oidc.jwks_uri cannot be used: not an https URL"
-                )),
+                refused(PUBLIC.0, url, Reach::PublicHttps)
+                    .is_some_and(|message| message.starts_with(
+                        "IdentityProvider.oidc.jwks_uri cannot be used: not an https URL"
+                    )),
                 "{url}"
             );
         }
@@ -143,7 +145,12 @@ mod tests {
     #[test]
     fn an_address_inside_a_network_is_refused() {
         assert_eq!(
-            refused("https://169.254.169.254/token", PUBLIC.1, Reach::Public).as_deref(),
+            refused(
+                "https://169.254.169.254/token",
+                PUBLIC.1,
+                Reach::PublicHttps
+            )
+            .as_deref(),
             Some(
                 "IdentityProvider.oidc.token_endpoint cannot be used: the host resolves to an \
                  address that is not public."
@@ -156,7 +163,7 @@ mod tests {
     }
 
     #[test]
-    fn a_deployment_with_private_providers_takes_http() {
+    fn a_deployment_that_takes_any_url_takes_http() {
         assert_eq!(
             refused(
                 "http://keycloak:8080/token",
@@ -178,6 +185,6 @@ mod tests {
         let provider = provider
             .as_version_agnostic::<IdentityProvider>()
             .expect("it is one");
-        assert!(validate(provider, Reach::Public).is_ok());
+        assert!(validate(provider, Reach::PublicHttps).is_ok());
     }
 }

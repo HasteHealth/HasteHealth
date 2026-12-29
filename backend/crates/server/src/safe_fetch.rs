@@ -24,7 +24,7 @@ use reqwest::{
     dns::{Name, Resolve, Resolving},
     header, redirect,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fmt,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
@@ -37,11 +37,13 @@ const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Where a request may go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Where a request may go. A setting names one in snake case:
+/// `public_https`, `any`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Reach {
     /// An `https` URL whose host resolves to public addresses only.
-    Public,
+    PublicHttps,
     /// An `http` or `https` URL at any address. For a deployment whose own
     /// network holds what is requested, where whoever can set the URL is
     /// trusted with that network.
@@ -110,7 +112,7 @@ pub fn public_https_url(url: &str) -> Result<Url, FetchError> {
 /// address is checked here, since it resolves to nothing else.
 pub fn url_within(url: &str, reach: Reach) -> Result<Url, FetchError> {
     match reach {
-        Reach::Public => {
+        Reach::PublicHttps => {
             let url = public_https_url(url)?;
             let public = match url.host() {
                 Some(Host::Ipv4(ip)) => is_public_ipv4(ip),
@@ -247,7 +249,7 @@ async fn client_for(url: &Url, reach: Reach) -> Result<reqwest::Client, FetchErr
     let client = match reach {
         Reach::Any => client,
         // Built per request: the resolved addresses are pinned for this host only.
-        Reach::Public => client
+        Reach::PublicHttps => client
             .https_only(true)
             .no_proxy()
             .dns_resolver(Arc::new(NoResolve))
@@ -301,7 +303,7 @@ pub async fn get(url: &str, reach: Reach, max_bytes: usize) -> Result<Vec<u8>, F
 /// GETs `url`, a public `https` URL, and returns its body of at most
 /// `max_bytes`. See the module documentation for what is refused.
 pub async fn fetch_public_https(url: &str, max_bytes: usize) -> Result<Vec<u8>, FetchError> {
-    get(url, Reach::Public, max_bytes).await
+    get(url, Reach::PublicHttps, max_bytes).await
 }
 
 /// POSTs `form` to `url`, which must be within `reach`, and returns the
@@ -427,8 +429,8 @@ mod tests {
         assert!(!within("gopher://keycloak:70/"));
         assert!(!within("not a url"));
 
-        assert!(url_within("http://127.0.0.1:9000/token", Reach::Public).is_err());
-        assert!(url_within("https://idp.example.com/token", Reach::Public).is_ok());
+        assert!(url_within("http://127.0.0.1:9000/token", Reach::PublicHttps).is_err());
+        assert!(url_within("https://idp.example.com/token", Reach::PublicHttps).is_ok());
     }
 
     #[test]
@@ -442,16 +444,16 @@ mod tests {
         ] {
             assert!(
                 matches!(
-                    url_within(url, Reach::Public),
+                    url_within(url, Reach::PublicHttps),
                     Err(FetchError::PrivateAddress)
                 ),
                 "{url}"
             );
             assert!(url_within(url, Reach::Any).is_ok(), "{url}");
         }
-        assert!(url_within("https://8.8.8.8/token", Reach::Public).is_ok());
+        assert!(url_within("https://8.8.8.8/token", Reach::PublicHttps).is_ok());
         // A name is resolved, and checked, when it is requested.
-        assert!(url_within("https://localhost/token", Reach::Public).is_ok());
+        assert!(url_within("https://localhost/token", Reach::PublicHttps).is_ok());
     }
 
     /// A public request resolves and checks the host before it connects.
@@ -465,14 +467,14 @@ mod tests {
         ] {
             assert!(
                 matches!(
-                    post_form(url, Reach::Public, &[("code", "abc")], 1024).await,
+                    post_form(url, Reach::PublicHttps, &[("code", "abc")], 1024).await,
                     Err(FetchError::PrivateAddress)
                 ),
                 "{url}"
             );
             assert!(
                 matches!(
-                    get(url, Reach::Public, 1024).await,
+                    get(url, Reach::PublicHttps, 1024).await,
                     Err(FetchError::PrivateAddress)
                 ),
                 "{url}"
@@ -481,7 +483,7 @@ mod tests {
         assert!(matches!(
             post_form(
                 "http://example.com/token",
-                Reach::Public,
+                Reach::PublicHttps,
                 &[("code", "abc")],
                 1024
             )

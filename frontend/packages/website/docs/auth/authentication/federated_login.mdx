@@ -120,8 +120,8 @@ that is not public. The server follows no redirect from either.
 
 A deployment whose identity provider is on its own network (a Keycloak beside the
 server, or one on `localhost` during development) sets
-[`security.private_identity_providers`](/docs/reference/configuration#security),
-which accepts `http` and `https` URLs at any address.
+[`security.identity_provider_urls`](/docs/reference/configuration#security) to
+`any`, which accepts `http` and `https` URLs at any address.
 
 ## Client secret
 

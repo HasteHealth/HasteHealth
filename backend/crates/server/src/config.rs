@@ -375,22 +375,12 @@ pub struct SecurityConfig {
     /// tenant key off them.
     pub retired_platform_keys: Vec<PlatformKey>,
     pub certification_key: Option<String>,
-    /// Whether an identity provider's token endpoint and JWKS may be at any
-    /// address, over `http` as well. Off, they are `https` URLs at public
-    /// addresses. For a deployment whose identity providers are on its own
-    /// network, where whoever may write one is trusted with that network.
-    pub private_identity_providers: bool,
-}
-
-impl SecurityConfig {
-    /// Where the server may request an identity provider's endpoints.
-    pub fn identity_provider_reach(&self) -> Reach {
-        if self.private_identity_providers {
-            Reach::Any
-        } else {
-            Reach::Public
-        }
-    }
+    /// The URLs an identity provider's token endpoint and JWKS may have.
+    /// `public_https`: `https` URLs at public addresses. `any`: `http` as
+    /// well, at any address, for a deployment whose identity providers are
+    /// on its own network, where whoever may write one is trusted with that
+    /// network.
+    pub identity_provider_urls: Reach,
 }
 
 /// A key that wraps tenant keys, with what its kind needs to be used.
@@ -613,7 +603,7 @@ impl Default for SecurityConfig {
             platform_key: None,
             retired_platform_keys: Vec::new(),
             certification_key: None,
-            private_identity_providers: false,
+            identity_provider_urls: Reach::PublicHttps,
         }
     }
 }
@@ -714,6 +704,29 @@ mod tests {
         ] {
             let error = serde_json::from_value::<SecurityConfig>(removed).unwrap_err();
             assert!(error.to_string().contains("platform_key"), "{error}");
+        }
+    }
+
+    /// The URLs an identity provider may have are said by name, and nothing
+    /// else is read as one: not a boolean, nor a name the server lacks.
+    #[test]
+    fn identity_provider_urls_are_read_by_name() {
+        let urls = |value: serde_json::Value| {
+            serde_json::from_value::<SecurityConfig>(
+                serde_json::json!({ "identity_provider_urls": value }),
+            )
+            .map(|security| security.identity_provider_urls)
+        };
+
+        assert_eq!(
+            SecurityConfig::default().identity_provider_urls,
+            Reach::PublicHttps
+        );
+        assert_eq!(urls("public_https".into()).unwrap(), Reach::PublicHttps);
+        assert_eq!(urls("any".into()).unwrap(), Reach::Any);
+
+        for unreadable in ["private".into(), "Any".into(), true.into()] {
+            assert!(urls(unreadable).is_err());
         }
     }
 
