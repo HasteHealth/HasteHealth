@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798574308400,
+  "lastUpdate": 1798574318546,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6263,6 +6263,36 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/HasteHealth/HasteHealth/commit/3019389fba88e5778971e591ac48f180ffbf2daf"
         },
         "date": 1798574306643,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.6,
+            "unit": "%",
+            "extra": "53548 of 91413 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "48e2703b2258e84f329db46236b1ef617750ab48",
+          "message": "Put GREATEST in psql rate limit check to ensure never goes below zero in sql (#1821)",
+          "timestamp": "2026-12-29T13:32:15-06:00",
+          "tree_id": "0e2193937ff6a2ebe47eb4657d5301681adc59e0",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/48e2703b2258e84f329db46236b1ef617750ab48"
+        },
+        "date": 1798574317460,
         "tool": "customBiggerIsBetter",
         "benches": [
           {
