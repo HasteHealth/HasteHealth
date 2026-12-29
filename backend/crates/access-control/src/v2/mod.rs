@@ -2,24 +2,30 @@
 //!
 //! There is no V2 engine: a V2 policy is evaluated as the V3 policy [`translate`] makes of
 //! it, in V2's place among a principal's policies ([`evaluate_policies`]). The translation
-//! keeps what V2 decided, with two changes V3 makes on purpose:
+//! keeps what V2 decided, with one change V3 makes on purpose: a deny rule whose condition
+//! is false no longer permits. V2 read it as a permit, V3 reads it as not applicable, so a
+//! policy that relied on it stops granting that access.
 //!
-//! - A deny rule whose condition is false no longer permits. V2 read it as a permit, V3
-//!   reads it as not applicable, so a policy that relied on it stops granting that access.
-//! - A permit rule whose target holds and whose condition is false is not applicable, not
-//!   a deny, so it no longer ends the policy for the rules after it.
+//! A V2 rule permits, denies or, where its target is false, decides nothing, and a policy
+//! grants a request when one of its rules permits and none denies. A V3 rule cannot keep
+//! the three apart at every depth, so a rule is translated for one half of them: as a
+//! rule that permits exactly where it did, or as one that denies exactly where it did.
 //!
 //! How each part translates:
 //!
 //! - `engine` `full-access` is one permit rule with no target or condition.
 //! - A rule without `combineBehavior` is a decision rule of its `effect` with its target
-//!   and condition, which follow V3's boolean reading: empty is false.
-//! - `any` is a rule whose nested rules combine permit-overrides.
-//! - `all-of` is a rule whose condition is every child's target, so it does not apply
-//!   unless they all do. Its children, each wrapped deny-unless-permit, combine
-//!   deny-overrides: it permits when every child permits and denies otherwise.
-//! - The policy's rules combine deny-overrides: a rule that denies ends the policy, as it
-//!   did in V2.
+//!   and condition, which follow V3's boolean reading: empty is false. A permit rule also
+//!   denies where its target holds and its condition does not, as it did in V2: its
+//!   condition is then on a nested permit rule, under deny-unless-permit.
+//! - `any` permits where one of its rules does and denies where every one does; `all-of`
+//!   denies where one does and permits where every one does. "One" is the rules under
+//!   permit-overrides or deny-overrides; "every one" is each rule wrapped (deny-unless-permit
+//!   or permit-unless-deny) under the other.
+//! - A policy whose rules hold none of their own is those rules under deny-overrides: each
+//!   is exact, and one that denies ends the policy, as it did in V2. Any other policy is
+//!   its rules as what denies, then one deny-unless-permit rule holding them as what
+//!   permits, under deny-overrides: it permits where no rule denies and one permits.
 //! - An `attribute` whose operation reads neither `%request` nor another attribute, and
 //!   that no other attribute reads, is principal scope; any other is request scope, within
 //!   its limits. A target reading a request-scope attribute moves into its rule's
@@ -170,13 +176,7 @@ fn rule_engine(
         rewrite: &rewrite,
         request_scoped: &request_scoped,
     };
-    let rule = policy
-        .rule
-        .iter()
-        .flatten()
-        .enumerate()
-        .map(|(index, rule)| rules.rule(rule, &format!("AccessPolicyV2.rule[{index}]"), false))
-        .collect::<Result<_, _>>()?;
+    let rule = rules.policy(policy.rule.as_deref().unwrap_or_default())?;
 
     let attribute = scoped
         .into_iter()
@@ -352,102 +352,209 @@ struct Rules<'a> {
     request_scoped: &'a [&'a str],
 }
 
+/// What a translated rule keeps of a V2 rule's decision.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Half {
+    /// It permits exactly where the V2 rule permitted, and never elsewhere.
+    Permits,
+    /// It denies exactly where the V2 rule denied, and never elsewhere.
+    Denies,
+}
+
+impl Half {
+    /// The rule type that decides this half.
+    fn type_(self) -> BoundCode<Accesspolicyv3ruletype> {
+        match self {
+            Half::Permits => Accesspolicyv3ruletype::permit(),
+            Half::Denies => Accesspolicyv3ruletype::deny(),
+        }
+    }
+
+    /// The combining under which one rule deciding this half is enough.
+    fn overrides(self) -> BoundCode<Accesspolicyv3combining> {
+        match self {
+            Half::Permits => Accesspolicyv3combining::permit_overrides(),
+            Half::Denies => Accesspolicyv3combining::deny_overrides(),
+        }
+    }
+
+    /// The combining under which every rule must decide this half: one that does not
+    /// decides the other.
+    fn unless(self) -> BoundCode<Accesspolicyv3combining> {
+        match self {
+            Half::Permits => Accesspolicyv3combining::deny_unless_permit(),
+            Half::Denies => Accesspolicyv3combining::permit_unless_deny(),
+        }
+    }
+
+    fn other(self) -> Self {
+        match self {
+            Half::Permits => Half::Denies,
+            Half::Denies => Half::Permits,
+        }
+    }
+}
+
 impl Rules<'_> {
-    /// `rule`, which `path` names. When `gated`, its parent checks its target already.
+    /// A policy's `rules` as V3 rules under deny-overrides.
+    fn policy(
+        &self,
+        rules: &[AccessPolicyV2Rule],
+    ) -> Result<Vec<AccessPolicyV3Rule>, OperationOutcomeError> {
+        let translated = |half| {
+            rules
+                .iter()
+                .enumerate()
+                .map(|(index, rule)| {
+                    self.rule(rule, &format!("AccessPolicyV2.rule[{index}]"), half)
+                })
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let denies = translated(Half::Denies)?;
+        let permits = translated(Half::Permits)?;
+
+        // A rule holding none of its own needs one half only: what denies for it also
+        // permits exactly where it did, and one that never denies is what permits for
+        // it. So each is evaluated once.
+        if rules.iter().all(|rule| rule.rule.is_none()) {
+            return Ok(denies
+                .into_iter()
+                .zip(permits)
+                .filter_map(|(denies, permits)| denies.or(permits))
+                .collect());
+        }
+        // What denies may permit elsewhere, so the last rule denies unless a rule permits.
+        let permits: Vec<_> = permits.into_iter().flatten().collect();
+        let permitted = AccessPolicyV3Rule {
+            combining: Some(Half::Permits.unless()),
+            rule: (!permits.is_empty()).then_some(permits),
+            ..decision(Accesspolicyv3ruletype::deny())
+        };
+        Ok(denies.into_iter().flatten().chain([permitted]).collect())
+    }
+
+    /// `rule`, which `path` names, as a V3 rule that decides `half` exactly where `rule`
+    /// did and may decide the other half elsewhere. `None` when `rule` never decides
+    /// `half`.
     fn rule(
         &self,
         rule: &AccessPolicyV2Rule,
         path: &str,
-        gated: bool,
-    ) -> Result<AccessPolicyV3Rule, OperationOutcomeError> {
-        let target = if gated {
-            None
-        } else {
-            self.target(rule, path)?
-        };
-        let named = |type_| AccessPolicyV3Rule {
-            name: Some(rule.name.clone()),
-            description: rule.description.clone(),
-            ..decision(type_)
-        };
+        half: Half,
+    ) -> Result<Option<AccessPolicyV3Rule>, OperationOutcomeError> {
+        let target = self.target(rule, path)?;
         let combine = rule
             .combineBehavior
             .as_ref()
             .filter(|combine| **combine != AccessPolicyv2CombineBehavior::null());
-        let nested = rule.rule.as_deref();
+        match combine {
+            None => self.conditioned(rule, path, half, target),
+            Some(combine) => self.combined(rule, combine, path, half, target),
+        }
+    }
 
-        let Some(combine) = combine else {
-            if nested.is_some() {
-                return Err(invalid(
-                    &format!("{path}.rule"),
-                    "a rule without combineBehavior cannot hold rules",
-                ));
-            }
-            let condition = rule.condition.as_ref().ok_or_else(|| {
-                invalid(
-                    &format!("{path}.condition"),
-                    "a rule without combineBehavior needs a condition",
-                )
-            })?;
-            let condition = self.fhirpath(&condition.expression, &format!("{path}.condition"))?;
-            return Ok(self.gates(named(effect(rule, path)?), target, Some(condition)));
+    /// [`Rules::rule`] for a rule without `combineBehavior`, which decides by its `effect`
+    /// where `target` and its condition hold.
+    fn conditioned(
+        &self,
+        rule: &AccessPolicyV2Rule,
+        path: &str,
+        half: Half,
+        target: Option<String>,
+    ) -> Result<Option<AccessPolicyV3Rule>, OperationOutcomeError> {
+        if rule.rule.is_some() {
+            return Err(invalid(
+                &format!("{path}.rule"),
+                "a rule without combineBehavior cannot hold rules",
+            ));
+        }
+        let condition = rule.condition.as_ref().ok_or_else(|| {
+            invalid(
+                &format!("{path}.condition"),
+                "a rule without combineBehavior needs a condition",
+            )
+        })?;
+        let condition = self.fhirpath(&condition.expression, &format!("{path}.condition"))?;
+        let effect = effect(rule, path)?;
+
+        if effect == half.type_() {
+            return Ok(Some(self.gates(
+                named(rule, effect),
+                target,
+                Some(condition),
+            )));
+        }
+        // A deny rule never permits, and a permit rule whose condition is always true
+        // never denies.
+        if half == Half::Permits || condition.trim() == "true" {
+            return Ok(None);
+        }
+        // A permit rule denies where its target holds and its condition does not.
+        let permit = self.gates(decision(effect), None, Some(condition));
+        let unless_permitted = AccessPolicyV3Rule {
+            combining: Some(Half::Permits.unless()),
+            rule: Some(vec![permit]),
+            ..named(rule, Accesspolicyv3ruletype::permit())
         };
+        Ok(Some(self.gates(unless_permitted, target, None)))
+    }
 
+    /// [`Rules::rule`] for a rule that decides by the rules it holds: `combine` is `any`
+    /// or `all-of`, and `target` gates it.
+    fn combined(
+        &self,
+        rule: &AccessPolicyV2Rule,
+        combine: &BoundCode<AccessPolicyv2CombineBehavior>,
+        path: &str,
+        half: Half,
+        target: Option<String>,
+    ) -> Result<Option<AccessPolicyV3Rule>, OperationOutcomeError> {
         if rule.condition.is_some() {
             return Err(invalid(
                 &format!("{path}.condition"),
                 "a rule with a combineBehavior cannot carry a condition",
             ));
         }
-        let nested = nested.unwrap_or_default();
-        let child_path = |index: usize| format!("{path}.rule[{index}]");
-
-        if *combine == AccessPolicyv2CombineBehavior::any() {
-            // V2's `any` with no rules denies.
-            if nested.is_empty() {
-                return Ok(self.gates(named(Accesspolicyv3ruletype::deny()), target, None));
-            }
-            let children = nested
-                .iter()
-                .enumerate()
-                .map(|(index, child)| self.rule(child, &child_path(index), false))
-                .collect::<Result<_, _>>()?;
-            let parent = AccessPolicyV3Rule {
-                combining: Some(Accesspolicyv3combining::permit_overrides()),
-                rule: Some(children),
-                ..named(Accesspolicyv3ruletype::permit())
-            };
-            Ok(self.gates(parent, target, None))
+        // Whether one nested rule deciding `half` is enough, or every one must.
+        let one = if *combine == AccessPolicyv2CombineBehavior::any() {
+            half == Half::Permits
         } else if *combine == AccessPolicyv2CombineBehavior::all_of() {
-            // V2's `all-of` with no rules permits.
-            if nested.is_empty() {
-                return Ok(self.gates(named(Accesspolicyv3ruletype::permit()), target, None));
-            }
-            let gate = nested
-                .iter()
-                .enumerate()
-                .map(|(index, child)| self.target(child, &child_path(index)))
-                .collect::<Result<Vec<_>, _>>()?
-                .into_iter()
-                .flatten()
-                .reduce(|left, right| conjunction(&left, &right));
-            let children = nested
-                .iter()
-                .enumerate()
-                .map(|(index, child)| self.rule(child, &child_path(index), true).map(must_permit))
-                .collect::<Result<_, _>>()?;
-            let parent = AccessPolicyV3Rule {
-                combining: Some(Accesspolicyv3combining::deny_overrides()),
-                rule: Some(children),
-                ..named(Accesspolicyv3ruletype::permit())
-            };
-            Ok(self.gates(parent, target, gate))
+            half == Half::Denies
         } else {
-            Err(invalid(
+            return Err(invalid(
                 &format!("{path}.combineBehavior"),
                 "the combineBehavior is not any or all-of",
-            ))
-        }
+            ));
+        };
+        let children = rule
+            .rule
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+            .map(|(index, child)| self.rule(child, &format!("{path}.rule[{index}]"), half))
+            .collect::<Result<Vec<_>, _>>()?;
+        let parent = |combining, children| AccessPolicyV3Rule {
+            combining: Some(combining),
+            rule: Some(children),
+            ..named(rule, half.type_())
+        };
+
+        let decided = if one {
+            let children: Vec<_> = children.into_iter().flatten().collect();
+            (!children.is_empty()).then(|| parent(half.overrides(), children))
+        } else if children.is_empty() {
+            // V2's `all-of` with no rules permits, and its `any` with none denies.
+            Some(named(rule, half.type_()))
+        } else {
+            // One that never decides `half` leaves the rule never deciding it.
+            children
+                .into_iter()
+                .map(|child| child.map(|child| must(half, child)))
+                .collect::<Option<Vec<_>>>()
+                .map(|children| parent(half.other().overrides(), children))
+        };
+        Ok(decided.map(|decided| self.gates(decided, target, None)))
     }
 
     /// `rule`'s target as V3 reads it.
@@ -521,12 +628,25 @@ fn decision(type_: BoundCode<Accesspolicyv3ruletype>) -> AccessPolicyV3Rule {
     }
 }
 
-/// `rule`, wrapped so that anything but its permit is a deny: one child of an `all-of`.
-fn must_permit(rule: AccessPolicyV3Rule) -> AccessPolicyV3Rule {
+/// A decision rule of `type_` that keeps `rule`'s name and description.
+fn named(
+    rule: &AccessPolicyV2Rule,
+    type_: BoundCode<Accesspolicyv3ruletype>,
+) -> AccessPolicyV3Rule {
     AccessPolicyV3Rule {
-        combining: Some(Accesspolicyv3combining::deny_unless_permit()),
+        name: Some(rule.name.clone()),
+        description: rule.description.clone(),
+        ..decision(type_)
+    }
+}
+
+/// `rule`, wrapped so that it decides `half` where it did and the other half elsewhere:
+/// one of the rules that must all decide `half`.
+fn must(half: Half, rule: AccessPolicyV3Rule) -> AccessPolicyV3Rule {
+    AccessPolicyV3Rule {
+        combining: Some(half.unless()),
         rule: Some(vec![rule]),
-        ..decision(Accesspolicyv3ruletype::permit())
+        ..decision(half.type_())
     }
 }
 

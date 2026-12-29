@@ -130,6 +130,8 @@ Each rule has an optional `target` (should this rule run at all?) and a `conditi
 - **effect**: `permit` (default) or `deny`
 - **combineBehavior**: `all-of` (every child rule must pass) or `any` (one is enough)
 
+A policy grants a request when at least one of its rules permits it and none denies it. A rule whose `target` is false is skipped. A `permit` rule whose target holds and whose `condition` is false denies the request, so several rules without targets must all pass; give each rule a `target` to make them alternatives. A `deny` rule denies where its condition is true and is skipped otherwise.
+
 ## Policy Evaluation
 
 1. Each request looks up every `AccessPolicyV2` reachable through the user's (or client's) `AccessPolicyV2Assignment`s, in its current version. A server keeps what it looked up for [`access_control.policy_cache_seconds`](/docs/reference/configuration#access_control) (30 seconds by default), so a policy edited or deleted, or an assignment removed, applies within that time without signing in again. A new assignment applies the same way once the search index has it.
