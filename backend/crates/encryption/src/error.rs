@@ -23,6 +23,9 @@ pub enum EncryptionError {
     #[error(code = "exception", diagnostic = "Decryption failed: {arg0}")]
     DecryptionFailed(String),
 
+    #[error(code = "exception", diagnostic = "Failed to wrap the key: {arg0}")]
+    KeyWrapFailed(String),
+
     #[error(code = "exception", diagnostic = "Failed to unwrap the key: {arg0}")]
     KeyUnwrapFailed(String),
 

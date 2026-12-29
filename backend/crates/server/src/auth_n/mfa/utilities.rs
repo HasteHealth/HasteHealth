@@ -67,7 +67,13 @@ where
         .ok_or(AuthError::MfaCredentialMissingId)?;
 
     TenantSecrets::new(tenant_keys, &transaction)
-        .put(tenant, TenantSecretKind::MfaTotp, credential_id, secret)
+        .put(
+            tenant,
+            TenantSecretKind::MfaTotp,
+            credential_id,
+            secret,
+            None,
+        )
         .await?;
 
     transaction.commit().await?;
@@ -91,7 +97,12 @@ where
         .ok_or(AuthError::MfaCredentialMissingId)?;
 
     let Some(secret) = secrets
-        .get(&credential.tenant, TenantSecretKind::MfaTotp, credential_id)
+        .get(
+            &credential.tenant,
+            TenantSecretKind::MfaTotp,
+            credential_id,
+            None,
+        )
         .await?
     else {
         tracing::error!(

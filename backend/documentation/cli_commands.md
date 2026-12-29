@@ -83,8 +83,15 @@ This document contains the help content for the `haste-health` command-line prog
 * [`haste-health admin migrate repo`↴](#haste-health-admin-migrate-repo)
 * [`haste-health admin migrate search`↴](#haste-health-admin-migrate-search)
 * [`haste-health admin migrate all`↴](#haste-health-admin-migrate-all)
+* [`haste-health admin keys`↴](#haste-health-admin-keys)
+* [`haste-health admin keys rotate`↴](#haste-health-admin-keys-rotate)
+* [`haste-health admin keys rewrap`↴](#haste-health-admin-keys-rewrap)
+* [`haste-health admin keys status`↴](#haste-health-admin-keys-status)
 * [`haste-health admin document-storage`↴](#haste-health-admin-document-storage)
 * [`haste-health admin document-storage sweep`↴](#haste-health-admin-document-storage-sweep)
+* [`haste-health admin index`↴](#haste-health-admin-index)
+* [`haste-health admin index split`↴](#haste-health-admin-index-split)
+* [`haste-health admin index merge`↴](#haste-health-admin-index-merge)
 * [`haste-health hl7v2`↴](#haste-health-hl7v2)
 * [`haste-health hl7v2 receiver`↴](#haste-health-hl7v2-receiver)
 * [`haste-health hl7v2 sender`↴](#haste-health-hl7v2-sender)
@@ -768,7 +775,9 @@ Server-side administrative operations (tenants, users, clients, migrations)
 * `user` — Manage users
 * `client` — Manage OIDC ClientApplication resources
 * `migrate` — Run repository and search migrations
+* `keys` — Manage the keys that encrypt tenants' secrets
 * `document-storage` — Maintain the document storage that holds large Binary content
+* `index` — Change how a project is indexed for search
 
 
 
@@ -864,7 +873,7 @@ Create a ClientApplication and, for client-credentials clients, an AccessPolicyV
 ###### **Options:**
 
 * `-i`, `--id <ID>` — OIDC client ID to create
-* `-s`, `--secret <SECRET>` — Required for --grant-type client-credentials. Ignored (and unset, making the client public) for --grant-type authorization-code
+* `-s`, `--secret <SECRET>` — The secret of a --grant-type client-credentials client. Without it the server generates one and prints it once: it is stored as a hash and cannot be read again. Ignored (and unset, making the client public) for --grant-type authorization-code
 * `-t`, `--tenant <TENANT>` — Tenant to create the client in
 * `-p`, `--project <PROJECT>` — Project to create the client in
 * `--grant-type <GRANT_TYPE>` — OAuth grant type the client uses to authenticate
@@ -920,6 +929,60 @@ Run all of the above: search, then repo
 
 
 
+## `haste-health admin keys`
+
+Manage the keys that encrypt tenants' secrets
+
+**Usage:** `haste-health admin keys <COMMAND>`
+
+###### **Subcommands:**
+
+* `rotate` — Give a tenant a new encryption key and move its secrets to it. The replaced key is retired and kept: it still reads earlier backups
+* `rewrap` — Wrap every tenant key under the platform key the settings name (`security.platform_key`). Run it after changing the platform key, with the key it replaced still in the settings as a retired one. No secret is touched
+* `status` — List each tenant's key versions, with their dates, the platform key that wraps each and how many secrets each encrypts
+
+
+
+## `haste-health admin keys rotate`
+
+Give a tenant a new encryption key and move its secrets to it. The replaced key is retired and kept: it still reads earlier backups.
+
+A running server can store secrets under the retired key for five more minutes, so the command waits that long and moves the secrets once more before it reports. It can be run again after an interruption.
+
+**Usage:** `haste-health admin keys rotate [OPTIONS]`
+
+###### **Options:**
+
+* `-t`, `--tenant <TENANT>` — The tenant whose key to rotate
+* `--all` — Rotate the key of every tenant that has one
+* `--older-than-days <OLDER_THAN_DAYS>` — Give a new key only to a tenant whose key is at least this many days old. Secrets still under a retired key are moved either way
+
+  Default value: `0`
+* `--finish` — Create no new key: only move the secrets still under a retired key, which finishes a rotation that was interrupted
+* `--no-wait` — Do not wait for running servers to stop using the retired key. Run again with --finish five minutes later
+
+
+
+## `haste-health admin keys rewrap`
+
+Wrap every tenant key under the platform key the settings name (`security.platform_key`). Run it after changing the platform key, with the key it replaced still in the settings as a retired one. No secret is touched
+
+**Usage:** `haste-health admin keys rewrap`
+
+
+
+## `haste-health admin keys status`
+
+List each tenant's key versions, with their dates, the platform key that wraps each and how many secrets each encrypts
+
+**Usage:** `haste-health admin keys status [OPTIONS]`
+
+###### **Options:**
+
+* `-t`, `--tenant <TENANT>` — Only this tenant's keys
+
+
+
 ## `haste-health admin document-storage`
 
 Maintain the document storage that holds large Binary content
@@ -944,6 +1007,45 @@ Remove stored Binary content that no resource version refers to: left behind by 
 
   Default value: `24`
 * `--dry-run` — Count what would be removed without removing anything
+
+
+
+## `haste-health admin index`
+
+Change how a project is indexed for search
+
+**Usage:** `haste-health admin index <COMMAND>`
+
+###### **Subcommands:**
+
+* `split` — Have a project indexed as 16 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
+* `merge` — Have a split project indexed as one run again, from the lowest position its slots reached: what the other slots had indexed past it is indexed again
+
+
+
+## `haste-health admin index split`
+
+Have a project indexed as 16 slots, each by a run of its own, so that several workers index it at once. For a project written to faster than one run indexes it. What the project's run had indexed since its cursor last moved is indexed again
+
+**Usage:** `haste-health admin index split --tenant <TENANT> --project <PROJECT>`
+
+###### **Options:**
+
+* `-t`, `--tenant <TENANT>` — Tenant of the project
+* `-p`, `--project <PROJECT>` — Project to split
+
+
+
+## `haste-health admin index merge`
+
+Have a split project indexed as one run again, from the lowest position its slots reached: what the other slots had indexed past it is indexed again
+
+**Usage:** `haste-health admin index merge --tenant <TENANT> --project <PROJECT>`
+
+###### **Options:**
+
+* `-t`, `--tenant <TENANT>` — Tenant of the project
+* `-p`, `--project <PROJECT>` — Project to merge
 
 
 

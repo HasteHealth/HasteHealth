@@ -63,6 +63,8 @@ impl<Resolver: CanonicalResolver> FHIRProfileArguments<Resolver> {
 
 #[derive(Clone)]
 pub struct FHIRProfileCTX<'a, Resolver: CanonicalResolver> {
+    /// Whether what is compiled from the profile is kept for its next validation.
+    kept: bool,
     resolver: Arc<Resolver>,
     profile: Arc<Resource>,
     root: &'a dyn MetaValue,
@@ -88,11 +90,24 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
             ));
         }
         Ok(Self {
+            kept: true,
             resolver,
             profile,
             root,
             limits: ValidationLimits::default(),
         })
+    }
+
+    /// Validates against the profile this once: what is compiled from it is
+    /// dropped with the validation.
+    ///
+    /// For a profile the resolver does not serve, such as a draft. What is
+    /// compiled is kept by the profile's allocation, and a profile given in
+    /// its own allocation each time would leave an entry behind each time.
+    #[must_use]
+    pub fn once(mut self) -> Self {
+        self.kept = false;
+        self
     }
 
     /// The `StructureDefinition` of this profile context, of whichever
@@ -128,7 +143,7 @@ pub async fn validate_profile(
             "Only profiles with derivation 'constraint' are supported".to_string(),
         ));
     }
-    let graph = graph::graph_for(ctx.resolver.as_ref(), &ctx.profile).await?;
+    let graph = graph::graph_for(ctx.resolver.as_ref(), &ctx.profile, ctx.kept).await?;
     Ok(Outcome {
         issue: validate::validate(&graph, ctx.root, ctx.limits.max_steps)?,
     })

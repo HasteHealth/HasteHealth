@@ -30,6 +30,7 @@ import { LaunchAppButton, canLaunchFrom } from "./LaunchAppButton";
 import { Badge, PanelHeader } from "./PanelHeader";
 import { resourceViews } from "./registry";
 import { GeneratedForm } from "./GeneratedForm";
+import { useSecretAction } from "./secretAction";
 import { useViewTabs } from "./useViewTabs";
 import "./views";
 import { getFHIRVersion } from "../../db/fhirVersion";
@@ -249,6 +250,14 @@ export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
     [draft, resource],
   );
 
+  const secretAction = useSecretAction({
+    resourceType,
+    resourceId,
+    dirty,
+    onChange: readOnly ? undefined : setDraft,
+    onStored: setSaved,
+  });
+
   const save = () => {
     if (!draft) return;
     setSaving(true);
@@ -304,6 +313,7 @@ export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
           resource={(draft ?? resource) as Resource}
           resourceType={resourceType}
           onChange={readOnly ? undefined : setDraft}
+          secretAction={secretAction}
         />
       ),
     },

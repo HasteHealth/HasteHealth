@@ -184,7 +184,8 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | Key | Env var | Default |
 | --- | --- | --- |
 | `security.publicize_fhir_metadata` | `HASTE_SECURITY.publicize_fhir_metadata` | **`true`** — exposes `/fhir/{version}/metadata` without authentication. Set to `false` to require auth on the capability statement. |
-| `security.aes_key` | `HASTE_SECURITY.aes_key` | unset | **Not the raw key** — the *name* of a secret resolved through `security.encryption` (below). The key it names wraps each tenant's encryption key, which encrypts the tenant's stored MFA TOTP secrets; MFA setup fails without it configured. `admin migrate repo` also uses it to decrypt the TOTP secrets of credentials created before tenants had their own keys: it copies those to the tenant's key, and fails without this key while there are any to copy. The server reads a TOTP secret under the tenant's key only. |
+| `security.platform_key` | see [below](#securityplatform_key--the-platform-key-by-its-kind) | unset | The platform key, with its kind: a local key, or a key in AWS KMS. It wraps each tenant's encryption key, which encrypts the tenant's stored MFA TOTP secrets and the client secrets of its identity providers; MFA setup, and writing an identity provider's secret, fail without it configured. `admin migrate repo` fails without it while an identity provider still holds its client secret in its resource, which it moves under the tenant's key. It also uses the local platform key (this one, or else the first retired one that is local) to decrypt the TOTP secrets of credentials created before tenants had their own keys: it copies those to the tenant's key, and fails without that key while there are any to copy. The server reads a TOTP secret under the tenant's key only. |
+| `security.retired_platform_keys` | `HASTE_SECURITY.retired_platform_keys` | `[]` | The platform keys that `platform_key` replaced, each with its kind as `platform_key` has it. The server no longer wraps with them and still unwraps the tenant keys they wrapped, until `admin keys rewrap` has moved those (see [Changing the platform key](#changing-the-platform-key)). In `haste.toml`, one `[[security.retired_platform_keys]]` table for each; as an environment variable, a list such as `[{type="local",name="AES_KEY"}]`. |
 | `security.certification_key` | `HASTE_SECURITY.certification_key` | unset | Defined but currently **unused** anywhere in the server. |
 
 #### `[security.mfa]`
@@ -193,7 +194,7 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | --- | --- | --- |
 | `security.mfa.max_credentials_per_user` | `HASTE_SECURITY.mfa.max_credentials_per_user` | `1` |
 
-#### `[security.encryption]` — secret provider for `aes_key` / `certification_key`
+#### `[security.encryption]` — secret provider for a local platform key / `certification_key`
 
 Tagged by `type`: `environment` (default), `gcp`, or `aws`.
 
@@ -203,6 +204,79 @@ Tagged by `type`: `environment` (default), `gcp`, or `aws`.
 | `security.encryption.prefix` (environment only) | `HASTE_SECURITY.encryption.prefix` | `HASTE_SECRET_` |
 | `security.encryption.project_id` (gcp only) | `HASTE_SECURITY.encryption.project_id` | — |
 | `security.encryption.region` (aws only) | `HASTE_SECURITY.encryption.region` | — |
+
+#### `[security.platform_key]` — the platform key, by its kind
+
+Tagged by `type`: `local` or `aws_kms`.
+
+:::warning Replaces `security.aes_key`
+`security.aes_key = "NAME"` and `security.retired_aes_keys` are no longer read, and the server, the worker and `admin` commands refuse to start while either is set. Name the same key as `{ type = "local", name = "NAME" }`: as environment variables, `HASTE_SECURITY.platform_key.type=local` and `HASTE_SECURITY.platform_key.name=NAME`. The key itself, and the secret it is read from, do not change.
+:::
+
+| Key | Env var | |
+| --- | --- | --- |
+| `security.platform_key.type` | `HASTE_SECURITY.platform_key.type` | `local`: a key the secret provider (`security.encryption`) holds. `aws_kms`: a symmetric key in AWS KMS, which it never leaves (see [Keeping the platform key in AWS KMS](#keeping-the-platform-key-in-aws-kms)). |
+| `security.platform_key.name` (local only) | `HASTE_SECURITY.platform_key.name` | **Not the raw key** — the *name* of a secret resolved through `security.encryption` (above): 32 bytes, base64-encoded. |
+| `security.platform_key.key_id` (aws_kms only) | `HASTE_SECURITY.platform_key.key_id` | The KMS key's ARN. |
+
+```toml
+# A local key: the secret AES_KEY (HASTE_SECRET_AES_KEY with the default provider).
+[security.platform_key]
+type = "local"
+name = "AES_KEY"
+```
+
+```toml
+# A key in AWS KMS.
+[security.platform_key]
+type = "aws_kms"
+key_id = "arn:aws:kms:eu-west-1:111122223333:key/4581a7cf-3b7e-4ac1-8873-d67aa4717359"
+
+# The local key it replaced, until `admin keys rewrap` has run.
+[[security.retired_platform_keys]]
+type = "local"
+name = "AES_KEY"
+```
+
+#### Rotating a tenant's key
+
+Each tenant has its own encryption key, in versions: one is active and encrypts, and a retired one still decrypts what it encrypted. `haste-health admin keys status` lists every version with the dates it was created and retired, the platform key that wraps it, and how many secrets it encrypts (`--tenant <id>` for one tenant).
+
+`haste-health admin keys rotate --tenant <id>` (or `--all`) gives the tenant a new key and moves its secrets to it: each is decrypted under the version it was stored with, encrypted under the new one, read back, and only then stored in place of the old. The time a secret was set does not change, and a secret replaced while the command runs is left as it was replaced. The command needs the same `security.platform_key` and database settings as the server.
+
+A running server keeps a tenant's key in memory for five minutes, and stores secrets under the retired version for that long. The command waits that out, moves the secrets once more, and then reports whether any retired version is still in use. `--no-wait` skips the wait; run the command again with `--finish` afterwards.
+
+| Option | |
+| --- | --- |
+| `--older-than-days <n>` | Gives a new key only to a tenant whose active key is at least `n` days old. Run on a schedule, it keeps every key younger than that. After an interrupted `--all`, `--older-than-days 1` passes over the tenants already done. |
+| `--finish` | Creates no new key. It only moves the secrets still under a retired version: what an interrupted rotation left, or what a running server stored after `--no-wait`. |
+
+A retired version is kept: a database backup taken before the rotation needs it to be read. A secret that cannot be moved (it does not decrypt) is logged and stays under its version; the command then exits with an error after moving the rest.
+
+#### Changing the platform key
+
+The platform key wraps every tenant key, and each wrapped tenant key is stored with the name of the platform key that wrapped it. A new platform key therefore goes under a new name; the value behind a name is never changed. Changing it touches no secret:
+
+1. Add the new key to the secret provider under a new name (with the `environment` provider and its default prefix, `HASTE_SECRET_AES_KEY_2` for the name `AES_KEY_2`), next to the old one.
+2. Set the `name` of `security.platform_key` to the new name and list the old key in `security.retired_platform_keys` (`{ type = "local", name = "AES_KEY" }`), for the server, the worker and the migrate job, and restart them. They wrap new tenant keys with the new platform key and unwrap each existing one with whichever wrapped it. While servers with the old settings are still running, a tenant that gets its first key from a new server cannot use it on an old one.
+3. Run `haste-health admin keys rewrap` with the same settings. It unwraps every tenant key the new platform key does not wrap, retired versions too, wraps it with the new one, unwraps that again to check it, and stores it. It says what is left under another platform key, and `admin keys status` shows the platform key of each tenant key and when it was wrapped.
+4. Once nothing is left under the old platform key, empty `security.retired_platform_keys`, restart, and remove the old key from the secret provider. A database backup taken before step 3 still needs the old key to be read: keep it for as long as those backups.
+
+A tenant key that cannot be wrapped again (the platform key that wrapped it is not configured, or it does not unwrap) is logged and stays as it was; the command then exits with an error after wrapping the rest.
+
+#### Keeping the platform key in AWS KMS
+
+A `local` platform key is a secret the server reads, so it is in the server's memory and wherever that secret is stored. With `security.platform_key` set to a key of type `aws_kms`, named by the ARN of a symmetric KMS key, the platform key stays inside KMS: the server sends a tenant key there to be wrapped when the tenant gets one, and to be unwrapped when it is needed and not in memory (a server keeps an unwrapped tenant key for five minutes). No secret and no stored data is sent to KMS. This is optional; a local key remains supported.
+
+- **Credentials and region.** The server, the worker and `admin` commands sign in to AWS as any AWS SDK does: from the environment, a container or instance role, or a web identity token. The region is taken from the key's ARN. `AWS_ENDPOINT_URL_KMS` points them at another endpoint, such as a VPC endpoint.
+- **Permissions.** The role they run as needs `kms:Encrypt` and `kms:Decrypt` on the key, and nothing else. Nobody else needs either.
+- **Encryption context.** Each request carries the tenant's id as the encryption context `tenant`. KMS unwraps a tenant key only with the same tenant's id, records it in CloudTrail, and a key policy can use it (`kms:EncryptionContext:tenant`).
+- **Name.** Each wrapped tenant key is stored with the text of `key_id`, so keep it the same text: use the key's ARN, not an alias in one place and the ARN in another. KMS's own yearly rotation of the key changes nothing here.
+- **Failure.** While KMS cannot be reached or refuses, what needs a tenant key that is not in memory fails (MFA, federated login, writing an identity provider's secret); the reason is in the server's log. Everything else is served.
+
+To move an installation from a local key to KMS, set `security.platform_key` to the KMS key and list the local key in `security.retired_platform_keys`, for the server, the worker and the migrate job, and restart them. New tenant keys are wrapped by KMS and existing ones are still unwrapped with the local key. Then run `haste-health admin keys rewrap`, which moves every tenant key to KMS, and check `admin keys status`. Once nothing is left under the local key, its entry and its secret can be removed; a database backup from before the rewrap still needs them.
+
+To move away from a KMS key (to another KMS key, or back to a local key so the installation can leave AWS), set the new platform key, list the old one in `security.retired_platform_keys`, restart, and run `admin keys rewrap` while the old key can still be used.
 
 ### `[access_control]`
 
@@ -311,8 +385,11 @@ audit_enabled = false
 
 [security]
 publicize_fhir_metadata = true
-aes_key = "AES_KEY"
 certification_key = "CERTIFICATE_KEY"
+
+[security.platform_key]
+type = "local"
+name = "AES_KEY"
 
 [security.mfa]
 max_credentials_per_user = 1

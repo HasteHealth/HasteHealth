@@ -33,7 +33,7 @@ This guide provides step-by-step instructions on integrating a separate Haste He
      - **Redirect URIs**: Add a new redirect URI for your Haste Health tenant that will use this identity provider:
        `https://[haste-health-host]/w/[my-tenant]/system/api/v1/oidc/federated/[idp-resource-id]/callback`
 2. **Copy Metadata**
-   - Copy ClientId and Client secret (if set) from step 1.
+   - Copy the ClientId from step 1. A client secret set there is not shown again: use the value you entered.
    - Go to https://local.haste.health/.well-known/openid-configuration/w/[tenant]/[project]
    - Copy token_endpoint, authorization_endpoint, jwks_uri
 

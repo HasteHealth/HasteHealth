@@ -6,7 +6,10 @@ use elasticsearch::{
     },
     params::Slices,
 };
-use haste_fhir_model::{FHIRRelease, terminology::SearchParamType};
+use haste_fhir_model::{
+    FHIRRelease,
+    terminology::{IssueType, SearchParamType},
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use serde_json::{Map, Value, json};
@@ -14,7 +17,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use crate::{
     ResolvedParameter, SearchParameterResolve,
-    elastic_search::{DYNAMIC_PARAMETER_INDEX_FIELD, flatten_parameter_field_name},
+    elastic_search::{DYNAMIC_PARAMETER_INDEX_FIELD, IndexSettings, flatten_parameter_field_name},
 };
 
 // Note use of nested because must preserve groupings of fields.
@@ -222,15 +225,44 @@ fn diff_property_keys(
 
 /// Constructs the body for creating an Elasticsearch index, including settings
 /// for nested and total fields limits, and optionally the number of replicas.
-fn index_creation_body(mapping_body: &Value, number_of_replicas: Option<u32>) -> Value {
-    let mut index_settings = json!({
-        "mapping": {
-            "nested_fields": {
-                "limit": 2000
-            },
-            "total_fields": {
-                "limit": 10000
-            }
+/// How long the index remembers the version a document was deleted at
+/// (`index.gc_deletes`; Elasticsearch's own default is 60 seconds). Until
+/// then a write at an older version is refused, as one for a document it
+/// still holds is; after it, the write is taken as a new document and puts
+/// the deleted resource back. Such a write comes from a worker whose lease
+/// on the project lapsed while it had the write to send, so this is how
+/// long that worker can be held up (stopped, or cut off from the cluster)
+/// and still be refused: ten leases of the default length.
+///
+/// Each remembered delete takes memory on the node that holds its shard
+/// until then: 205 bytes measured on Elasticsearch 9.2.4 for a 66-character
+/// id, and neither a refresh nor a flush frees it. That is 61 MB for every
+/// 1,000 resources deleted a second.
+pub const GC_DELETES: &str = "5m";
+
+/// The settings `migrate` has an index keep, new or not: [`GC_DELETES`], and
+/// `refresh_interval` if one is set. Elasticsearch changes both on an open
+/// index.
+fn kept_settings(refresh_interval: Option<&str>) -> Value {
+    let mut settings = json!({ "gc_deletes": GC_DELETES });
+    if let Some(interval) = refresh_interval {
+        settings["refresh_interval"] = json!(interval);
+    }
+    settings
+}
+
+fn index_creation_body(
+    mapping_body: &Value,
+    number_of_replicas: Option<u32>,
+    refresh_interval: Option<&str>,
+) -> Value {
+    let mut index_settings = kept_settings(refresh_interval);
+    index_settings["mapping"] = json!({
+        "nested_fields": {
+            "limit": 2000
+        },
+        "total_fields": {
+            "limit": 10000
         }
     });
 
@@ -251,11 +283,16 @@ async fn create_index(
     index: &str,
     mapping_body: &Value,
     number_of_replicas: Option<u32>,
+    refresh_interval: Option<&str>,
 ) {
     let res = elastic_search
         .indices()
         .create(IndicesCreateParts::Index(index))
-        .body(index_creation_body(mapping_body, number_of_replicas))
+        .body(index_creation_body(
+            mapping_body,
+            number_of_replicas,
+            refresh_interval,
+        ))
         .send()
         .await
         .unwrap();
@@ -294,6 +331,44 @@ async fn delete_index(elastic_search: &Elasticsearch, index: &str) {
     }
 }
 
+/// A copy of the documents of `source` into `to_index` under the versions
+/// they have. A copy that gave them new versions would let a write at any
+/// version replace them afterwards, an older one included.
+fn reindex_body(source: &Value, to_index: &str) -> Value {
+    json!({
+        "source": source,
+        "dest": { "index": to_index, "version_type": "external" }
+    })
+}
+
+/// Has an index that exists take its [`kept_settings`]: one created before
+/// [`GC_DELETES`] was set remembers its deletes for as long, and one whose
+/// `refresh_interval` setting has changed refreshes at the new one.
+async fn keep_settings(
+    elastic_search: &Elasticsearch,
+    index: &str,
+    refresh_interval: Option<&str>,
+) -> Result<(), OperationOutcomeError> {
+    let res = elastic_search
+        .indices()
+        .put_settings(IndicesPutSettingsParts::Index(&[index]))
+        .body(json!({ "index": kept_settings(refresh_interval) }))
+        .send()
+        .await
+        .map_err(super::SearchError::from)?;
+
+    if res.status_code().is_success() {
+        return Ok(());
+    }
+    Err(OperationOutcomeError::fatal(
+        IssueType::exception(),
+        format!(
+            "Failed to set 'gc_deletes' and 'refresh_interval' on Elasticsearch index '{index}': {}",
+            res.text().await.unwrap_or_default()
+        ),
+    ))
+}
+
 /// Copies documents from `from_index` into `to_index`. When `keep_fields` is
 /// set, only those top-level `_source` fields are carried over -- this is
 /// what actually drops data for search parameters that no longer exist,
@@ -311,10 +386,7 @@ async fn reindex(
 
     let res = elastic_search
         .reindex()
-        .body(json!({
-            "source": source,
-            "dest": { "index": to_index }
-        }))
+        .body(reindex_body(&source, to_index))
         .refresh(true)
         .slices(Slices::Auto)
         .wait_for_completion(true)
@@ -470,14 +542,20 @@ async fn apply_additive_mapping(elastic_search: &Elasticsearch, index: &str, map
 /// requires rebuilding the index from scratch under a staging name, keeping
 /// only the fields that are still expected, then swapping it back into place
 /// under the original index name. That rebuild briefly makes the index
-/// unavailable, so it only runs when `prune_removed_parameters` is `true`;
-/// otherwise removed parameters are just logged.
+/// unavailable, so it only runs when `settings` allow it
+/// (`prune_removed_search_parameters`); otherwise removed parameters are just
+/// logged.
+///
+/// The index, new, already there or rebuilt, is left with the settings'
+/// `refresh_interval` if they have one.
 pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: Arc<ParameterResolver>,
     elastic_search: &Elasticsearch,
     release: FHIRRelease,
-    prune_removed_parameters: bool,
+    settings: &IndexSettings,
 ) -> Result<(), OperationOutcomeError> {
+    let prune_removed_parameters = settings.prune_removed_search_parameters;
+    let refresh_interval = settings.refresh_interval.as_deref();
     let index = super::index_name(release);
     let exists_res = elastic_search
         .indices()
@@ -495,9 +573,17 @@ pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
     let index_exists = exists_res.status_code().is_success();
 
     if !index_exists {
-        create_index(elastic_search, index, &expected_mapping_body, None).await;
+        create_index(
+            elastic_search,
+            index,
+            &expected_mapping_body,
+            None,
+            refresh_interval,
+        )
+        .await;
         return Ok(());
     }
+    keep_settings(elastic_search, index, refresh_interval).await?;
 
     let expected_properties = expected_mapping_body
         .get("properties")
@@ -568,6 +654,29 @@ pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
     );
 
     let expected_keys: Vec<String> = expected_properties.keys().cloned().collect();
+    rebuild_index(
+        elastic_search,
+        index,
+        &expected_mapping_body,
+        &expected_keys,
+        refresh_interval,
+    )
+    .await;
+
+    Ok(())
+}
+
+/// Rebuilds `index` under `mapping_body`, keeping only the fields in
+/// `keep_fields`: its documents are copied to a staging index and back into
+/// a new index of its name, which is left with `refresh_interval` if one is
+/// set. The index is unavailable between the two copies.
+async fn rebuild_index(
+    elastic_search: &Elasticsearch,
+    index: &str,
+    mapping_body: &Value,
+    keep_fields: &[String],
+    refresh_interval: Option<&str>,
+) {
     let staging_index = format!("{}_migrate_{}", index, chrono::Utc::now().timestamp());
 
     // Replicas are dropped to 0 for both rebuild copies neither is
@@ -576,18 +685,19 @@ pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
     let original_replicas = fetch_replica_count(elastic_search, index).await;
 
     // create Staging Index
-    create_index(
-        elastic_search,
-        &staging_index,
-        &expected_mapping_body,
-        Some(0),
-    )
-    .await;
-    reindex(elastic_search, index, &staging_index, Some(&expected_keys)).await;
+    create_index(elastic_search, &staging_index, mapping_body, Some(0), None).await;
+    reindex(elastic_search, index, &staging_index, Some(keep_fields)).await;
 
     // Remove old index and create new one with updated mapping, then reindex from staging
     delete_index(elastic_search, index).await;
-    create_index(elastic_search, index, &expected_mapping_body, Some(0)).await;
+    create_index(
+        elastic_search,
+        index,
+        mapping_body,
+        Some(0),
+        refresh_interval,
+    )
+    .await;
     reindex(elastic_search, &staging_index, index, None).await;
 
     // Restore the original replica count and delete the staging index
@@ -598,8 +708,6 @@ pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
         "Elasticsearch index '{}' rebuilt successfully with synced mapping.",
         index
     );
-
-    Ok(())
 }
 
 #[cfg(test)]
@@ -610,6 +718,41 @@ mod tests {
         keys.iter()
             .map(|key| ((*key).to_string(), json!({ "type": "keyword" })))
             .collect()
+    }
+
+    #[test]
+    fn a_new_index_remembers_its_deletes() {
+        for replicas in [None, Some(0)] {
+            let body = index_creation_body(&json!({}), replicas, None);
+            assert_eq!(body["settings"]["index"]["gc_deletes"], GC_DELETES);
+        }
+    }
+
+    /// An index, new or not, is given the refresh interval that is set, and
+    /// keeps its own when none is.
+    #[test]
+    fn an_index_takes_the_refresh_interval_that_is_set() {
+        let created =
+            |interval| index_creation_body(&json!({}), None, interval)["settings"]["index"].clone();
+        assert_eq!(created(Some("200ms"))["refresh_interval"], "200ms");
+        assert_eq!(created(None).get("refresh_interval"), None);
+        assert_eq!(created(Some("200ms"))["mapping"], created(None)["mapping"]);
+
+        assert_eq!(
+            kept_settings(Some("5s")),
+            json!({ "gc_deletes": GC_DELETES, "refresh_interval": "5s" })
+        );
+        assert_eq!(kept_settings(None), json!({ "gc_deletes": GC_DELETES }));
+    }
+
+    #[test]
+    fn a_copied_document_keeps_its_version() {
+        let body = reindex_body(&json!({ "index": "from" }), "to");
+        assert_eq!(
+            body["dest"],
+            json!({ "index": "to", "version_type": "external" })
+        );
+        assert_eq!(body["source"], json!({ "index": "from" }));
     }
 
     #[test]

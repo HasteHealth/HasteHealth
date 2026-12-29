@@ -18,6 +18,7 @@ haste-fhir-model = { path = "../fhir-model", version = "0.*", features = [
 haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*", features = [
     "derive",
 ] }
+haste-fhir-serialization-json = { path = "../fhir-serialization-json", version = "0.*" }
 haste-jwt = { path = "../jwt", version = "0.*", features = ["sqlx"] }
 haste-rate-limit = { path = "../rate-limit", version = "0.*" }
 haste-reflect = { path = "../reflect", version = "0.*", features = ["derive"] }
