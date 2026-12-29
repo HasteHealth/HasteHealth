@@ -188,13 +188,14 @@ impl Default for SqlOnFhirConfig {
     }
 }
 
-/// Validation of a written resource against a profile its `meta.profile` claims.
+/// Validation of a resource against a profile: on a write, each profile its
+/// `meta.profile` claims, and on `$validate-resource`, the profile given.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ValidationConfig {
     /// Most steps the validation of one resource against one profile takes: a
     /// value read against an element, a type, a slice or an entry of a pattern.
-    /// A write whose validation would take more is refused with `too-costly`.
+    /// A validation that would take more is refused with `too-costly`.
     pub max_steps: u64,
 }
 

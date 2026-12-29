@@ -322,11 +322,11 @@ Limits on one `$viewdefinition-run`. A run answers with the whole table in one r
 
 ### `[validation]`
 
-Limits on validating a written resource against a profile its `meta.profile` claims. The work is what the profile and the resource ask for together (every slice of an element is tried on every value of it), so a validation past the limit is refused rather than run to its end.
+Limits on validating a resource against a profile: on a write, each profile its `meta.profile` claims, and on `$validate-resource`, the profile given. The work is what the profile and the resource ask for together (every slice of an element is tried on every value of it), so a validation past the limit is refused rather than run to its end.
 
 | Key | Env var | Default | Notes |
 | --- | --- | --- | --- |
-| `validation.max_steps` | `HASTE_VALIDATION.max_steps` | `10000000` | Most steps the validation of one resource against one profile takes: a value read against an element, a type, a slice or an entry of a pattern. A write whose validation would take more is refused with `422` (`too-costly`). The example resources of US Core and CARIN Blue Button take under 4,000 each. |
+| `validation.max_steps` | `HASTE_VALIDATION.max_steps` | `10000000` | Most steps the validation of one resource against one profile takes: a value read against an element, a type, a slice or an entry of a pattern. A validation that would take more is refused with `422` (`too-costly`). The example resources of US Core and CARIN Blue Button take under 4,000 each. |
 
 ### `[terminology]`
 

@@ -110,6 +110,13 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
         self
     }
 
+    /// The context, with `limits` in place of the default ones.
+    #[must_use]
+    pub fn with_limits(mut self, limits: ValidationLimits) -> Self {
+        self.limits = limits;
+        self
+    }
+
     /// The `StructureDefinition` of this profile context, of whichever
     /// release it is.
     ///
@@ -169,8 +176,7 @@ pub async fn validate_profile_by_url(
         return Ok(Outcome::default());
     };
 
-    let mut ctx = FHIRProfileCTX::new(args.resolver.clone(), profile, value)?;
-    ctx.limits = args.limits;
+    let ctx = FHIRProfileCTX::new(args.resolver, profile, value)?.with_limits(args.limits);
 
     validate_profile(Arc::new(ctx)).await
 }

@@ -130,8 +130,7 @@ pub fn check_bare_primitive_pattern(
                 return Ok(false);
             };
 
-            let text = pattern_string.len() / BYTES_A_STEP;
-            Ok((text == 0 || steps.take(text)) && pattern_string == value_string)
+            Ok(steps.take(pattern_string.len() / BYTES_A_STEP) && pattern_string == value_string)
         }
         "http://hl7.org/fhirpath/System.Boolean" => {
             let pattern_boolean = downcast_meta_value::<bool>(pattern)?;

@@ -32,16 +32,14 @@ impl Steps {
         Self(Cell::new(steps))
     }
 
-    /// Takes `count` steps. `false` when that many are not left, and for every call
-    /// after: whatever is worked out from then on is dropped with the validation
+    /// Takes `count` steps. `false` when that leaves none, and for every call after:
+    /// whatever is worked out from then on is dropped with the validation
     /// ([`Steps::spent`]).
     #[inline]
     pub(crate) fn take(&self, count: usize) -> bool {
-        let left = self.0.get();
-        let count = count as u64;
-        let enough = left > count;
-        self.0.set(if enough { left - count } else { 0 });
-        enough
+        let left = self.0.get().saturating_sub(count as u64);
+        self.0.set(left);
+        left > 0
     }
 
     /// Whether the validation ran out of steps.

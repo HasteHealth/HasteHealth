@@ -304,13 +304,8 @@ fn validate_types<'g>(
     let matching = types
         .iter()
         .position(|type_| conformant_to_type(type_.code.as_deref(), value_type));
-    // The first type is read with the value; the types passed over to reach another
-    // take steps.
-    match matching {
-        Some(0) => {}
-        Some(at) => state.take(at)?,
-        None => state.take(types.len())?,
-    }
+    // The first type is read with the value; each type passed over takes a step.
+    state.take(matching.unwrap_or(types.len()))?;
     let Some(matching) = matching.map(|at| &types[at]) else {
         // Reported without a location, as it always has been.
         state.report(

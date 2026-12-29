@@ -16,8 +16,7 @@ pub fn is_equal(
     }
     if let Some(primitive) = utilities::primitive_conversion(v1)? {
         let other = utilities::primitive_conversion(v2)?;
-        let text = primitive.text_steps();
-        return Ok((text == 0 || steps.take(text)) && Some(primitive) == other);
+        return Ok(steps.take(primitive.text_steps()) && Some(primitive) == other);
     }
     if v1.fhir_type() != v2.fhir_type() {
         return Ok(false);
