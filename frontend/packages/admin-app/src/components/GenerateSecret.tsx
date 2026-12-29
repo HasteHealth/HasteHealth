@@ -1,56 +1,12 @@
 import { useState } from "react";
 
 import { Button, Input, Toaster } from "@haste-health/components";
-import type { Element } from "@haste-health/fhir-types/r4/types";
 
 import { getErrorMessage } from "../utilities";
-import { secretSetAt } from "./secretSetAt";
-
-const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
-
-/** "Secret set on" with its date, or that none is set. */
-export function SecretSetOn({
-  element,
-}: Readonly<{ element: Element | undefined }>) {
-  const setAt = secretSetAt(element);
-
-  return setAt ? (
-    <p className="text-sm text-ink-body">
-      Secret set on{" "}
-      <time dateTime={setAt.toISOString()} title={setAt.toLocaleString()}>
-        {DAY.format(setAt)}
-      </time>
-      .
-    </p>
-  ) : (
-    <p className="text-sm text-ink-body">No secret is set.</p>
-  );
-}
-
-/** The card a resource's secret is shown and changed in. */
-export function SecretSection({
-  title,
-  description,
-  children,
-}: Readonly<{
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}>) {
-  return (
-    <section className="space-y-3 rounded-md border border-line bg-surface p-3">
-      <div>
-        <h3 className="text-sm font-semibold text-ink">{title}</h3>
-        <p className="mt-1 text-sm text-ink-muted">{description}</p>
-      </div>
-      {children}
-    </section>
-  );
-}
 
 /**
  * Has the server generate a secret and shows it once: it is held only by this
- * component, so it is gone when the tab is left.
+ * component, so it is gone when the form is left.
  */
 export function GenerateSecret({
   isSet,
@@ -90,7 +46,7 @@ export function GenerateSecret({
               disabled={generating}
               onClick={run}
             >
-              Replace the secret
+              Rotate the secret
             </Button>
             <Button
               buttonType="secondary"
@@ -109,7 +65,7 @@ export function GenerateSecret({
           disabled={generating}
           onClick={isSet ? () => setConfirming(true) : run}
         >
-          Generate secret
+          {isSet ? "Rotate secret" : "Generate secret"}
         </Button>
       )}
       {secret && (
@@ -141,54 +97,5 @@ export function GenerateSecret({
         </div>
       )}
     </div>
-  );
-}
-
-/** A field that takes a new secret and never shows the one that is set. */
-export function ReplaceSecret({
-  isSet,
-  replace,
-}: Readonly<{
-  isSet: boolean;
-  replace: (secret: string) => Promise<unknown>;
-}>) {
-  const [secret, setSecret] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setSaving(true);
-        Toaster.promise(replace(secret), {
-          loading: "Saving the secret",
-          success: () => "Secret saved",
-          error: (error) => getErrorMessage(error),
-        })
-          .then(
-            () => setSecret(""),
-            // The toast has said why; what was typed is kept to try again.
-            () => undefined,
-          )
-          .finally(() => setSaving(false));
-      }}
-    >
-      <Input
-        type="password"
-        autoComplete="new-password"
-        label={isSet ? "Replace secret" : "Secret"}
-        value={secret}
-        onChange={(event) => setSecret(event.target.value)}
-      />
-      <Button
-        type="submit"
-        buttonType="secondary"
-        buttonSize="small"
-        disabled={saving || secret === ""}
-      >
-        {isSet ? "Replace secret" : "Set secret"}
-      </Button>
-    </form>
   );
 }

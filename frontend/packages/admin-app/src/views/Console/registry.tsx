@@ -64,23 +64,12 @@ export interface ResourceViewContext extends ViewHostState {
   saved: boolean;
   /** Replaces the draft. Views edit through this; they never write. */
   onChange: (resource: Resource) => void;
-  /**
-   * Tells the host what the server now holds, after an operation of the view
-   * changed the resource there: a secret the server generated, say. The draft
-   * is left as it is. Absent where there is nothing stored yet.
-   */
-  onStored?: (resource: Resource) => void;
 }
 
 export interface ResourceViewProvider {
   views: (context: ResourceViewContext) => ResourceView[];
   /** Drop the generic views; for a type whose own view is the whole story. */
   replacesGeneric?: boolean;
-  /**
-   * List the views after the generic ones; for a view that is a side matter
-   * of the type, so the resource still opens on its JSON.
-   */
-  afterGeneric?: boolean;
 }
 
 const PROVIDERS = new Map<string, ResourceViewProvider>();
@@ -110,8 +99,5 @@ export function resourceViews(
   const provider = PROVIDERS.get(context.resourceType);
   if (!provider) return generic;
   const custom = provider.views(context);
-  if (provider.replacesGeneric) return custom;
-  return provider.afterGeneric
-    ? [...generic, ...custom]
-    : [...custom, ...generic];
+  return provider.replacesGeneric ? custom : [...custom, ...generic];
 }
