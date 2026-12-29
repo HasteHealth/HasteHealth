@@ -148,13 +148,13 @@ where
     };
 
     let mut result = Moved::default();
-    let mut after: Option<(String, String)> = None;
+    let mut after_kind_and_owner: Option<(String, String)> = None;
     loop {
         let batch = store
-            .tenant_secrets_not_under(
+            .tenant_secrets_under_retired_keys(
                 tenant,
                 active.version,
-                after
+                after_kind_and_owner
                     .as_ref()
                     .map(|(kind, owner)| (kind.as_str(), owner.as_str())),
                 BATCH,
@@ -180,7 +180,7 @@ where
         }
 
         match batch.into_iter().next_back() {
-            Some(last) => after = Some((last.kind, last.owner)),
+            Some(last) => after_kind_and_owner = Some((last.kind, last.owner)),
             None => return Ok(result),
         }
     }

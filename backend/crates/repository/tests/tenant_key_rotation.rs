@@ -262,7 +262,7 @@ async fn the_secrets_not_under_the_active_key_are_read_in_pages(pool: PgPool) {
             .collect::<Vec<_>>()
     };
     let first = found(
-        repo.tenant_secrets_not_under(&acme, 2, None, 2)
+        repo.tenant_secrets_under_retired_keys(&acme, 2, None, 2)
             .await
             .unwrap(),
     );
@@ -278,7 +278,7 @@ async fn the_secrets_not_under_the_active_key_are_read_in_pages(pool: PgPool) {
         ]
     );
     let rest = found(
-        repo.tenant_secrets_not_under(&acme, 2, Some(("mfa_totp", "a")), 2)
+        repo.tenant_secrets_under_retired_keys(&acme, 2, Some(("mfa_totp", "a")), 2)
             .await
             .unwrap(),
     );
@@ -287,7 +287,7 @@ async fn the_secrets_not_under_the_active_key_are_read_in_pages(pool: PgPool) {
         [("mfa_totp".to_string(), "b".to_string(), b"b".to_vec())]
     );
     assert_eq!(
-        repo.tenant_secrets_not_under(&acme, 2, Some(("mfa_totp", "b")), 2)
+        repo.tenant_secrets_under_retired_keys(&acme, 2, Some(("mfa_totp", "b")), 2)
             .await
             .unwrap(),
         []

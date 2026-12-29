@@ -88,14 +88,18 @@ pub trait TenantKeyRotation {
         tenant: Option<&TenantId>,
     ) -> impl std::future::Future<Output = Result<Option<Duration>, OperationOutcomeError>> + Send;
 
-    /// Up to `limit` secrets of `tenant` that are not under key version
-    /// `active`, by kind and owner, starting after `after` (a kind and an
-    /// owner).
-    fn tenant_secrets_not_under(
+    /// One page of the secrets of `tenant` that a retired key encrypts:
+    /// every secret whose key version is not `active_version`, the version
+    /// of the tenant's active key.
+    ///
+    /// The page holds up to `limit` secrets in order of kind and owner. It
+    /// starts after `after_kind_and_owner`, the kind and owner of the last
+    /// secret of the page before, and at the first secret when `None`.
+    fn tenant_secrets_under_retired_keys(
         &self,
         tenant: &TenantId,
-        active: i32,
-        after: Option<(&str, &str)>,
+        active_version: i32,
+        after_kind_and_owner: Option<(&str, &str)>,
         limit: i64,
     ) -> impl std::future::Future<Output = Result<Vec<OwnedTenantSecret>, OperationOutcomeError>> + Send;
 

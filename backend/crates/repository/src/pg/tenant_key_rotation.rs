@@ -127,17 +127,17 @@ where
     Ok(seconds.map(|seconds| Duration::from_secs_f64(seconds.max(0.0))))
 }
 
-async fn not_under<'e, E>(
+async fn secrets_under_retired_keys<'e, E>(
     executor: E,
     tenant: &TenantId,
-    active: i32,
-    after: Option<(&str, &str)>,
+    active_version: i32,
+    after_kind_and_owner: Option<(&str, &str)>,
     limit: i64,
 ) -> Result<Vec<OwnedTenantSecret>, OperationOutcomeError>
 where
     E: PgExecutor<'e>,
 {
-    let (kind, owner) = after.unzip();
+    let (after_kind, after_owner) = after_kind_and_owner.unzip();
     let secrets = sqlx::query_as::<_, (String, String, i32, Vec<u8>, Vec<u8>)>(
         r"
             SELECT kind, owner, key_version, nonce, ciphertext
@@ -149,9 +149,9 @@ where
         ",
     )
     .bind(tenant.as_ref())
-    .bind(active)
-    .bind(kind)
-    .bind(owner)
+    .bind(active_version)
+    .bind(after_kind)
+    .bind(after_owner)
     .bind(limit)
     .fetch_all(executor)
     .await
@@ -252,18 +252,34 @@ impl TenantKeyRotation for PGConnection {
         }
     }
 
-    async fn tenant_secrets_not_under(
+    async fn tenant_secrets_under_retired_keys(
         &self,
         tenant: &TenantId,
-        active: i32,
-        after: Option<(&str, &str)>,
+        active_version: i32,
+        after_kind_and_owner: Option<(&str, &str)>,
         limit: i64,
     ) -> Result<Vec<OwnedTenantSecret>, OperationOutcomeError> {
         match self {
-            PGConnection::Pool(pool, _) => not_under(pool, tenant, active, after, limit).await,
+            PGConnection::Pool(pool, _) => {
+                secrets_under_retired_keys(
+                    pool,
+                    tenant,
+                    active_version,
+                    after_kind_and_owner,
+                    limit,
+                )
+                .await
+            }
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
-                not_under(&mut **tx, tenant, active, after, limit).await
+                secrets_under_retired_keys(
+                    &mut **tx,
+                    tenant,
+                    active_version,
+                    after_kind_and_owner,
+                    limit,
+                )
+                .await
             }
         }
     }
