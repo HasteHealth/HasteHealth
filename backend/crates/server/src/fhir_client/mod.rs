@@ -76,8 +76,10 @@ mod utilities;
 pub(crate) use utilities::version_agnostic_to_resource;
 
 pub use middleware::{
-    Backend, auth_z::policy_cache::ServerPolicyCache,
-    custom_models::deidentification_policy::CompiledPolicies, operations::operation_definition,
+    Backend,
+    auth_z::policy_cache::ServerPolicyCache,
+    custom_models::deidentification_policy::CompiledPolicies,
+    operations::{Definition as DefinedOperation, operation_definition},
 };
 
 #[derive(OperationOutcomeError, Debug)]

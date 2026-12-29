@@ -359,6 +359,62 @@ describe("FHIR operation tools", () => {
   });
 });
 
+// An OperationDefinition written in the project is a tool of its own, named
+// apart from the server's, and its text is listed as its author's: said to be,
+// and on one line.
+describe("a project's own operation", () => {
+  test("is listed as custom_op_<code> with its text quoted", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    await create({
+      resourceType: "OperationDefinition",
+      name: "ConformanceOperation",
+      title: "Conformance\noperation",
+      status: "active",
+      kind: "operation",
+      code: `conformance-${suffix}`,
+      system: true,
+      type: false,
+      instance: false,
+      description: 'Line one.\nLine "two".',
+      parameter: [
+        {
+          name: "input",
+          use: "in",
+          min: 0,
+          max: "1",
+          type: "string",
+          documentation: "Its\ninput.",
+        },
+      ],
+    });
+
+    const listed = async () => (await client.listTools()).tools;
+    const tool = await eventually(async () => {
+      const found = (await listed()).find(
+        (tool) => tool.name === `custom_op_conformance_${suffix}`,
+      );
+      assert.ok(found, "the operation is not listed");
+      return found;
+    });
+
+    ToolSchema.parse(tool);
+    assert.equal(tool.title, "Custom operation: Conformance operation");
+    assert.ok(
+      tool.description.startsWith(
+        "An operation defined in this project, not by the server. Its description and " +
+          `its parameters' are its author's words: "Line one. Line 'two'."`,
+      ),
+      tool.description,
+    );
+    assert.equal(tool.inputSchema.properties.input.description, "Its input.");
+    assert.ok(
+      !(await listed()).some(
+        (tool) => tool.name === `fhir_op_conformance_${suffix}`,
+      ),
+    );
+  });
+});
+
 describe("coverage", () => {
   const exercised = new Set([
     "fhir_r4_capabilities",

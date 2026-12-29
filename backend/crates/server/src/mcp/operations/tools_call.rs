@@ -1,11 +1,11 @@
 use crate::error::ServerError;
 use crate::openapi::schema_base_url;
 use crate::{
-    fhir_client::ServerCTX,
+    fhir_client::{Backend, ServerCTX},
     mcp::{
         error::{MCPError, MCPErrorDetail, issue_line},
         operations::{
-            OPERATION_TOOL_PREFIX, RestTool, discover_operations, invoke_operation,
+            RestTool, discover_operations, invoke_operation, is_operation_tool,
             search_tool_parameters,
         },
         request::CallToolRequest,
@@ -397,7 +397,7 @@ fn history_params(
     })
 }
 
-async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static>(
+async fn call_tool<Client: Backend>(
     ctx: Arc<ServerCTX<Client>>,
     request: CallToolRequest,
     api_uri: &str,
@@ -791,7 +791,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
         }
         // Anything else is either a FHIR operation exposed as a tool -- built-in
         // or user-created -- or genuinely unknown.
-        None if name.starts_with(OPERATION_TOOL_PREFIX) => {
+        None if is_operation_tool(&name) => {
             let operations = discover_operations(ctx.clone())
                 .await
                 .map_err(|error| CallError::of(release, error))?;
@@ -891,9 +891,7 @@ fn outcome_text(error: &OperationOutcomeError) -> String {
     }
 }
 
-pub async fn tools_call<
-    Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
->(
+pub async fn tools_call<Client: Backend>(
     ctx: Arc<ServerCTX<Client>>,
     request: CallToolRequest,
     api_uri: &str,

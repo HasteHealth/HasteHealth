@@ -1,5 +1,5 @@
 use crate::{
-    fhir_client::ServerCTX,
+    fhir_client::{Backend, ServerCTX},
     mcp::{
         error::MCPError,
         operations::{
@@ -10,13 +10,11 @@ use crate::{
         schemas::types::{ListToolsResult, Tool, ToolAnnotations},
     },
 };
-use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{
     FHIRRelease,
     shared::generated::resources::CapabilityStatementRestResourceSearchParam,
     terminology::{BoundCode, SearchParamType},
 };
-use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::scopes::{Scopes, SmartResourceScopePermission};
 use serde_json::json;
 use std::sync::Arc;
@@ -817,9 +815,7 @@ fn filter_by_scopes(release: FHIRRelease, tools: Vec<Tool>, scopes: &Scopes) -> 
         .collect()
 }
 
-pub async fn list_tools<
-    Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
->(
+pub async fn list_tools<Client: Backend>(
     ctx: Arc<ServerCTX<Client>>,
     _request: &ListToolsRequest,
 ) -> Result<ListToolsResult, MCPError<serde_json::Value>> {

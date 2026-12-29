@@ -143,9 +143,9 @@ async fn find_custom_operation<B: Backend>(
         .and_then(|resource| Resource::into_operation_definition(*resource).ok()))
 }
 
-/// The `OperationDefinition` an invocation names, of the project's release: a
-/// built-in's, or the project's own.
-enum Definition {
+/// An operation's `OperationDefinition`, of the project's release, by whose
+/// it is: a built-in's, as the server ships it, or the project's own.
+pub enum Definition {
     Builtin(&'static dyn OperationDefinitionView),
     Project(Box<dyn OperationDefinitionView>),
 }

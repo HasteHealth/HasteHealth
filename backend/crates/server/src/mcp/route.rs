@@ -1,7 +1,7 @@
 use crate::{
     auth_n::middleware::jwt::User,
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
-    fhir_client::ServerCTX,
+    fhir_client::{Backend, ServerCTX},
     mcp::{
         error::MCPError,
         operations,
@@ -18,7 +18,6 @@ use axum::{
 };
 use axum_extra::extract::Cached;
 use haste_access_control::request_reflection::Channel;
-use haste_fhir_client::FHIRClient;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
@@ -69,7 +68,7 @@ pub async fn mcp_handler<
         .map_err(|error| error.with_id(request_id))
 }
 
-async fn respond<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static>(
+async fn respond<Client: Backend>(
     ctx: Arc<ServerCTX<Client>>,
     api_uri: &str,
     mcp_request: MCPRequest,
