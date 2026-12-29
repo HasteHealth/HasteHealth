@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { type ReactNode, type RefObject, useRef } from "react";
 import clsx from "clsx";
 import Head from "@docusaurus/Head";
 import Link from "@docusaurus/Link";
@@ -8,6 +8,7 @@ import Heading from "@theme/Heading";
 import DataFlowDiagram from "@site/src/components/DataFlowDiagram";
 import AgentSession from "@site/src/components/home/AgentSession";
 import ConformanceGrid from "@site/src/components/home/ConformanceGrid";
+import HeroRibbon from "@site/src/components/home/HeroRibbon";
 import ProductGrid from "@site/src/components/home/ProductGrid";
 import { useHomepageFacts } from "@site/src/components/home/facts";
 import { GitHubMark, type IconName } from "@site/src/components/site/icons";
@@ -234,19 +235,18 @@ function FeatureCard({ feature }: Readonly<{ feature: LinkedFeature }>) {
 // Sections
 // ---------------------------------------------------------------------------
 
-function Hero() {
+/**
+ * `copy` is the headline, the pitch and the buttons: one column on the left,
+ * which leaves the right of the hero to the ribbon (HeroRibbon) drawn behind
+ * it.
+ */
+function Hero({ copy }: Readonly<{ copy: RefObject<HTMLDivElement | null> }>) {
   return (
     <section>
-      <Container className="pb-6 pt-10 md:pb-8 md:pt-16">
-        {/* Headline left, the pitch and the buttons right. The headline is
-            centred on the pitch and the buttons: its bottom padding offsets
-            the small line under the buttons, which would otherwise pull it
-            down. The grid follows at the same gap it uses between its tiles. */}
+      <Container className="pb-8 pt-10 md:pb-12 md:pt-16">
         <div
-          className={clsx(
-            site.rise,
-            "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center lg:gap-10",
-          )}
+          ref={copy}
+          className={clsx(site.rise, "flex max-w-[42rem] flex-col gap-6")}
         >
           {/* The category noun a buyer actually shortlists on ("FHIR
               server") leads; AI-native is the audience, not the category.
@@ -254,7 +254,7 @@ function Hero() {
               social-card.mjs), with the same accent word. */}
           <Heading
             as="h1"
-            className="m-0 text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.035em] text-ink-950 text-balance md:text-5xl lg:pb-10 xl:text-[3.25rem]"
+            className="m-0 text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.035em] text-ink-950 text-balance md:text-5xl xl:text-[3.25rem]"
           >
             <span className="lg:block">
               The <span className="whitespace-nowrap">Open-Source</span>{" "}
@@ -269,7 +269,7 @@ function Hero() {
             </span>
           </Heading>
 
-          <div className="max-w-[36rem]">
+          <div className="max-w-[40rem]">
             {/* The first sentence is the social card's subhead, word for
                 word, so a link preview and the page it opens say the same
                 thing. */}
@@ -310,9 +310,20 @@ function Hero() {
   );
 }
 
-function Products() {
+/**
+ * `firstRow` is given the grid's first tile, which stands for its first row
+ * (the tiles of a row are one height): the hero's ribbon ends at its bottom.
+ */
+function Products({
+  firstRow,
+}: Readonly<{ firstRow: RefObject<HTMLElement | null> }>) {
   return (
-    <section className="pb-6 md:pb-8">
+    <section
+      ref={(section) => {
+        firstRow.current = section?.querySelector("a") ?? null;
+      }}
+      className="pb-6 md:pb-8"
+    >
       <Container>
         <ProductGrid />
       </Container>
@@ -664,6 +675,8 @@ const STRUCTURED_DATA = JSON.stringify({
 
 export default function Home(): ReactNode {
   const page = useScrollReveal<HTMLElement>();
+  const copy = useRef<HTMLDivElement>(null);
+  const firstRow = useRef<HTMLElement>(null);
 
   return (
     <Layout
@@ -676,8 +689,13 @@ export default function Home(): ReactNode {
         <script type="application/ld+json">{STRUCTURED_DATA}</script>
       </Head>
       <main id="tw-scope" ref={page} className="text-ink-950">
-        <Hero />
-        <Products />
+        {/* The ribbon is drawn behind the hero and the first row of the
+            product grid, and is cut off at the bottom of that row. */}
+        <div className="relative isolate">
+          <HeroRibbon beside={copy} until={firstRow} />
+          <Hero copy={copy} />
+          <Products firstRow={firstRow} />
+        </div>
         <AiNative />
         <HowItFits />
         <Proof />
