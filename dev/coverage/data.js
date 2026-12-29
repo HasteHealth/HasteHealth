@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798530446657,
+  "lastUpdate": 1798532308355,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6090,6 +6090,36 @@ window.BENCHMARK_DATA = {
             "value": 58.5,
             "unit": "%",
             "extra": "53300 of 91181 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5333d88d81877318ae9112fbf817460ada1096a6",
+          "message": "Admin App secrets on generative form (#1815)",
+          "timestamp": "2026-12-29T02:03:25-06:00",
+          "tree_id": "699e2522ffcfcbc5c23b75c08453d4f1b0f4b6b7",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/5333d88d81877318ae9112fbf817460ada1096a6"
+        },
+        "date": 1798532307776,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.4,
+            "unit": "%",
+            "extra": "53294 of 91181 lines"
           }
         ]
       }
