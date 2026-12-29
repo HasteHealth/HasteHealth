@@ -94,6 +94,7 @@ fn show() {
         );
         println!("  Request budget    {}", tier.request_budget_label);
         println!("  Total resources   {}", tier.total_resources_label);
+        println!("  Package installs  {}", tier.package_installs_label);
         println!("  Support           {}", tier.limits.support);
         println!("  Uptime SLA        {}", tier.limits.uptime_sla);
         println!(

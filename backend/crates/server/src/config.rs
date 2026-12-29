@@ -1,4 +1,4 @@
-use crate::document_storage::DocumentStorageConfig;
+use crate::{document_storage::DocumentStorageConfig, safe_fetch::Reach};
 use derivative::Derivative;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -305,16 +305,10 @@ pub struct PackagesConfig {
     pub max_install_bytes: u64,
     /// Installs this server runs at once; one more is refused with 429. One
     /// install at the byte limit can peak near 800 MB, so the default is 1.
+    /// The installs of a plan that meters them (the Developer plan) are not
+    /// among these: they run one at a time besides, each within the plan's
+    /// own budget.
     pub max_concurrent_installs: usize,
-    /// How often one Free tier tenant may start an install, in seconds;
-    /// another within this time is refused with 429. 0 turns the wait off.
-    pub free_tier_install_interval_seconds: u64,
-    /// How often any Free tier tenant may start an install, all of them
-    /// together, in seconds; another within this time is refused with 429.
-    /// It keeps many Free tier tenants taking turns from holding the
-    /// install slot, so set it well above how long one install takes.
-    /// 0 turns the wait off.
-    pub free_tier_shared_install_interval_seconds: u64,
 }
 
 impl Default for PackagesConfig {
@@ -339,8 +333,6 @@ impl Default for PackagesConfig {
             max_install_packages: 50,
             max_install_bytes: 200 * 1024 * 1024,
             max_concurrent_installs: 1,
-            free_tier_install_interval_seconds: 120,
-            free_tier_shared_install_interval_seconds: 60,
         }
     }
 }
@@ -383,6 +375,12 @@ pub struct SecurityConfig {
     /// tenant key off them.
     pub retired_platform_keys: Vec<PlatformKey>,
     pub certification_key: Option<String>,
+    /// The URLs an identity provider's token endpoint and JWKS may have.
+    /// `public_https`: `https` URLs at public addresses. `any`: `http` as
+    /// well, at any address, for a deployment whose identity providers are
+    /// on its own network, where whoever may write one is trusted with that
+    /// network.
+    pub identity_provider_urls: Reach,
 }
 
 /// A key that wraps tenant keys, with what its kind needs to be used.
@@ -605,6 +603,7 @@ impl Default for SecurityConfig {
             platform_key: None,
             retired_platform_keys: Vec::new(),
             certification_key: None,
+            identity_provider_urls: Reach::PublicHttps,
         }
     }
 }
@@ -705,6 +704,29 @@ mod tests {
         ] {
             let error = serde_json::from_value::<SecurityConfig>(removed).unwrap_err();
             assert!(error.to_string().contains("platform_key"), "{error}");
+        }
+    }
+
+    /// The URLs an identity provider may have are said by name, and nothing
+    /// else is read as one: not a boolean, nor a name the server lacks.
+    #[test]
+    fn identity_provider_urls_are_read_by_name() {
+        let urls = |value: serde_json::Value| {
+            serde_json::from_value::<SecurityConfig>(
+                serde_json::json!({ "identity_provider_urls": value }),
+            )
+            .map(|security| security.identity_provider_urls)
+        };
+
+        assert_eq!(
+            SecurityConfig::default().identity_provider_urls,
+            Reach::PublicHttps
+        );
+        assert_eq!(urls("public_https".into()).unwrap(), Reach::PublicHttps);
+        assert_eq!(urls("any".into()).unwrap(), Reach::Any);
+
+        for unreadable in ["private".into(), "Any".into(), true.into()] {
+            assert!(urls(unreadable).is_err());
         }
     }
 
