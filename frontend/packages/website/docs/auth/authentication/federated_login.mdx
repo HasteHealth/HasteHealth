@@ -110,6 +110,19 @@ The identity provider must also be listed in `Project.identityProvider`; a setti
 - [Keycloak Integration Guide](/docs/integration/identity_providers/keycloak)
 - [Haste Health Integration Guide](/docs/integration/identity_providers/haste-health)
 
+## Endpoints the server requests
+
+During a login the server itself sends the authorization code to the provider's
+`token_endpoint` and reads its keys from `jwks_uri`. Both must be `https` URLs
+whose host resolves to public addresses: an `IdentityProvider` written with any
+other URL is refused, and a login fails if the host later resolves to an address
+that is not public. The server follows no redirect from either.
+
+A deployment whose identity provider is on its own network (a Keycloak beside the
+server, or one on `localhost` during development) sets
+[`security.identity_provider_urls`](/docs/reference/configuration#security) to
+`any`, which accepts `http` and `https` URLs at any address.
+
 ## Client secret
 
 `IdentityProvider.oidc.client.secret` is the secret of the client registered

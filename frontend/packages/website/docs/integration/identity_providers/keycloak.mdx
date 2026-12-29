@@ -20,6 +20,7 @@ This guide provides step-by-step instructions on integrating Keycloak as an iden
 ## Prerequisites
 - A Keycloak instance with access to the Keycloak Admin Console.
 - To test a local Keycloak instance, you can use the [Keycloak Docker Image](https://www.keycloak.org/getting-started/getting-started-docker).
+- The server reaches Keycloak's token endpoint and JWKS itself. By default both must be `https` URLs at public addresses; for a Keycloak on the server's own network or machine, set [`security.identity_provider_urls`](/docs/reference/configuration#security) to `any` on the server.
 
 ## Steps to Integrate Keycloak
 1. **Register a New Application in Keycloak Admin Console**
