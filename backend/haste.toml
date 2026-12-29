@@ -34,6 +34,11 @@ enabled = true
 [security]
 publicize_fhir_metadata = true
 certification_key = "CERTIFICATE_KEY"
+# An identity provider may be on this machine or its network (a local
+# Keycloak, the e2e suite's own), reached over http. Leave this off where
+# those who configure identity providers are not trusted with the server's
+# network: their endpoints must then be https URLs at public addresses.
+private_identity_providers = true
 
 # The key that wraps each tenant's key: here a local one, read from the secret
 # AES_KEY (HASTE_SECRET_AES_KEY).

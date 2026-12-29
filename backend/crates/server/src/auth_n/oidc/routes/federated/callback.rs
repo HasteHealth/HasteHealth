@@ -37,8 +37,33 @@ use crate::{
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
     fhir_client::{ServerCTX, version_agnostic_to_resource},
     project_version::project_fhir_version,
+    safe_fetch::{self, FetchError, Reach},
     services::ServerState,
 };
+
+/// The most a provider's token response or JWKS may hold.
+const MAX_PROVIDER_RESPONSE_BYTES: usize = 256 * 1024;
+
+/// The error for a request to a provider's `endpoint` that was not made or
+/// not answered. Why is said when it is the URL that was refused, which
+/// whoever configured the provider can fix.
+fn provider_request_failed(endpoint: &str, error: &FetchError) -> OperationOutcomeError {
+    tracing::error!(%error, "Request to the identity provider's {endpoint} failed");
+    OperationOutcomeError::error(
+        IssueType::invalid(),
+        match error {
+            FetchError::NotPublicHttps
+            | FetchError::NotHttp
+            | FetchError::Unresolvable
+            | FetchError::PrivateAddress => {
+                format!("The identity provider's {endpoint} cannot be used: {error}.")
+            }
+            FetchError::Request(_) | FetchError::Status(_) | FetchError::TooLarge => {
+                format!("Failed at sending request to identity provider {endpoint}")
+            }
+        },
+    )
+}
 
 #[derive(TypedPath, Deserialize)]
 #[typed_path("/federated/{identity_provider_id}/callback")]
@@ -119,6 +144,7 @@ fn is_asymmetric(algorithm: jsonwebtoken::Algorithm) -> bool {
 async fn decode_using_jwk(
     token: &str,
     jwk_url: &str,
+    reach: Reach,
     client_id: &str,
 ) -> Result<FederatedTokenClaims, OperationOutcomeError> {
     let header = jsonwebtoken::decode_header(token).map_err(|_| {
@@ -135,22 +161,16 @@ async fn decode_using_jwk(
         ));
     }
 
-    let res = reqwest::get(jwk_url).await.map_err(|_e| {
+    let jwks = safe_fetch::get(jwk_url, reach, MAX_PROVIDER_RESPONSE_BYTES)
+        .await
+        .map_err(|error| provider_request_failed("JWKS URI", &error))?;
+
+    let jwk_set = serde_json::from_slice::<jsonwebtoken::jwk::JwkSet>(&jwks).map_err(|_e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
-            "Failed to fetch JWKs from identity provider".to_string(),
+            "Failed to parse JWKs from identity provider".to_string(),
         )
     })?;
-
-    let jwk_set = res
-        .json::<jsonwebtoken::jwk::JwkSet>()
-        .await
-        .map_err(|_e| {
-            OperationOutcomeError::error(
-                IssueType::invalid(),
-                "Failed to parse JWKs from identity provider".to_string(),
-            )
-        })?;
 
     let jwk = if let Some(kid) = header.kid.as_ref() {
         jwk_set.find(kid)
@@ -654,26 +674,20 @@ pub async fn federated_callback<
             )
         })?;
 
-    let client = reqwest::Client::new();
-    let res = client
-        .post(token_url)
-        .form(&federated_token_body)
-        .send()
-        .await
-        .map_err(|_e| {
-            tracing::error!("Failed to send request to token endpoint: {:?}", _e);
+    let reach = app_state.config.security.identity_provider_reach();
+    let (status, token_response) = safe_fetch::post_form(
+        token_url,
+        reach,
+        &federated_token_body,
+        MAX_PROVIDER_RESPONSE_BYTES,
+    )
+    .await
+    .map_err(|error| provider_request_failed("token endpoint", &error))?;
 
-            OperationOutcomeError::error(
-                IssueType::invalid(),
-                "Failed at sending request to identity provider token endpoint".to_string(),
-            )
-        })?;
-
-    if !res.status().is_success() {
-        let status = res.status();
+    if !status.is_success() {
         tracing::error!(
             "Token endpoint returned: '{}'",
-            res.text().await.unwrap_or_default()
+            String::from_utf8_lossy(&token_response)
         );
         tracing::error!("Token endpoint returned error status: {}", status);
         return Err(OperationOutcomeError::error(
@@ -685,9 +699,7 @@ pub async fn federated_callback<
         ));
     }
 
-    let token_response_body = res
-        .json::<FederatedTokenBodyResponse>()
-        .await
+    let token_response_body = serde_json::from_slice::<FederatedTokenBodyResponse>(&token_response)
         .map_err(|_e| {
             tracing::error!("Failed to parse token response body: {:?}", _e);
 
@@ -707,7 +719,7 @@ pub async fn federated_callback<
         ));
     };
 
-    let claims = decode_using_jwk(&id_token, jwk_url, client_id).await?;
+    let claims = decode_using_jwk(&id_token, jwk_url, reach, client_id).await?;
 
     let user = create_user_if_not_exists(
         &app_state,

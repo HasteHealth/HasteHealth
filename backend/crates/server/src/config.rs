@@ -1,4 +1,4 @@
-use crate::document_storage::DocumentStorageConfig;
+use crate::{document_storage::DocumentStorageConfig, safe_fetch::Reach};
 use derivative::Derivative;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -383,6 +383,22 @@ pub struct SecurityConfig {
     /// tenant key off them.
     pub retired_platform_keys: Vec<PlatformKey>,
     pub certification_key: Option<String>,
+    /// Whether an identity provider's token endpoint and JWKS may be at any
+    /// address, over `http` as well. Off, they are `https` URLs at public
+    /// addresses. For a deployment whose identity providers are on its own
+    /// network, where whoever may write one is trusted with that network.
+    pub private_identity_providers: bool,
+}
+
+impl SecurityConfig {
+    /// Where the server may request an identity provider's endpoints.
+    pub fn identity_provider_reach(&self) -> Reach {
+        if self.private_identity_providers {
+            Reach::Any
+        } else {
+            Reach::Public
+        }
+    }
 }
 
 /// A key that wraps tenant keys, with what its kind needs to be used.
@@ -605,6 +621,7 @@ impl Default for SecurityConfig {
             platform_key: None,
             retired_platform_keys: Vec::new(),
             certification_key: None,
+            private_identity_providers: false,
         }
     }
 }

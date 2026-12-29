@@ -255,6 +255,9 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | `security.platform_key.key_id`     | `HASTE_SECURITY.platform_key.key_id`     |
 | `security.retired_platform_keys`   | `HASTE_SECURITY.retired_platform_keys`   |
 | `security.certification_key`       | `HASTE_SECURITY.certification_key`       |
+| `security.private_identity_providers` | `HASTE_SECURITY.private_identity_providers` |
+
+`security.private_identity_providers` (default `false`): where the server may reach an `IdentityProvider`'s `token_endpoint` and `jwks_uri`. Off, only `https` URLs whose host resolves to public addresses, and a write with any other is refused. On, `http` or `https` URLs at any address, for a deployment whose identity provider is on its own network; `backend/haste.toml` turns it on for local development.
 
 ##### `[security.mfa]`
 
