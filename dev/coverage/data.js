@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798570696255,
+  "lastUpdate": 1798573212069,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6210,6 +6210,36 @@ window.BENCHMARK_DATA = {
             "value": 58.5,
             "unit": "%",
             "extra": "53448 of 91314 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5c6210f7ec754a84bc5ced644479dd9bdef863ed",
+          "message": "Combining rule logic in v2 to v3 translations (#1819)",
+          "timestamp": "2026-12-29T13:20:09-06:00",
+          "tree_id": "7ecdfa68bcca1cb06f4ad390168e6cb9550bf20c",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/5c6210f7ec754a84bc5ced644479dd9bdef863ed"
+        },
+        "date": 1798573210753,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.6,
+            "unit": "%",
+            "extra": "53524 of 91388 lines"
           }
         ]
       }
