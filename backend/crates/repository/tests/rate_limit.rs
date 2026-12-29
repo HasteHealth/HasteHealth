@@ -1,6 +1,6 @@
 //! Integration tests for `check_rate_limit_window`
 //! (see `../migrations/sql/repository/20261111120000_rate_limit_window_reset.sql`
-//! and `20261228130000_rate_limit_points_given_back.sql`, which replaces it).
+//! and `20261229130000_rate_limit_points_given_back.sql`, which replaces it).
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
