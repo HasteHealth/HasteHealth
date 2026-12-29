@@ -1,6 +1,6 @@
 use std::{str::FromStr, sync::Arc};
 
-use haste_fhir_client::request::SearchRequest;
+use haste_fhir_client::{request::SearchRequest, url::ParsedParameters};
 use haste_fhir_model::{
     AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
 };
@@ -300,6 +300,25 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         )
         .await
         .map(drop)
+    }
+
+    async fn read_through(
+        &self,
+        fhir_version: &SupportedFHIRVersions,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: Option<&AnyResourceType>,
+        parameters: &ParsedParameters,
+    ) -> Result<Vec<AnyResourceType>, OperationOutcomeError> {
+        search::read_through(
+            &self.parameter_resolver,
+            schema_registry(fhir_version.release()),
+            tenant,
+            project,
+            resource_type,
+            parameters,
+        )
+        .await
     }
 
     async fn index(

@@ -4,7 +4,7 @@
     "name": "Access Control Policy Matrix Enforcement",
     "title": "Policy matrix: what the member may do",
     "status": "active",
-    "description": "Run as the policy-matrix member. Observation create, read, search and update are permitted and so are Patient read and history; delete, a type the policy does not name and a search across all types are forbidden.",
+    "description": "Run as the policy-matrix member. Observation create, read, search and update are permitted and so are Patient read and history; delete, a type the policy does not name and a search across all types are forbidden. A search parameter that reads another type, a chained one or _list, is held to the matrix too: granted into a type the member may search, forbidden into one they may not.",
     "resourceType": "TestScript",
     "contained": [
         {
@@ -395,6 +395,106 @@
                         },
                         "params": "_id=pm-patient",
                         "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-chain-into-a-granted-type",
+            "name": "A chained parameter into a type the matrix grants searching is granted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-matrix&subject:Patient.family=Matrix",
+                        "encodeRequestUrl": false,
+                        "resource": "Observation"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search runs",
+                        "expression": "Bundle.type = 'searchset'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-chain-into-an-unconfigured-type",
+            "name": "A chained parameter into an unconfigured type is forbidden",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-matrix&organization.name=Matrix",
+                        "encodeRequestUrl": false,
+                        "resource": "Patient"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-chain-through-an-unconfigured-type",
+            "name": "A chained parameter through an unconfigured type is forbidden",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-matrix&subject:Patient.organization.name=Matrix",
+                        "encodeRequestUrl": false,
+                        "resource": "Observation"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-list-of-an-unconfigured-type",
+            "name": "_list is forbidden when List is unconfigured",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_list=pm-list",
+                        "encodeRequestUrl": false,
+                        "resource": "Observation"
                     }
                 },
                 {

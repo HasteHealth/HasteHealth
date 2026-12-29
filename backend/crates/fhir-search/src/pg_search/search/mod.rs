@@ -312,6 +312,50 @@ pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
     any_of_clause(&scope, filter).await
 }
 
+/// The resource types a search of `resource_type` by `parameters` reads
+/// besides the rows it returns ([`SearchEngine::read_through`]): the type
+/// each link of a chained parameter is followed into, and `List` for `_list`.
+/// Resolved as a search resolves them and not run; a type is listed once.
+///
+/// [`SearchEngine::read_through`]: crate::SearchEngine::read_through
+pub(super) async fn read_through<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    registry: &SchemaRegistry,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: Option<&AnyResourceType>,
+    parameters: &ParsedParameters,
+) -> Result<Vec<AnyResourceType>, OperationOutcomeError> {
+    let scope = SearchScope {
+        parameter_resolver,
+        registry,
+        schema: resource_type
+            .and_then(|resource_type| registry.schemas.get(resource_type.as_ref())),
+        tenant,
+        project,
+        resource_type,
+        release: registry.release,
+        indexed_only: false,
+    };
+
+    let mut read: Vec<AnyResourceType> = Vec::new();
+    for parameter in parameters.parameters() {
+        let ParsedParameter::Resource(parameter) = parameter else {
+            continue;
+        };
+        if parameter.is_chained() {
+            for target_type in chained::chain_types(&scope, parameter).await? {
+                if !read.contains(&target_type) {
+                    read.push(target_type);
+                }
+            }
+        } else if parameter.name == "_list" && !read.contains(&AnyResourceType::List) {
+            read.push(AnyResourceType::List);
+        }
+    }
+    Ok(read)
+}
+
 async fn resource_clause<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     param: &Parameter,
@@ -1307,6 +1351,72 @@ mod tests {
              AND (rt.\"subject_id\" = c0.resource_id AND rt.\"subject_type\" = 'Patient') \
              AND ((c0.\"resource_id\" = $1)))"
         );
+    }
+
+    /// The types a search of `resource_type` by `query` reads besides the
+    /// rows it returns.
+    async fn read(
+        resource_type: AnyResourceType,
+        query: &str,
+    ) -> Result<Vec<AnyResourceType>, OperationOutcomeError> {
+        read_through(
+            crate::memory::system_parameters(FHIRRelease::R4),
+            crate::pg_search::schema_registry(FHIRRelease::R4),
+            &TenantId::System,
+            &ProjectId::System,
+            Some(&resource_type),
+            &ParsedParameters::try_from(query)
+                .ok()
+                .expect("a query parses"),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_search_reads_the_types_its_chains_follow_and_list() {
+        use AnyResourceType::{List, Observation, Organization, Patient};
+
+        assert_eq!(
+            read(Observation, "code=a&status:not=final&_count=5&_sort=-date")
+                .await
+                .unwrap(),
+            []
+        );
+        assert_eq!(
+            read(Observation, "subject:Patient.family:exact=a")
+                .await
+                .unwrap(),
+            [Patient]
+        );
+        // Every link's type, outermost first, each once.
+        assert_eq!(
+            read(
+                Observation,
+                "subject:Patient.organization.name=a&patient:Patient.family=b&_list=l-1&_list=l-2"
+            )
+            .await
+            .unwrap(),
+            [Patient, Organization, List]
+        );
+    }
+
+    /// A chain a search would refuse is refused before anything is read.
+    #[tokio::test]
+    async fn a_chain_that_does_not_resolve_reads_nothing() {
+        for query in [
+            // Several targets, none named.
+            "subject.family=a",
+            // Not a reference.
+            "code.family=a",
+            // Not a parameter of the type followed into.
+            "subject:Patient.no-such-parameter=a",
+            "subject:Patient.organization.partof.partof.name=a",
+        ] {
+            assert!(
+                read(AnyResourceType::Observation, query).await.is_err(),
+                "{query}"
+            );
+        }
     }
 
     #[tokio::test]

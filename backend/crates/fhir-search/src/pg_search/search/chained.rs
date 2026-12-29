@@ -58,16 +58,17 @@ use super::{
 /// planner to get right.
 const MAX_CHAIN_DEPTH: usize = 3;
 
-/// The clause for a chained parameter.
-///
-/// Levels are written outside-in into one bind list, so only the final
-/// parameter's clause has its placeholders shifted.
-pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
+/// A chained parameter's links, each a reference parameter with the type it
+/// is followed into, and the final parameter, searched on the last of those
+/// types.
+type Chain = (Vec<(ResolvedParameter, AnyResourceType)>, ResolvedParameter);
+
+/// `param`, a chained parameter, resolved: `subject:Patient.organization.name`
+/// follows `subject:Patient` and `organization`, then searches `name`.
+async fn chain_of<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     param: &Parameter,
-) -> Result<SqlClause, OperationOutcomeError> {
-    // `subject:Patient.organization.name` follows `subject:Patient` and
-    // `organization`, then searches `name`.
+) -> Result<Chain, OperationOutcomeError> {
     let Some((last, rest)) = param.chains.split_last() else {
         return Err(QueryBuildError::InvalidParameterValue(param.key()).into());
     };
@@ -84,9 +85,32 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
             .map(|link| (link.name.as_str(), link.modifier.as_deref())),
     );
 
+    resolve_chain(scope, links, &last.name).await
+}
+
+/// The types a chained parameter's links are followed into, outermost first.
+pub(super) async fn chain_types<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    param: &Parameter,
+) -> Result<impl Iterator<Item = AnyResourceType>, OperationOutcomeError> {
+    let (links, _) = chain_of(scope, param).await?;
+    Ok(links.into_iter().map(|(_, target_type)| target_type))
+}
+
+/// The clause for a chained parameter.
+///
+/// Levels are written outside-in into one bind list, so only the final
+/// parameter's clause has its placeholders shifted.
+pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    param: &Parameter,
+) -> Result<SqlClause, OperationOutcomeError> {
     // Every link and the final parameter are resolved before any SQL is
     // written: whether a level joins its type table depends on what reads it.
-    let (resolved, parameter) = resolve_chain(scope, links, &last.name).await?;
+    let (resolved, parameter) = chain_of(scope, param).await?;
+    let (Some(last), depth) = (param.chains.last(), resolved.len()) else {
+        return Err(QueryBuildError::InvalidParameterValue(param.key()).into());
+    };
 
     let anchor_table = resource_table_name(scope.registry.release);
     let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
@@ -235,7 +259,7 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     links: impl Iterator<Item = (&'a str, Option<&'a str>)>,
     last: &str,
-) -> Result<(Vec<(ResolvedParameter, AnyResourceType)>, ResolvedParameter), OperationOutcomeError> {
+) -> Result<Chain, OperationOutcomeError> {
     let mut resolved = Vec::new();
     let mut resource_type = scope.resource_type.copied();
     for (name, modifier) in links {

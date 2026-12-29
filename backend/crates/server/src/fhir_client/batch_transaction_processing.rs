@@ -521,10 +521,21 @@ async fn conditional_reference_match<B: Backend>(
     let filters =
         scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
-    // Held to the member's policies as their own search is, rows included, so a
-    // reference cannot resolve to a resource they could not find.
+    // Held to the member's policies as their own search is, rows and the
+    // types its parameters read through included, so a reference cannot
+    // resolve to a resource they could not find.
     let rows = match policy {
-        Some(policy) => policy.check_search(&search).await?,
+        Some(policy) => {
+            let rows = policy.check_search(&search).await?;
+            let (resource_type, parameters) = match &search {
+                SearchRequest::Type(search) => (Some(&search.resource_type), &search.parameters),
+                SearchRequest::System(search) => (None, &search.parameters),
+            };
+            policy
+                .check_read_through(state, ctx, resource_type, parameters)
+                .await?;
+            rows
+        }
         None => Arc::default(),
     };
 
