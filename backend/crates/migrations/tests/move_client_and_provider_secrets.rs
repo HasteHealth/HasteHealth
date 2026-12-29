@@ -24,7 +24,7 @@ use haste_repository::{
 };
 use haste_server::{
     auth_n::{client_secret, provider_secret},
-    config::{SecurityConfig, ServerConfig},
+    config::{LocalKeyConfig, PlatformKey, SecurityConfig, ServerConfig},
     services,
     tenant_secrets::TenantSecrets,
 };
@@ -55,7 +55,9 @@ impl SecretsProvider for StaticSecrets {
 fn context(pool: &PgPool) -> Context {
     let config = Arc::new(ServerConfig {
         security: SecurityConfig {
-            aes_key: Some("PLATFORM_KEY".to_string()),
+            platform_key: Some(PlatformKey::Local(LocalKeyConfig {
+                name: "PLATFORM_KEY".to_string(),
+            })),
             ..SecurityConfig::default()
         },
         ..ServerConfig::default()

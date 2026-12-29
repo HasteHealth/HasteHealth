@@ -123,8 +123,8 @@ replace it, or leave both out to remove it. A secret is kept only from the
 provider as it is now: a provider created, or written again with the id of a
 deleted one, has no secret unless the write sends one.
 
-Writing a secret needs [`security.aes_key`](/docs/reference/configuration), the
-key that wraps each tenant's key. A provider stored by a version of the server
+Writing a secret needs [`security.platform_key`](/docs/reference/configuration),
+the key that wraps each tenant's key. A provider stored by a version of the server
 that kept the secret in the resource keeps it: `haste-health admin migrate repo`
 encrypts it under the tenant's key and takes it out of every stored version of
 the provider. The server reads the secret from there only, and shows a provider

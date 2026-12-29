@@ -175,8 +175,8 @@ pub fn secret_provider(
 
 /// Encryption under each tenant's own key, the keys kept in `repo`.
 ///
-/// Tenant keys are wrapped by the platform key the settings name:
-/// `security.platform_key`, or else the local key `security.aes_key`.
+/// Tenant keys are wrapped by the platform key the settings name
+/// (`security.platform_key`).
 /// Without one the server runs, and whatever needs a tenant key fails. A key
 /// that a retired platform key wrapped is still unwrapped.
 #[must_use]
@@ -200,8 +200,14 @@ pub fn tenant_keys<Repo: TenantKeyProvider + Send + Sync + 'static>(
     let security = &config.security;
 
     Arc::new(
-        TenantKeys::new(repo, security.platform_key().map(wrapper))
-            .with_retired_wrappers(security.retired_platform_keys().map(wrapper).collect()),
+        TenantKeys::new(repo, security.platform_key.clone().map(wrapper)).with_retired_wrappers(
+            security
+                .retired_platform_keys
+                .iter()
+                .cloned()
+                .map(wrapper)
+                .collect(),
+        ),
     )
 }
 
