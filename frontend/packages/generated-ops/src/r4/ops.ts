@@ -1108,6 +1108,40 @@ export namespace HasteHealthListRefreshTokens {
     ],
   } as fhirTypes.OperationDefinition);
 }
+export namespace HasteHealthRotateSecret {
+  export type Input = Record<string, never>;
+  export type Output = { secret: fhirTypes.string };
+  export type IOp = IOperation<Input, Output>;
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
+    resourceType: "OperationDefinition",
+    id: "haste-health-rotate-secret",
+    url: "https://haste.health/OperationDefinition/rotate-secret",
+    version: "4.0.1",
+    name: "RotateClientSecret",
+    status: "draft",
+    kind: "operation",
+    publisher: "HasteHealth",
+    description:
+      "Give a client application a new secret. The server generates the secret, stores only its hash and returns the secret once: it cannot be read again. The secret the client had stops working. The caller must be allowed to update the client application.",
+    code: "rotate-secret",
+    system: false,
+    type: false,
+    instance: true,
+    affectsState: true,
+    resource: ["ClientApplication"],
+    parameter: [
+      {
+        name: "secret",
+        use: "out",
+        min: 1,
+        max: "1",
+        documentation:
+          "The new secret. It is not stored and is not returned again.",
+        type: "string",
+      },
+    ],
+  } as fhirTypes.OperationDefinition);
+}
 export namespace HasteHealthDeleteScope {
   export type Input = { client_id: fhirTypes.id };
   export type Output = fhirTypes.OperationOutcome;

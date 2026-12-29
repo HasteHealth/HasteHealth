@@ -189,6 +189,28 @@ A PATCH applies to the resource as it is read: `add /secret` sets a new secret a
 
 A client stored by a version of the server that kept its secret as written keeps that secret: `haste-health admin migrate repo` hashes it and takes it out of every stored version of the client. The server checks a secret against its hash only, and shows a client as it is stored. A server from before that change cannot check a hashed secret, and a secret it stores after the migration is not hashed: it authenticates nothing, and whoever reads the client sees it. Migrate once no such server is running.
 
+### Having the server generate a secret
+
+`$rotate-secret` gives a client a secret the server generates: 256 random bits, as 43 characters that need no escaping. The response carries it once. Only its hash is stored, so keep it: it cannot be read again, and the secret the client had stops working as described above.
+
+```bash
+curl -X POST "https://api.haste.health/w/[tenant]/[project]/api/v1/fhir/r4/ClientApplication/backend-service/\$rotate-secret" \
+     -H "Content-Type: application/fhir+json" \
+     -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+     -d '{"resourceType": "Parameters"}'
+```
+
+```json
+{
+  "resourceType": "Parameters",
+  "parameter": [{ "name": "secret", "valueString": "pV3n…" }]
+}
+```
+
+The operation updates the client as the caller, so it needs what an update of that `ClientApplication` needs, and it adds a version to the client's history. A client that had no secret gets its first one this way. `haste-health admin client create` without `--secret` generates one the same way and prints it once.
+
+A secret you choose is still accepted, in a create or an update. A generated one is long and random, which a chosen one often is not.
+
 ## Client Configuration Examples
 
 :::caution[`patient/*` scopes are not currently enforced]

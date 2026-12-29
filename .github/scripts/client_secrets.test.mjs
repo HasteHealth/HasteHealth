@@ -7,6 +7,9 @@
 // A client deleted, and one written again with the same id, never takes the
 // old secret, however it is deleted and whatever the new write sends back.
 //
+// A secret the server generates (`$rotate-secret`) is returned once, replaces
+// the client's secret, and is made only for a caller who may update the client.
+//
 // An IdentityProvider's secret: stored encrypted outside the resource, never
 // shown, found by no search parameter, and sent only to the provider it was
 // set on. The suite stands in for the provider: it starts a federated login
@@ -151,6 +154,84 @@ describe("A client's secret", () => {
 
     assert.equal(status, 400);
     await accepted(id, "conditional-secret");
+  });
+});
+
+describe("A secret the server generates", () => {
+  test("is returned once by $rotate-secret and replaces the client's secret", async () => {
+    const id = newId("rotated");
+    const { body: stored } = await put(id, client(id, "chosen-secret"));
+    await accepted(id, "chosen-secret");
+
+    const first = await rotateSecret(id);
+    const second = await rotateSecret(id);
+
+    // 256 random bits, as text that needs no escaping anywhere.
+    assert.match(first, /^[A-Za-z0-9_-]{43}$/);
+    assert.notEqual(first, second);
+    await refused(id, "chosen-secret");
+    await refused(id, first);
+    await accepted(id, second);
+
+    const { body: read } = await fhir("GET", `ClientApplication/${id}`);
+    const { body: history } = await fhir("GET", `ClientApplication/${id}/_history`);
+    assert.equal(read.secret, undefined);
+    assert.ok(isMasked(read._secret), JSON.stringify(read._secret));
+    assert.notEqual(setAt(read._secret), setAt(stored._secret));
+    assert.equal(history.entry.length, 3);
+    for (const secret of [first, second]) {
+      assert.ok(!JSON.stringify([read, history]).includes(secret));
+    }
+    // Nothing else of the client changed.
+    const { _secret: _, meta: __, ...rest } = read;
+    const { _secret: ___, meta: ____, ...before } = stored;
+    assert.deepEqual(rest, before);
+  });
+
+  test("makes a client without a secret a confidential one", async () => {
+    const id = newId("first-secret");
+    await put(id, client(id));
+
+    const secret = await rotateSecret(id);
+
+    await accepted(id, secret);
+  });
+
+  test("is not made for a caller who may not update the client", async () => {
+    const id = newId("not-rotated");
+    await put(id, client(id, "their-secret"));
+    const reader = newId("reader");
+    await put(reader, client(reader, "reader-secret"));
+    const { body: token } = await requestToken(reader, "reader-secret");
+    assert.ok(token.access_token, JSON.stringify(token));
+
+    const { status, body } = await fhir(
+      "POST",
+      `ClientApplication/${id}/$rotate-secret`,
+      { resourceType: "Parameters" },
+      { Authorization: `Bearer ${token.access_token}` },
+    );
+
+    assert.equal(status, 403, JSON.stringify(body));
+    assert.ok(!JSON.stringify(body).includes("valueString"));
+    await accepted(id, "their-secret");
+    const { body: history } = await fhir("GET", `ClientApplication/${id}/_history`);
+    assert.equal(history.entry.length, 1);
+  });
+
+  test("is made only for a client application that exists", async () => {
+    const missing = await fhir(
+      "POST",
+      `ClientApplication/client-secrets-missing-${randomBytes(4).toString("hex")}/$rotate-secret`,
+      { resourceType: "Parameters" },
+    );
+    assert.equal(missing.status, 404, JSON.stringify(missing.body));
+
+    const provider = await fhir("POST", "IdentityProvider/any/$rotate-secret", {
+      resourceType: "Parameters",
+    });
+    assert.ok(provider.status >= 400, `answered ${provider.status}`);
+    assert.ok(!JSON.stringify(provider.body).includes("valueString"));
   });
 });
 
@@ -478,6 +559,19 @@ async function put(id, resource) {
   const response = await fhir("PUT", `ClientApplication/${id}`, resource);
   assert.ok([200, 201].includes(response.status), JSON.stringify(response.body));
   return response;
+}
+
+// The secret `$rotate-secret` gives client `id`.
+async function rotateSecret(id) {
+  const { status, body } = await fhir("POST", `ClientApplication/${id}/$rotate-secret`, {
+    resourceType: "Parameters",
+  });
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual(
+    body.parameter.map((parameter) => parameter.name),
+    ["secret"],
+  );
+  return body.parameter[0].valueString;
 }
 
 async function patch(id, operations) {

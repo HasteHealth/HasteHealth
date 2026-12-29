@@ -27,7 +27,7 @@ use haste_repository::{
 };
 use haste_server::{
     auth_n::{
-        invitations,
+        client_secret, invitations,
         oidc::utilities::{revoke_refresh_tokens, set_user_password},
     },
     config::ServerConfig,
@@ -80,8 +80,10 @@ pub(crate) enum ClientCommands {
         /// OIDC client ID to create.
         #[arg(short, long)]
         id: String,
-        /// Required for --grant-type client-credentials. Ignored (and unset, making the
-        /// client public) for --grant-type authorization-code.
+        /// The secret of a --grant-type client-credentials client. Without it the
+        /// server generates one and prints it once: it is stored as a hash and
+        /// cannot be read again. Ignored (and unset, making the client public)
+        /// for --grant-type authorization-code.
         #[arg(short, long)]
         secret: Option<String>,
         /// Tenant to create the client in.
@@ -466,37 +468,30 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                 redirect_uri,
                 scope,
             } => {
-                let client_app = match grant_type {
-                    ClientGrantTypeChoice::ClientCredentials => {
-                        let Some(secret) = secret else {
-                            return Err(OperationOutcomeError::error(
-                                IssueType::invalid(),
-                                "--secret is required for --grant-type client-credentials"
-                                    .to_string(),
-                            ));
-                        };
+                // A secret made here is shown once, after the client is stored.
+                let generated_secret = (*grant_type == ClientGrantTypeChoice::ClientCredentials
+                    && secret.is_none())
+                .then(client_secret::generate);
 
-                        ClientApplication {
-                            id: Some(id.clone()),
-                            secret: Some(Box::new(FHIRString {
-                                value: Some(secret.clone()),
-                                ..Default::default()
-                            })),
-                            scope: Some(Box::new(FHIRString {
-                                value: Some(
-                                    scope.clone().unwrap_or("openid system/*.*".to_string()),
-                                ),
-                                ..Default::default()
-                            })),
-                            name: Box::new(FHIRString {
-                                value: Some("CLI".to_string()),
-                                ..Default::default()
-                            }),
-                            grantType: vec![ClientapplicationGrantType::client_credentials()],
-                            responseTypes: ClientapplicationResponseTypes::token(),
+                let client_app = match grant_type {
+                    ClientGrantTypeChoice::ClientCredentials => ClientApplication {
+                        id: Some(id.clone()),
+                        secret: Some(Box::new(FHIRString {
+                            value: secret.clone().or_else(|| generated_secret.clone()),
                             ..Default::default()
-                        }
-                    }
+                        })),
+                        scope: Some(Box::new(FHIRString {
+                            value: Some(scope.clone().unwrap_or("openid system/*.*".to_string())),
+                            ..Default::default()
+                        })),
+                        name: Box::new(FHIRString {
+                            value: Some("CLI".to_string()),
+                            ..Default::default()
+                        }),
+                        grantType: vec![ClientapplicationGrantType::client_credentials()],
+                        responseTypes: ClientapplicationResponseTypes::token(),
+                        ..Default::default()
+                    },
                     ClientGrantTypeChoice::AuthorizationCode => {
                         if redirect_uri.is_empty() {
                             return Err(OperationOutcomeError::error(
@@ -645,6 +640,12 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                     .fhir_client
                     .transaction(ctx, transaction_bundle)
                     .await?;
+
+                if let Some(secret) = generated_secret {
+                    println!(
+                        "Client '{id}' created. Its secret, which is not shown again:\n{secret}"
+                    );
+                }
 
                 Ok(())
             }

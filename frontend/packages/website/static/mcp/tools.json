@@ -1396,6 +1396,33 @@
     "title": "Show Scopes"
   },
   {
+    "name": "fhir_op_rotate_secret",
+    "description": "Give a client application a new secret. The server generates the secret, stores only its hash and returns the secret once: it cannot be read again. The secret the client had stops working. The caller must be allowed to update the client application. (FHIR operation $rotate-secret on ClientApplication; modifies server state)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Logical ID of the resource to invoke the operation on."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "RotateClientSecret",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "fhir_op_launch",
     "description": "Starts a SMART App Launch EHR launch of this client application for a patient, and optionally one of the patient's encounters. Only a signed-in user can start a launch, and the same user must then authorize the app. Open the returned url to start the app. (FHIR operation $launch on ClientApplication; modifies server state)",
     "inputSchema": {

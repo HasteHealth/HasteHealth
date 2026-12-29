@@ -546,6 +546,44 @@ pub mod HasteHealthListRefreshTokens {
         }
     }
 }
+#[doc = "Give a client application a new secret. The server generates the secret, stores only its hash and"]
+#[doc = "returns the secret once: it cannot be read again. The secret the client had stops working. The"]
+#[doc = "caller must be allowed to update the client application."]
+pub mod HasteHealthRotateSecret {
+    use haste_fhir_model::Parameters;
+    use haste_fhir_model::types::FHIRString;
+    use haste_fhir_ops::{
+        Definition, OperationOutput,
+        derive::{FromParameters, ToParameters},
+    };
+    pub const CODE: &str = "rotate-secret";
+    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-rotate-secret","url":"https://haste.health/OperationDefinition/rotate-secret","version":"4.0.1","name":"RotateClientSecret","status":"draft","kind":"operation","publisher":"HasteHealth","description":"Give a client application a new secret. The server generates the secret, stores only its hash and returns the secret once: it cannot be read again. The secret the client had stops working. The caller must be allowed to update the client application.","code":"rotate-secret","system":false,"type":false,"instance":true,"affectsState":true,"resource":["ClientApplication"],"parameter":[{"name":"secret","use":"out","min":1,"max":"1","documentation":"The new secret. It is not stored and is not returned again.","type":"string"}]}"#;
+    #[doc = "The `OperationDefinition` this module was generated from, which every release defines alike."]
+    pub static OPERATION_DEFINITION: Definition = Definition::new(OPERATION_DEFINITION_JSON, None);
+    #[derive(Debug, FromParameters, ToParameters)]
+    pub struct Input {}
+    impl From<Input> for Parameters {
+        fn from(value: Input) -> Self {
+            Parameters {
+                parameter: Some(value.into()),
+                ..Default::default()
+            }
+        }
+    }
+    #[derive(Debug, FromParameters, ToParameters)]
+    pub struct Output {
+        #[doc = "The new secret. It is not stored and is not returned again."]
+        pub secret: FHIRString,
+    }
+    impl From<Output> for OperationOutput {
+        fn from(value: Output) -> Self {
+            OperationOutput::Parameters(Parameters {
+                parameter: Some(value.into()),
+                ..Default::default()
+            })
+        }
+    }
+}
 #[doc = "Delete scope from user accepted scopes for the client."]
 pub mod HasteHealthDeleteScope {
     use haste_fhir_model::Parameters;
@@ -884,6 +922,7 @@ pub static DEFINITIONS: &[&haste_fhir_ops::Definition] = &[
     &HasteHealthIndexingErrors::OPERATION_DEFINITION,
     &HasteHealthDeleteRefreshToken::OPERATION_DEFINITION,
     &HasteHealthListRefreshTokens::OPERATION_DEFINITION,
+    &HasteHealthRotateSecret::OPERATION_DEFINITION,
     &HasteHealthDeleteScope::OPERATION_DEFINITION,
     &HasteHealthListScopes::OPERATION_DEFINITION,
     &HasteHealthSmartLaunch::OPERATION_DEFINITION,
