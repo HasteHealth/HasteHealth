@@ -46,9 +46,10 @@ pub(crate) enum KeysCommands {
         #[arg(long)]
         no_wait: bool,
     },
-    /// Wrap every tenant key under the platform key `security.aes_key`
-    /// names. Run it after changing that setting, with the key it replaced
-    /// named in `security.retired_aes_keys`. No secret is touched.
+    /// Wrap every tenant key under the platform key the settings name
+    /// (`security.platform_key`). Run it after
+    /// changing the platform key, with the key it replaced still in the
+    /// settings as a retired one. No secret is touched.
     Rewrap,
     /// List each tenant's key versions, with their dates, the platform key
     /// that wraps each and how many secrets each encrypts.
@@ -230,7 +231,7 @@ async fn rewrap(
     let keys = services::tenant_keys(config, &services::secret_provider(config)?, repo.clone());
 
     let Rewrapped { rewrapped, failed } = keys.rewrap().await?;
-    let platform_key = config.security.aes_key.as_deref().unwrap_or_default();
+    let platform_key = keys.platform_key_id().unwrap_or_default();
     println!(
         "{} wrapped again, by the platform key '{platform_key}'.",
         tenant_keys(rewrapped)
@@ -251,7 +252,7 @@ async fn rewrap(
     if others.is_empty() {
         println!(
             "Every tenant key is wrapped by '{platform_key}'. Once every server runs with it, \
-             `security.retired_aes_keys` can be emptied."
+             the platform keys it replaced can be taken out of the settings."
         );
     }
 

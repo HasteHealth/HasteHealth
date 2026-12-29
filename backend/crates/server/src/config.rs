@@ -338,17 +338,43 @@ pub struct TurnstileConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(default)]
+// A setting this does not know is refused, not ignored: one left from before
+// `platform_key` would otherwise leave the server without a platform key.
+#[serde(default, deny_unknown_fields)]
 pub struct SecurityConfig {
     pub publicize_fhir_metadata: bool,
     pub mfa: MFAConfig,
     pub encryption: SecretProviderConfig,
-    pub aes_key: Option<String>,
-    /// The names of platform keys that no longer wrap and still unwrap: the
-    /// ones `aes_key` replaced, until `admin keys rewrap` has moved every
+    /// The platform key, which wraps the tenant keys, said with its kind: a
+    /// local key, or a key in AWS KMS.
+    pub platform_key: Option<PlatformKey>,
+    /// The platform keys that no longer wrap and still unwrap: the ones
+    /// `platform_key` replaced, until `admin keys rewrap` has moved every
     /// tenant key off them.
-    pub retired_aes_keys: Vec<String>,
+    pub retired_platform_keys: Vec<PlatformKey>,
     pub certification_key: Option<String>,
+}
+
+/// A key that wraps tenant keys, with what its kind needs to be used.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum PlatformKey {
+    /// A key the secrets provider (`security.encryption`) holds.
+    Local(LocalKeyConfig),
+    /// A symmetric key in AWS KMS, which it never leaves.
+    AwsKms(AwsKmsKeyConfig),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct LocalKeyConfig {
+    /// The name the secrets provider holds the key under.
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct AwsKmsKeyConfig {
+    /// The key, as KMS takes it: its ARN. The region is read from it.
+    pub key_id: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -545,8 +571,8 @@ impl Default for SecurityConfig {
             publicize_fhir_metadata: true,
             mfa: MFAConfig::default(),
             encryption: SecretProviderConfig::default(),
-            aes_key: None,
-            retired_aes_keys: Vec::new(),
+            platform_key: None,
+            retired_platform_keys: Vec::new(),
             certification_key: None,
         }
     }
@@ -589,6 +615,65 @@ mod tests {
         FHIRConfig {
             versions: versions.to_vec(),
             ..FHIRConfig::default()
+        }
+    }
+
+    fn local(name: &str) -> PlatformKey {
+        PlatformKey::Local(LocalKeyConfig {
+            name: name.to_string(),
+        })
+    }
+
+    fn aws_kms(key_id: &str) -> PlatformKey {
+        PlatformKey::AwsKms(AwsKmsKeyConfig {
+            key_id: key_id.to_string(),
+        })
+    }
+
+    /// A platform key is a table with its kind as `type`.
+    #[test]
+    fn a_platform_key_is_read_by_its_type() {
+        let none = SecurityConfig::default();
+        assert_eq!(none.platform_key, None);
+        assert_eq!(none.retired_platform_keys, []);
+
+        let security: SecurityConfig = serde_json::from_value(serde_json::json!({
+            "platform_key": { "type": "aws_kms", "key_id": "arn:aws:kms:eu-west-1:1:key/new" },
+            "retired_platform_keys": [
+                { "type": "local", "name": "AES_KEY" },
+                { "type": "aws_kms", "key_id": "arn:aws:kms:eu-west-1:1:key/old" },
+            ],
+        }))
+        .unwrap();
+
+        assert_eq!(
+            security.platform_key,
+            Some(aws_kms("arn:aws:kms:eu-west-1:1:key/new"))
+        );
+        assert_eq!(
+            security.retired_platform_keys,
+            [local("AES_KEY"), aws_kms("arn:aws:kms:eu-west-1:1:key/old")]
+        );
+
+        for unreadable in [
+            serde_json::json!({ "platform_key": { "type": "gcp_kms", "key_id": "k" } }),
+            serde_json::json!({ "platform_key": { "type": "aws_kms" } }),
+            serde_json::json!({ "platform_key": { "key_id": "k" } }),
+        ] {
+            assert!(serde_json::from_value::<SecurityConfig>(unreadable).is_err());
+        }
+    }
+
+    /// The settings `platform_key` replaced stop the server from starting,
+    /// which would otherwise run without a platform key.
+    #[test]
+    fn a_setting_from_before_the_platform_key_is_refused() {
+        for removed in [
+            serde_json::json!({ "aes_key": "AES_KEY" }),
+            serde_json::json!({ "retired_aes_keys": ["AES_KEY"] }),
+        ] {
+            let error = serde_json::from_value::<SecurityConfig>(removed).unwrap_err();
+            assert!(error.to_string().contains("platform_key"), "{error}");
         }
     }
 

@@ -127,6 +127,13 @@ impl<Store: TenantKeyProvider + Send + Sync + 'static> TenantKeys<Store> {
         }
     }
 
+    /// The name of the platform key that wraps: what a tenant key it wrapped
+    /// is stored with. `None` when no platform key is configured.
+    #[must_use]
+    pub fn platform_key_id(&self) -> Option<&str> {
+        self.wrapper.as_deref().map(KeyWrapper::key_id)
+    }
+
     /// Also unwraps the tenant keys that `retired_wrappers` wrapped: the
     /// platform keys the configured one replaced.
     #[must_use]

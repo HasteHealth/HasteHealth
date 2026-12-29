@@ -109,7 +109,7 @@ jobs:
           echo "Elasticsearch did not become ready" >&2
           exit 1
 
-      # The key backend/haste.toml names as `security.aes_key`, which wraps
+      # The key backend/haste.toml names as `security.platform_key`, which wraps
       # each tenant's key: an identity provider's secret is encrypted under
       # its tenant's. One made for this run.
       - name: Create the platform key
