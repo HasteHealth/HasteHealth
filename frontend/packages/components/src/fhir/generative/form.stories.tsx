@@ -93,7 +93,7 @@ export const Primary: Story = {
         },
         {
           identity: "loinc",
-          uri: "http://loinc.org",
+          uri: "http://loinc.org", // NOSONAR: the URI that names LOINC in FHIR
           name: "LOINC code for the element",
         },
       ],

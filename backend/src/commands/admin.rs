@@ -27,7 +27,7 @@ use haste_repository::{
 };
 use haste_server::{
     auth_n::{
-        invitations,
+        client_secret, invitations,
         oidc::utilities::{revoke_refresh_tokens, set_user_password},
     },
     config::ServerConfig,
@@ -37,6 +37,9 @@ use haste_server::{
     services,
     tenants::{create_tenant, create_user},
 };
+use haste_worker::search_indexing;
+
+use super::admin_keys::{self, KeysCommands};
 use std::sync::Arc;
 
 /// Subscription tier to assign a newly created tenant.
@@ -77,8 +80,10 @@ pub(crate) enum ClientCommands {
         /// OIDC client ID to create.
         #[arg(short, long)]
         id: String,
-        /// Required for --grant-type client-credentials. Ignored (and unset, making the
-        /// client public) for --grant-type authorization-code.
+        /// The secret of a --grant-type client-credentials client. Without it the
+        /// server generates one and prints it once: it is stored as a hash and
+        /// cannot be read again. Ignored (and unset, making the client public)
+        /// for --grant-type authorization-code.
         #[arg(short, long)]
         secret: Option<String>,
         /// Tenant to create the client in.
@@ -127,10 +132,51 @@ pub(crate) enum AdminCommands {
         command: MigrationCommands,
     },
 
+    /// Manage the keys that encrypt tenants' secrets.
+    Keys {
+        #[command(subcommand)]
+        command: KeysCommands,
+    },
+
     /// Maintain the document storage that holds large Binary content.
     DocumentStorage {
         #[command(subcommand)]
         command: DocumentStorageCommands,
+    },
+
+    /// Change how a project is indexed for search.
+    Index {
+        #[command(subcommand)]
+        command: IndexCommands,
+    },
+}
+
+/// Change how a project is indexed for search. Each command is for the
+/// search backend this configuration names.
+#[derive(Subcommand, Debug)]
+pub(crate) enum IndexCommands {
+    /// Have a project indexed as 16 slots, each by a run of its own, so that
+    /// several workers index it at once. For a project written to faster
+    /// than one run indexes it. What the project's run had indexed since its
+    /// cursor last moved is indexed again.
+    Split {
+        /// Tenant of the project.
+        #[arg(short, long)]
+        tenant: String,
+        /// Project to split.
+        #[arg(short, long)]
+        project: String,
+    },
+    /// Have a split project indexed as one run again, from the lowest
+    /// position its slots reached: what the other slots had indexed past it
+    /// is indexed again.
+    Merge {
+        /// Tenant of the project.
+        #[arg(short, long)]
+        tenant: String,
+        /// Project to merge.
+        #[arg(short, long)]
+        project: String,
     },
 }
 
@@ -422,37 +468,30 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                 redirect_uri,
                 scope,
             } => {
-                let client_app = match grant_type {
-                    ClientGrantTypeChoice::ClientCredentials => {
-                        let Some(secret) = secret else {
-                            return Err(OperationOutcomeError::error(
-                                IssueType::invalid(),
-                                "--secret is required for --grant-type client-credentials"
-                                    .to_string(),
-                            ));
-                        };
+                // A secret made here is shown once, after the client is stored.
+                let generated_secret = (*grant_type == ClientGrantTypeChoice::ClientCredentials
+                    && secret.is_none())
+                .then(client_secret::generate);
 
-                        ClientApplication {
-                            id: Some(id.clone()),
-                            secret: Some(Box::new(FHIRString {
-                                value: Some(secret.clone()),
-                                ..Default::default()
-                            })),
-                            scope: Some(Box::new(FHIRString {
-                                value: Some(
-                                    scope.clone().unwrap_or("openid system/*.*".to_string()),
-                                ),
-                                ..Default::default()
-                            })),
-                            name: Box::new(FHIRString {
-                                value: Some("CLI".to_string()),
-                                ..Default::default()
-                            }),
-                            grantType: vec![ClientapplicationGrantType::client_credentials()],
-                            responseTypes: ClientapplicationResponseTypes::token(),
+                let client_app = match grant_type {
+                    ClientGrantTypeChoice::ClientCredentials => ClientApplication {
+                        id: Some(id.clone()),
+                        secret: Some(Box::new(FHIRString {
+                            value: secret.clone().or_else(|| generated_secret.clone()),
                             ..Default::default()
-                        }
-                    }
+                        })),
+                        scope: Some(Box::new(FHIRString {
+                            value: Some(scope.clone().unwrap_or("openid system/*.*".to_string())),
+                            ..Default::default()
+                        })),
+                        name: Box::new(FHIRString {
+                            value: Some("CLI".to_string()),
+                            ..Default::default()
+                        }),
+                        grantType: vec![ClientapplicationGrantType::client_credentials()],
+                        responseTypes: ClientapplicationResponseTypes::token(),
+                        ..Default::default()
+                    },
                     ClientGrantTypeChoice::AuthorizationCode => {
                         if redirect_uri.is_empty() {
                             return Err(OperationOutcomeError::error(
@@ -602,6 +641,12 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                     .transaction(ctx, transaction_bundle)
                     .await?;
 
+                if let Some(secret) = generated_secret {
+                    println!(
+                        "Client '{id}' created. Its secret, which is not shown again:\n{secret}"
+                    );
+                }
+
                 Ok(())
             }
         },
@@ -611,6 +656,50 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                 dry_run,
             } => sweep_document_storage(&config, *older_than_hours, *dry_run).await,
         },
+        AdminCommands::Index { command } => split_or_merge(&config, command).await,
+        AdminCommands::Keys { command } => admin_keys::run(&config, command).await,
+    }
+}
+
+/// Splits a project's search indexing into slots, or merges them, and says
+/// which it did. A project the command does not apply to is an error, so a
+/// script does not go on as if it had.
+async fn split_or_merge(
+    config: &ServerConfig,
+    command: &IndexCommands,
+) -> Result<(), OperationOutcomeError> {
+    let repo = PGConnection::pool(services::get_pool(config).await.clone());
+    let backend = config.search.lock_kind();
+    let (IndexCommands::Split { tenant, project } | IndexCommands::Merge { tenant, project }) =
+        command;
+    let (tenant, project) = (
+        TenantId::new(tenant.clone())?,
+        ProjectId::new(project.clone())?,
+    );
+    let (changed, done, refused) = match command {
+        IndexCommands::Split { .. } => (
+            search_indexing::split_project(&repo, backend, &tenant, &project).await?,
+            "is now indexed as slots",
+            "does not exist or is split already",
+        ),
+        IndexCommands::Merge { .. } => (
+            search_indexing::merge_project(&repo, backend, &tenant, &project).await?,
+            "is now indexed as one run",
+            "is not split",
+        ),
+    };
+    let subject = format!(
+        "Tenant '{tenant}' project '{}' ({backend})",
+        project.as_ref()
+    );
+    if changed {
+        println!("{subject} {done}.");
+        Ok(())
+    } else {
+        Err(OperationOutcomeError::error(
+            IssueType::invalid(),
+            format!("{subject} {refused}."),
+        ))
     }
 }
 

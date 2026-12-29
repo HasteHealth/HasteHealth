@@ -31,7 +31,9 @@ async fn pruned_expressions_index_the_same_values() {
                 continue;
             };
             let resource_type = resource.resource_type();
-            let params = system_parameters(FHIRRelease::R4).of_resource_type(&resource_type);
+            let params: Vec<_> = system_parameters(FHIRRelease::R4)
+                .of_resource_type(&resource_type)
+                .collect();
 
             for p in params
                 .iter()

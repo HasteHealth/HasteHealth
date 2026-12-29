@@ -1,7 +1,10 @@
 use crate::{
     AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
     SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn, expression_branches,
+    extraction,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
+    memory::SearchParametersIndex,
+    project_parameters::{indexed_with, is_parameter},
 };
 use bytes::{Bytes, BytesMut};
 use elasticsearch::{
@@ -13,7 +16,7 @@ use elasticsearch::{
         request::Body,
         transport::{BuildError, SingleNodeConnectionPool, TransportBuilder},
     },
-    params::Refresh,
+    params::{Refresh, VersionType},
 };
 use haste_fhir_client::request::SearchRequest;
 use haste_fhir_model::terminology::{BoundCode, SearchParamType};
@@ -24,7 +27,7 @@ use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcome
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, path::Path, sync::Arc};
 
 mod migration;
@@ -106,16 +109,47 @@ pub enum SearchConfigError {
     UnsupportedIndex(SupportedFHIRVersions),
 }
 
+/// When a bulk request that indexes resources answers, under the names
+/// Elasticsearch's own clients give the values of its `refresh` parameter.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefreshPolicy {
+    /// As soon as the documents are written (`refresh=false`). A search
+    /// finds them after the index's next refresh, which comes once every
+    /// `refresh_interval`.
+    #[default]
+    None,
+    /// Once that refresh has made them searchable (`refresh=wait_for`). The
+    /// request waits for the refresh and does not bring it forward, so a
+    /// lane writes once an interval.
+    WaitUntil,
+    /// After a refresh made for the request (`refresh=true`): searchable at
+    /// once, and a new segment for every request.
+    Immediate,
+}
+
+/// How an engine keeps its index and writes to it.
+#[derive(Debug, Clone, Default)]
+pub struct IndexSettings {
+    /// Whether `migrate` is allowed to rebuild the index (briefly making it
+    /// unavailable) to drop columns for search parameters that no longer
+    /// exist. When `false`, `migrate` only logs which parameters would be
+    /// dropped.
+    pub prune_removed_search_parameters: bool,
+    /// When a bulk request that indexes resources answers.
+    pub refresh_policy: RefreshPolicy,
+    /// The index's `refresh_interval`, as Elasticsearch writes a time
+    /// (`200ms`, `1s`), which `migrate` sets. `None`: the index keeps the
+    /// one it has.
+    pub refresh_interval: Option<String>,
+}
+
 #[derive(Clone)]
 pub struct ElasticSearchEngine<SearchParameterResolver: SearchParameterResolve + 'static> {
     parameter_resolver: Arc<SearchParameterResolver>,
     fp_engine: Arc<FPEngine>,
     client: Arc<Elasticsearch>,
-    /// Whether `migrate` is allowed to rebuild the index (briefly making it
-    /// unavailable) to drop columns for search parameters that no longer
-    /// exist. When `false`, `migrate` only logs which parameters would be
-    /// dropped.
-    prune_removed_search_parameters: bool,
+    settings: IndexSettings,
 }
 
 /// How [`create_es_client`] checks a cluster's certificate. It goes unchecked
@@ -179,7 +213,41 @@ pub fn create_es_client(
     Ok(Arc::new(elasticsearch_client))
 }
 
-type Tasks = tokio::task::JoinHandle<(IndexResource, Result<Bytes, OperationOutcomeError>)>;
+/// How a document's version, its row's `sequence` in the repository, is
+/// compared with the one the index holds for the document: a write or a
+/// delete at an older version is refused, so one that comes late or out of
+/// order cannot put a resource back to an earlier state. The same version is
+/// written again, as a batch indexed a second time and a reindex need.
+///
+/// Elasticsearch remembers the version a document was deleted at for the
+/// index's `gc_deletes` ([`migration::GC_DELETES`]) and no longer: an older
+/// version written after that is taken as a new document.
+const WRITE_VERSION_TYPE: VersionType = VersionType::ExternalGte;
+
+/// What a batch's resources are indexed with, resolved once for each type it
+/// holds: the release's parameters for the type and the project's own.
+struct ParametersByType<'a> {
+    release: FHIRRelease,
+    own: Option<&'a SearchParametersIndex>,
+    resolved: HashMap<AnyResourceType, Arc<[ResolvedParameter]>>,
+}
+
+impl<'a> ParametersByType<'a> {
+    fn new(release: FHIRRelease, own: Option<&'a SearchParametersIndex>) -> Self {
+        ParametersByType {
+            release,
+            own,
+            resolved: HashMap::new(),
+        }
+    }
+
+    fn of(&mut self, resource_type: AnyResourceType) -> Arc<[ResolvedParameter]> {
+        self.resolved
+            .entry(resource_type)
+            .or_insert_with(|| indexed_with(self.release, self.own, resource_type).into())
+            .clone()
+    }
+}
 
 /// Target size, in bytes, for a single Elasticsearch `_bulk` request body.
 /// Kept mid-range of the recommended 5-15MB window.
@@ -275,6 +343,56 @@ struct BulkResponse {
     errors: bool,
 }
 
+/// The `refresh` a bulk request is sent with under `policy`, if any. A
+/// request that writes a `SearchParameter` refreshes at once whatever the
+/// policy: a search by a new parameter finds it in the index as soon as its
+/// batch is indexed.
+const fn refresh(policy: RefreshPolicy, writes_a_parameter: bool) -> Option<Refresh> {
+    match (writes_a_parameter, policy) {
+        (true, _) | (false, RefreshPolicy::Immediate) => Some(Refresh::True),
+        (false, RefreshPolicy::WaitUntil) => Some(Refresh::WaitFor),
+        (false, RefreshPolicy::None) => None,
+    }
+}
+
+/// The `error.type` of a bulk item that Elasticsearch refused for its version.
+const VERSION_CONFLICT: &str = "version_conflict_engine_exception";
+
+/// Why the operation of a bulk item did not take effect, if it did not. An
+/// item is a single-key object named for its action, e.g. `{"index": {...}}`
+/// or `{"delete": {...}}`.
+///
+/// A delete of a document the index does not hold answers 404 with the
+/// result `not_found` and no error. The document is gone, as the delete
+/// asks, so it is done: a delete sent again after its batch failed part-way,
+/// or of a resource whose create never reached the index, answers so. A
+/// delete that failed (no such index, say) carries an error and no result.
+///
+/// An item whose version is older than the one the index holds for its
+/// document, or remembers deleting it at, answers 409 with a version
+/// conflict. The index is past that version, so the item is done too: it
+/// came late, or from a worker that has lost its lease.
+fn item_failure(item: &serde_json::Value) -> Option<String> {
+    let Some((action, result)) = item.as_object().and_then(|item| item.iter().next()) else {
+        return Some(format!(
+            "Unexpected Elasticsearch bulk item shape: '{item}'"
+        ));
+    };
+    match result["status"].as_u64() {
+        Some(status) if (200..300).contains(&status) => None,
+        Some(404) if action == "delete" && result["result"] == "not_found" => None,
+        Some(409) if result["error"]["type"] == VERSION_CONFLICT => None,
+        status => {
+            let reason = result["error"]["reason"]
+                .as_str()
+                .unwrap_or("unknown error");
+            Some(format!(
+                "Elasticsearch indexing failed (status {status:?}): {reason}"
+            ))
+        }
+    }
+}
+
 /// Processes the Elasticsearch bulk response, attributing each per-item result
 /// back to the resource that produced it. Elasticsearch indexes bulk items
 /// independently, so one bad document does not prevent the rest of the batch
@@ -301,31 +419,12 @@ fn process_bulk_response(
     // See https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk.
 
     for (item, resource) in bulk_response.items.iter().zip(sent_resources) {
-        // Each item is a single-key object, e.g. `{"index": {...}}` or `{"delete": {...}}`.
-        if let Some(op_result) = item.as_object().and_then(|o| o.values().next()) {
-            match op_result["status"].as_u64() {
-                Some(status) if (200..300).contains(&status) => succeeded += 1,
-                status => {
-                    let reason = op_result["error"]["reason"]
-                        .as_str()
-                        .unwrap_or("unknown error");
-                    failed.push(IndexFailure {
-                        error: OperationOutcomeError::fatal(
-                            IssueType::exception(),
-                            format!("Elasticsearch indexing failed (status {status:?}): {reason}"),
-                        ),
-                        resource,
-                    });
-                }
-            }
-        } else {
-            failed.push(IndexFailure {
-                error: OperationOutcomeError::fatal(
-                    IssueType::exception(),
-                    format!("Unexpected Elasticsearch bulk item shape: '{item}'"),
-                ),
+        match item_failure(item) {
+            None => succeeded += 1,
+            Some(message) => failed.push(IndexFailure {
+                error: OperationOutcomeError::fatal(IssueType::exception(), message),
                 resource,
-            });
+            }),
         }
     }
 
@@ -347,13 +446,13 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         parameter_resolver: Arc<SearchParameterResolver>,
         fp_engine: Arc<FPEngine>,
         es_client: Arc<Elasticsearch>,
-        prune_removed_search_parameters: bool,
+        settings: IndexSettings,
     ) -> Self {
         ElasticSearchEngine {
             parameter_resolver,
             fp_engine,
             client: es_client,
-            prune_removed_search_parameters,
+            settings,
         }
     }
 
@@ -381,14 +480,13 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     /// rest of the batch from succeeding - only a request-level failure
     /// (unreachable cluster, malformed response) surfaces as `Err` here.
     ///
-    /// `searchable` refreshes the index before answering, so the documents are
-    /// visible to the next search.
+    /// `refresh` is when the request answers (see [`refresh`]).
     async fn send_bulk_operations(
         &self,
         search_index_name: &'static str,
         bulk_lines: Vec<Bytes>,
         sent_resources: Vec<IndexResource>,
-        searchable: bool,
+        refresh: Option<Refresh>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         if bulk_lines.is_empty() {
             return Ok(IndexOutcome {
@@ -401,10 +499,9 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             .client
             .bulk(BulkParts::Index(search_index_name))
             .body(bulk_lines);
-        let request = if searchable {
-            request.refresh(Refresh::True)
-        } else {
-            request
+        let request = match refresh {
+            Some(refresh) => request.refresh(refresh),
+            None => request,
         };
         let res = request.send().await.map_err(SearchError::from)?;
 
@@ -418,14 +515,15 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         process_bulk_response(&response_body, sent_resources)
     }
 
-    /// Indexes `resources` with `_bulk` requests of about
-    /// `TARGET_BULK_BATCH_BYTES` each. `searchable` as in
-    /// [`Self::send_bulk_operations`].
-    async fn index_part(
+    /// Indexes `resources`, with the release's parameters and the project's
+    /// `own`, in `_bulk` requests of about `TARGET_BULK_BATCH_BYTES` each.
+    /// `refresh` as in [`Self::send_bulk_operations`].
+    async fn index_batch(
         &self,
         release: FHIRRelease,
         resources: Vec<IndexResource>,
-        searchable: bool,
+        own: Option<&SearchParametersIndex>,
+        refresh: Option<Refresh>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         let resources_total = resources.len();
         let search_index_name = index_name(release);
@@ -436,12 +534,13 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             search_index_name
         );
 
-        let tasks = self.spawn_index_tasks(release, resources, search_index_name);
         let CollectedOperations {
             bulk_lines,
             sent_resources,
             mut failed,
-        } = self.collect_bulk_operations(tasks).await?;
+        } = self
+            .build_bulk_operations(release, resources, own, search_index_name)
+            .await?;
 
         let built_count = bulk_lines.len();
         let batches = batch_by_byte_size(bulk_lines, sent_resources, TARGET_BULK_BATCH_BYTES);
@@ -460,7 +559,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
 
         for (batch_lines, batch_resources) in batches {
             let batch_outcome = self
-                .send_bulk_operations(search_index_name, batch_lines, batch_resources, searchable)
+                .send_bulk_operations(search_index_name, batch_lines, batch_resources, refresh)
                 .await?;
             outcome.succeeded += batch_outcome.succeeded;
             outcome.failed.extend(batch_outcome.failed);
@@ -471,53 +570,57 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         Ok(outcome)
     }
 
-    fn spawn_index_tasks(
+    /// Builds every resource's bulk operation on the extraction threads, and
+    /// separates the resources it was built for from those it failed for. A
+    /// single resource's failure (bad `FHIRPath` expression, unsupported
+    /// method, etc.) is captured with its identity rather than aborting the
+    /// rest of the batch. A chunk that panicked has no resource to attribute
+    /// the failure to, so it aborts the whole call.
+    async fn build_bulk_operations(
         &self,
         release: FHIRRelease,
         resources: Vec<IndexResource>,
+        own: Option<&SearchParametersIndex>,
         search_index_name: &'static str,
-    ) -> Vec<Tasks> {
-        resources
-            .into_iter()
-            .map(|r| {
-                let engine = self.fp_engine.clone();
-                let parameter_resolver = self.parameter_resolver.clone();
-
-                tokio::spawn(async move {
-                    Self::build_bulk_operation(
-                        engine,
-                        parameter_resolver,
-                        release,
-                        r,
-                        search_index_name,
-                    )
-                    .await
-                })
-            })
-            .collect()
-    }
-
-    /// Awaits every bulk-op-building task, separating resources that built
-    /// successfully from those that failed. A single resource's failure
-    /// (bad `FHIRPath` expression, unsupported method, etc.) is captured with
-    /// its identity rather than aborting the rest of the batch. A `JoinError`
-    /// (the task itself panicked) has no resource to attribute the failure
-    /// to, so it aborts the whole call.
-    async fn collect_bulk_operations(
-        &self,
-        tasks: Vec<Tasks>,
     ) -> Result<CollectedOperations, OperationOutcomeError> {
-        tracing::trace!("Awaiting {} indexing tasks.", tasks.len());
+        tracing::trace!("Building {} bulk operations.", resources.len());
 
-        let mut bulk_lines = Vec::with_capacity(tasks.len());
-        let mut sent_resources = Vec::with_capacity(tasks.len());
+        let mut parameters = ParametersByType::new(release, own);
+        let resources: Vec<(IndexResource, Arc<[ResolvedParameter]>)> = resources
+            .into_iter()
+            .map(|resource| {
+                let parameters = parameters.of(resource.resource_type);
+                (resource, parameters)
+            })
+            .collect();
+
+        let built = extraction::in_chunks(resources, |chunk| {
+            let engine = self.fp_engine.clone();
+
+            async move {
+                let mut built = Vec::with_capacity(chunk.len());
+                for (resource, parameters) in chunk {
+                    built.push(
+                        Self::build_bulk_operation(
+                            engine.clone(),
+                            &parameters,
+                            release,
+                            resource,
+                            search_index_name,
+                        )
+                        .await,
+                    );
+                }
+                built
+            }
+        })
+        .await?;
+
+        let mut bulk_lines = Vec::with_capacity(built.len());
+        let mut sent_resources = Vec::with_capacity(built.len());
         let mut failed = Vec::new();
 
-        for task in tasks {
-            let (resource, result) = task
-                .await
-                .map_err(|e| OperationOutcomeError::fatal(IssueType::exception(), e.to_string()))?;
-
+        for (resource, result) in built {
             match result {
                 Ok(bytes) => {
                     sent_resources.push(resource);
@@ -534,9 +637,9 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         })
     }
 
-    async fn build_bulk_operation<ParameterResolver: SearchParameterResolve>(
+    async fn build_bulk_operation(
         engine: Arc<FPEngine>,
-        parameter_resolver: Arc<ParameterResolver>,
+        parameters: &[ResolvedParameter],
         release: FHIRRelease,
         resource: IndexResource,
         search_index_name: &'static str,
@@ -545,7 +648,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             FHIRMethod::Create | FHIRMethod::Update => {
                 Self::build_index_operation(
                     engine,
-                    parameter_resolver,
+                    parameters,
                     release,
                     &resource,
                     search_index_name,
@@ -563,6 +666,8 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
                 let op: BulkOperation<HashMap<String, InsertableIndex>> =
                     BulkOperation::delete(index_id)
                         .index(search_index_name)
+                        .version(resource.sequence)
+                        .version_type(WRITE_VERSION_TYPE)
                         .into();
 
                 serialize_bulk_operation(&op)
@@ -576,9 +681,9 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         (resource, result)
     }
 
-    async fn build_index_operation<ParameterResolver: SearchParameterResolve>(
+    async fn build_index_operation(
         engine: Arc<FPEngine>,
-        parameter_resolver: Arc<ParameterResolver>,
+        parameters: &[ResolvedParameter],
         release: FHIRRelease,
         resource: &IndexResource,
         search_index_name: &'static str,
@@ -592,23 +697,16 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             &resource.id,
         );
 
-        let params = parameter_resolver
-            .by_resource_type(
-                release,
-                &resource.tenant,
-                &resource.project,
-                &resource.resource_type,
-            )
-            .await?;
-
         let mut elastic_index =
-            resource_to_elastic_index(engine, release, &params, &resource.resource).await?;
+            resource_to_elastic_index(engine, release, parameters, &resource.resource).await?;
 
         Self::add_index_metadata(&mut elastic_index, resource);
 
         let op = BulkOperation::index(elastic_index)
             .id(index_id)
             .index(search_index_name)
+            .version(resource.sequence)
+            .version_type(WRITE_VERSION_TYPE)
             .into();
 
         serialize_bulk_operation(&op)
@@ -768,7 +866,7 @@ async fn resource_to_elastic_index(
 /// Entry points for the crate's benches; not part of the public API.
 #[doc(hidden)]
 pub mod bench_support {
-    use super::{ElasticSearchEngine, IndexResource, index_name};
+    use super::{ElasticSearchEngine, IndexResource, ParametersByType, index_name};
     use crate::memory::SystemParameters;
     use bytes::Bytes;
     use haste_fhir_model::FHIRRelease;
@@ -776,26 +874,34 @@ pub mod bench_support {
     use haste_fhirpath::FPEngine;
     use std::sync::Arc;
 
-    /// The `_bulk` lines `resource` is indexed with by a project that has only
-    /// the system parameters: what `index` builds for it before sending.
+    /// The `_bulk` lines `batch` is indexed with by a project that has only
+    /// the system parameters: what `index` builds for it before sending,
+    /// one resource after another.
     ///
     /// # Errors
     ///
-    /// A parameter's expression fails on the resource, or its value cannot be
+    /// A parameter's expression fails on a resource, or its value cannot be
     /// indexed.
     pub async fn bulk_lines(
-        engine: Arc<FPEngine>,
+        engine: &Arc<FPEngine>,
         release: FHIRRelease,
-        resource: &IndexResource,
-    ) -> Result<Bytes, OperationOutcomeError> {
-        ElasticSearchEngine::<SystemParameters>::build_index_operation(
-            engine,
-            Arc::new(SystemParameters),
-            release,
-            resource,
-            index_name(release),
-        )
-        .await
+        batch: &[IndexResource],
+    ) -> Result<Vec<Bytes>, OperationOutcomeError> {
+        let mut parameters = ParametersByType::new(release, None);
+        let mut lines = Vec::with_capacity(batch.len());
+        for resource in batch {
+            lines.push(
+                ElasticSearchEngine::<SystemParameters>::build_index_operation(
+                    engine.clone(),
+                    &parameters.of(resource.resource_type),
+                    release,
+                    resource,
+                    index_name(release),
+                )
+                .await?,
+            );
+        }
+        Ok(lines)
     }
 }
 
@@ -896,13 +1002,24 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
-        crate::project_parameters::index_search_parameters_first(
-            self.parameter_resolver.as_ref(),
-            resources,
-            |resources, searchable| self.index_part(fhir_version.release(), resources, searchable),
-        )
-        .await
+        let refresh = refresh(
+            self.settings.refresh_policy,
+            resources.iter().any(is_parameter),
+        );
+        self.index_batch(fhir_version.release(), resources, own_parameters, refresh)
+            .await
+    }
+
+    /// Nothing to do: Elasticsearch forgets a delete by itself once it is
+    /// older than the index's `index.gc_deletes`, whatever `remembered_for`
+    /// is.
+    fn forget_deletes(
+        &self,
+        _remembered_for: std::time::Duration,
+    ) -> impl Future<Output = Result<u64, OperationOutcomeError>> + Send {
+        std::future::ready(Ok(0))
     }
 
     async fn migrate(
@@ -913,7 +1030,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             self.parameter_resolver.clone(),
             &self.client,
             fhir_version.release(),
-            self.prune_removed_search_parameters,
+            &self.settings,
         )
         .await?;
         Ok(())
@@ -923,6 +1040,29 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    /// A bulk request waits for a refresh as the policy says, and one that
+    /// writes a `SearchParameter` refreshes whatever it says.
+    #[test]
+    fn a_bulk_request_refreshes_as_the_policy_says() {
+        assert_eq!(refresh(RefreshPolicy::None, false), None);
+        assert_eq!(
+            refresh(RefreshPolicy::WaitUntil, false),
+            Some(Refresh::WaitFor)
+        );
+        assert_eq!(
+            refresh(RefreshPolicy::Immediate, false),
+            Some(Refresh::True)
+        );
+        for policy in [
+            RefreshPolicy::None,
+            RefreshPolicy::WaitUntil,
+            RefreshPolicy::Immediate,
+        ] {
+            assert_eq!(refresh(policy, true), Some(Refresh::True));
+        }
+    }
 
     /// R4's index keeps the name it has in every deployment, and each
     /// release has an index of its own.
@@ -940,8 +1080,10 @@ mod tests {
                 "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
             ))
             .expect("the example parses");
-        let parameters = crate::memory::system_parameters(FHIRRelease::R4)
-            .of_resource_type(&AnyResourceType::Observation);
+        let parameters: Vec<_> = crate::memory::system_parameters(FHIRRelease::R4)
+            .of_resource_type(&AnyResourceType::Observation)
+            .cloned()
+            .collect();
 
         let document = resource_to_elastic_index(
             Arc::new(FPEngine::new()),
@@ -986,8 +1128,10 @@ mod tests {
             let resource = FHIRRelease::R4
                 .parse_any_type_value(entry["resource"].clone())
                 .unwrap();
-            let parameters = crate::memory::system_parameters(FHIRRelease::R4)
-                .of_resource_type(&resource.resource_type());
+            let parameters: Vec<_> = crate::memory::system_parameters(FHIRRelease::R4)
+                .of_resource_type(&resource.resource_type())
+                .cloned()
+                .collect();
 
             let mut expected = HashMap::new();
             for param in &parameters {
@@ -1101,6 +1245,100 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
     }
 
     #[test]
+    fn a_bulk_item_that_took_effect_has_no_failure() {
+        for item in [
+            json!({"index": {"_id": "1", "result": "created", "status": 201}}),
+            json!({"index": {"_id": "1", "result": "updated", "status": 200}}),
+            json!({"delete": {"_id": "1", "result": "deleted", "status": 200}}),
+        ] {
+            assert_eq!(item_failure(&item), None, "{item}");
+        }
+    }
+
+    /// As Elasticsearch answers a delete of a document it does not hold.
+    #[test]
+    fn a_delete_of_a_document_already_gone_has_no_failure() {
+        let item = json!({"delete": {
+            "_index": "test", "_id": "2", "_version": 1, "result": "not_found",
+            "_shards": {"total": 2, "successful": 1, "failed": 0},
+            "status": 404, "_seq_no": 1, "_primary_term": 2
+        }});
+        assert_eq!(item_failure(&item), None);
+    }
+
+    /// A 404 is a failure of anything but a delete that found no document:
+    /// a delete from an index that is not there, and a write that found none.
+    #[test]
+    fn any_other_404_is_a_failure() {
+        for (item, reason) in [
+            (
+                json!({"delete": {"_id": "2", "status": 404, "error": {
+                    "type": "index_not_found_exception", "reason": "no such index [test]"}}}),
+                "no such index [test]",
+            ),
+            (
+                json!({"index": {"_id": "2", "status": 404, "error": {
+                    "type": "index_not_found_exception", "reason": "no such index [test]"}}}),
+                "no such index [test]",
+            ),
+            (
+                json!({"index": {"_id": "2", "result": "not_found", "status": 404}}),
+                "unknown error",
+            ),
+        ] {
+            assert_eq!(
+                item_failure(&item),
+                Some(format!(
+                    "Elasticsearch indexing failed (status Some(404)): {reason}"
+                )),
+                "{item}"
+            );
+        }
+    }
+
+    /// As Elasticsearch answers a write or a delete at a version older than
+    /// the one it holds, or remembers deleting, for the document.
+    #[test]
+    fn an_item_older_than_the_indexed_version_has_no_failure() {
+        for action in ["index", "delete"] {
+            let item = json!({action: {
+                "_index": "test", "_id": "2", "status": 409,
+                "error": {
+                    "type": "version_conflict_engine_exception",
+                    "reason": "[2]: version conflict, current version [7] is higher than the one provided [5]",
+                    "index_uuid": "aAsFqTI0Tc2W0LCWgPNrOA", "shard": "0", "index": "test"
+                }
+            }});
+            assert_eq!(item_failure(&item), None, "{action}");
+        }
+    }
+
+    /// A 409 that is not a version conflict is still a failure.
+    #[test]
+    fn any_other_409_is_a_failure() {
+        let item = json!({"index": {"_id": "2", "status": 409, "error": {
+            "type": "cluster_block_exception", "reason": "blocked"}}});
+        assert_eq!(
+            item_failure(&item).as_deref(),
+            Some("Elasticsearch indexing failed (status Some(409)): blocked")
+        );
+        assert!(item_failure(&json!({"index": {"_id": "2", "status": 409}})).is_some());
+    }
+
+    #[test]
+    fn a_bulk_item_that_failed_or_has_no_action_is_a_failure() {
+        let rejected = json!({"index": {"_id": "1", "status": 400, "error": {
+            "type": "mapper_parsing_exception", "reason": "failed to parse"}}});
+        assert_eq!(
+            item_failure(&rejected).as_deref(),
+            Some("Elasticsearch indexing failed (status Some(400)): failed to parse")
+        );
+        assert!(item_failure(&json!({})).is_some());
+        assert!(item_failure(&json!("index")).is_some());
+        assert!(item_failure(&json!({"delete": {"result": "not_found"}})).is_some());
+    }
+
+    #[test]
     fn batch_lengths_by_size_empty() {
         assert_eq!(batch_lengths_by_size(&[], 100), Vec::<usize>::new());
     }
@@ -1139,6 +1377,8 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         let op: BulkOperation<HashMap<String, InsertableIndex>> = BulkOperation::index(doc)
             .id("t/p/Patient/1")
             .index("r4_search_index_v2")
+            .version(42)
+            .version_type(WRITE_VERSION_TYPE)
             .into();
 
         let bytes = serialize_bulk_operation(&op).unwrap();
@@ -1151,6 +1391,7 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         assert_eq!(lines.len(), 2);
         assert!(lines[0].contains(r#""index""#));
         assert!(lines[0].contains(r#""_id":"t/p/Patient/1""#));
+        assert!(lines[0].contains(r#""version":42,"version_type":"external_gte""#));
         assert!(text.ends_with('\n'));
     }
 
@@ -1159,6 +1400,8 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         let op: BulkOperation<HashMap<String, InsertableIndex>> =
             BulkOperation::delete("t/p/Patient/1")
                 .index("r4_search_index_v2")
+                .version(43)
+                .version_type(WRITE_VERSION_TYPE)
                 .into();
 
         let bytes = serialize_bulk_operation(&op).unwrap();
@@ -1168,6 +1411,7 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         // No document body for a delete -- just the action line.
         assert_eq!(lines.len(), 1);
         assert!(lines[0].contains(r#""delete""#));
+        assert!(lines[0].contains(r#""version":43,"version_type":"external_gte""#));
         assert!(text.ends_with('\n'));
     }
 

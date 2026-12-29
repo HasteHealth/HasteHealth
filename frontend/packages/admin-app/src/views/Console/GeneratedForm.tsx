@@ -1,7 +1,12 @@
 import { useAtomValue } from "jotai";
 import React, { useEffect, useMemo, useState } from "react";
 
-import { FHIRGenerativeForm, Loading, Setter } from "@haste-health/components";
+import {
+  FHIRGenerativeForm,
+  Loading,
+  SecretAction,
+  Setter,
+} from "@haste-health/components";
 import * as r4 from "@haste-health/fhir-types/r4/types";
 
 import { getClient } from "../../db/client";
@@ -18,11 +23,14 @@ export function GeneratedForm({
   resource,
   resourceType,
   onChange,
+  secretAction,
 }: Readonly<{
   resource: Resource;
   resourceType: string;
   /** Omitted where the resource cannot be written, such as a past version. */
   onChange?: React.Dispatch<React.SetStateAction<Resource | undefined>>;
+  /** The console's own action beside a secret field. */
+  secretAction?: SecretAction;
 }>) {
   const client = useAtomValue(getClient);
   const fhirVersion = useAtomValue(getFHIRVersion);
@@ -66,6 +74,7 @@ export function GeneratedForm({
         structureDefinition={sd as r4.StructureDefinition}
         value={resource}
         setValue={setValue}
+        secretAction={secretAction}
       />
     </fieldset>
   );

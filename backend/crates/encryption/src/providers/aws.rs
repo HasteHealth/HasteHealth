@@ -16,6 +16,7 @@ pub struct AwsSecretsManagerProvider {
 }
 
 impl AwsSecretsManagerProvider {
+    #[must_use]
     pub fn new(region: String) -> Self {
         Self { _region: region }
     }

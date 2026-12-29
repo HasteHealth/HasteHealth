@@ -18,6 +18,7 @@ import {
 import {
   ElementDefinition,
   ElementDefinitionType,
+  Element,
   Resource,
   ResourceType,
   StructureDefinition,
@@ -28,9 +29,14 @@ import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import { Add, Select } from "../../base";
 import { SETS } from "../sets";
 import { ClientProps } from "../types";
-import { TypeComponents, isTypeRenderingSupported } from "./components";
-import { getElementDefinition } from "./helpers";
-import { MetaProps } from "./types";
+import {
+  SecretActionContext,
+  SecretComponent,
+  TypeComponents,
+  isTypeRenderingSupported,
+} from "./components";
+import { getElementDefinition, isSecretValue } from "./helpers";
+import { MetaProps, SecretAction } from "./types";
 
 function EditorComponent(
   props: MetaProps<any, any> & { type: ElementDefinitionType },
@@ -40,7 +46,9 @@ function EditorComponent(
     ? capitalize(getFieldName(found.element.path))
     : undefined;
 
-  const Comp = TypeComponents[props.type?.code];
+  const Comp = isSecretValue(found.element)
+    ? SecretComponent
+    : TypeComponents[props.type?.code];
 
   return <Comp {...props} label={label} />;
 }
@@ -163,6 +171,7 @@ function getValueAndPointer(
   value: unknown,
 ): {
   value: unknown;
+  valueElement: Element | undefined;
   pointer: Loc<any, any, any>;
   type: ElementDefinitionType;
 } {
@@ -178,6 +187,9 @@ function getValueAndPointer(
 
   return {
     value: isIndexableObject(value) ? value[field] : undefined,
+    valueElement: isIndexableObject(value)
+      ? (value[`_${field}`] as Element | undefined)
+      : undefined,
     pointer: descend(pointer, field),
     type: type,
   };
@@ -332,6 +344,7 @@ const MetaValueSingular = React.memo((props: MetaProps<any, any>) => {
             }
             const {
               value: childValue,
+              valueElement,
               pointer: childPointer,
               type,
             } = getValueAndPointer(childElement.element, pointer, value);
@@ -348,6 +361,7 @@ const MetaValueSingular = React.memo((props: MetaProps<any, any>) => {
                 showInvalid={showInvalid}
                 pointer={childPointer}
                 value={childValue}
+                valueElement={valueElement}
               />
             ) : (
               <MetaValueArray
@@ -473,6 +487,8 @@ export type FHIRGenerativeFormProps = {
   structureDefinition: StructureDefinition;
   value: Resource | undefined;
   setValue?: (s: Setter) => void;
+  /** An action of the host's beside each secret field. */
+  secretAction?: SecretAction;
 } & ClientProps;
 
 export const FHIRGenerativeForm = ({
@@ -481,6 +497,7 @@ export const FHIRGenerativeForm = ({
   value,
   client,
   setValue = () => {},
+  secretAction,
 }: FHIRGenerativeFormProps) => {
   const onChange = useMemo(() => {
     return (mutation: Mutation<any, any>) => {
@@ -496,23 +513,25 @@ export const FHIRGenerativeForm = ({
   }, [setValue]);
 
   return (
-    <div className="space-y-2">
-      <MetaValueSingular
-        fhirVersion={fhirVersion}
-        client={client}
-        sd={structureDefinition}
-        elementIndex={0}
-        value={value}
-        type={structureDefinition.snapshot?.element?.[0]?.type?.[0]}
-        pointer={pointer(
-          fhirVersion,
-          structureDefinition.type as ResourceType,
-          value?.id || ("new" as id),
-        )}
-        onChange={onChange}
-        showLabel={false}
-        showInvalid={true}
-      />
-    </div>
+    <SecretActionContext.Provider value={secretAction}>
+      <div className="space-y-2">
+        <MetaValueSingular
+          fhirVersion={fhirVersion}
+          client={client}
+          sd={structureDefinition}
+          elementIndex={0}
+          value={value}
+          type={structureDefinition.snapshot?.element?.[0]?.type?.[0]}
+          pointer={pointer(
+            fhirVersion,
+            structureDefinition.type as ResourceType,
+            value?.id || ("new" as id),
+          )}
+          onChange={onChange}
+          showLabel={false}
+          showInvalid={true}
+        />
+      </div>
+    </SecretActionContext.Provider>
   );
 };

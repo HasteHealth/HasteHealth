@@ -26,7 +26,7 @@ use haste_fhir_model::{
     AnyResourceType, Bundle, FHIRRelease, Json, Parameters, Resource,
     shared::generated::resources::{Binary, TestScriptVariable},
     terminology::{
-        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, IssueType,
+        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, HttpVerb, IssueType,
         ReportActionResultCodes, ReportResultCodes,
     },
     types::{ExtensionValueTypeChoice, FHIRId},
@@ -95,9 +95,10 @@ struct TestState {
 }
 
 /// A write that searches must see before they run. Search indexing is
-/// asynchronous, so a search sent straight after a write can miss it. The
-/// worker indexes a tenant's writes in order, so once the latest write is
-/// visible every earlier one is too.
+/// asynchronous, so a search sent straight after a write can miss it. Every
+/// write is waited for by itself: the worker indexes a resource's versions
+/// in the order written, but may index one resource before another that was
+/// written first.
 #[derive(Debug, Clone)]
 struct IndexedWrite {
     resource_type: AnyResourceType,
@@ -939,12 +940,33 @@ async fn testscript_request_headers(
 /// How often search is polled while waiting for a write to be indexed.
 const INDEX_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
-/// The write a response records, for requests that change a resource.
+/// How many writes of one resource type one search is asked for.
+const INDEX_POLL_IDS: usize = 50;
+
+/// Whether the batch or transaction `request` only reads at its entry
+/// `index`. The server answers the entries in the order sent.
+fn reads_at(request: &FHIRRequest, index: usize) -> bool {
+    let (FHIRRequest::Batch(FHIRBatchRequest { resource: bundle })
+    | FHIRRequest::Transaction(FHIRTransactionRequest { resource: bundle })) = request
+    else {
+        return false;
+    };
+
+    bundle
+        .entry
+        .as_deref()
+        .and_then(|entries| entries.get(index)?.request.as_ref())
+        .is_some_and(|sent| sent.method == HttpVerb::get() || sent.method == HttpVerb::head())
+}
+
+/// The writes the response to `request` records, for requests that change
+/// resources.
 ///
-/// A batch or transaction records its last entry that returned a resource:
-/// the worker indexes a tenant's writes in order, and a transaction's writes
-/// commit together, so once that one is visible the others are too.
-fn indexed_write(response: &FHIRResponse) -> Option<IndexedWrite> {
+/// A batch or transaction records every entry that wrote and returned a
+/// resource. Its writes commit together, but the worker does not index them
+/// together, so none of them stands for the others. What an entry read (a
+/// resource the project may not even hold, such as an expansion) is no write.
+fn indexed_writes(request: &FHIRRequest, response: &FHIRResponse) -> Vec<IndexedWrite> {
     let (resource, deleted) = match response {
         FHIRResponse::Create(created) => (&created.resource, false),
         FHIRResponse::Update(updated) => (&updated.resource, false),
@@ -952,13 +974,25 @@ fn indexed_write(response: &FHIRResponse) -> Option<IndexedWrite> {
         FHIRResponse::Delete(DeleteResponse::Instance(deleted)) => (&deleted.resource, true),
         FHIRResponse::Batch(FHIRBatchResponse { resource: bundle })
         | FHIRResponse::Transaction(FHIRTransactionResponse { resource: bundle }) => {
-            return bundle.entry.iter().flatten().rev().find_map(|entry| {
-                resource_write(&entry.resource.as_deref()?.to_json_value().ok()?, false)
-            });
+            return bundle
+                .entry
+                .iter()
+                .flatten()
+                .enumerate()
+                .filter(|(index, _)| !reads_at(request, *index))
+                .filter_map(|(_, entry)| {
+                    resource_write(&entry.resource.as_deref()?.to_json_value().ok()?, false)
+                })
+                .collect();
         }
-        _ => return None,
+        _ => return Vec::new(),
     };
-    resource_write(&resource.to_json_value().ok()?, deleted)
+    resource
+        .to_json_value()
+        .ok()
+        .and_then(|json| resource_write(&json, deleted))
+        .into_iter()
+        .collect()
 }
 
 /// The write of the resource `json` is, which a delete removed when `deleted`.
@@ -993,26 +1027,58 @@ fn reads_search_index(request: &FHIRRequest) -> bool {
     )
 }
 
-/// Polls search until `write` is visible (its version returned, or gone after
-/// a delete) or `timeout` runs out. On timeout the caller carries on, and a
-/// search that depended on the write fails its assertions as usual.
-async fn wait_for_index<CTX: Clone, Client: FHIRClient<CTX, OperationOutcomeError>>(
+/// Whether `found`, the `(id, version)` of every resource a search for
+/// `write`'s id returned, shows the write: its version, or after a delete no
+/// version at all.
+fn is_indexed(write: &IndexedWrite, found: &[(String, String)]) -> bool {
+    let mut versions = found
+        .iter()
+        .filter(|(id, _)| *id == write.id)
+        .map(|(_, version)| version);
+    match &write.version_id {
+        Some(version_id) => versions.any(|version| version == version_id),
+        None => versions.next().is_none(),
+    }
+}
+
+/// `writes` as they are asked for: a resource type at a time,
+/// [`INDEX_POLL_IDS`] of them a search, so a transaction of many entries
+/// costs a few searches and not one an entry.
+fn asked_together(writes: &mut [IndexedWrite]) -> impl Iterator<Item = &[IndexedWrite]> {
+    writes.sort_by_key(|write| write.resource_type);
+    writes
+        .chunk_by(|a, b| a.resource_type == b.resource_type)
+        .flat_map(|of_type| of_type.chunks(INDEX_POLL_IDS))
+}
+
+/// The search that returns the current version of every one of `asked`,
+/// writes of one resource type.
+fn index_search(asked: &[IndexedWrite]) -> Option<FHIRRequest> {
+    let ids: Vec<&str> = asked.iter().map(|write| write.id.as_str()).collect();
+    let parameters = format!("_id={}&_count={}", ids.join(","), ids.len());
+
+    Some(FHIRRequest::Search(SearchRequest::Type(
+        FHIRSearchTypeRequest {
+            resource_type: asked.first()?.resource_type,
+            parameters: ParsedParameters::try_from(parameters.as_str()).ok()?,
+        },
+    )))
+}
+
+/// The `writes` search does not show yet. A search that fails shows none of
+/// its writes.
+async fn unindexed<CTX: Clone, Client: FHIRClient<CTX, OperationOutcomeError>>(
     client: &Client,
     ctx: &CTX,
-    write: &IndexedWrite,
-    timeout: Duration,
-) {
-    let Ok(parameters) = ParsedParameters::try_from(format!("_id={}", write.id).as_str()) else {
-        return;
-    };
-    let request = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-        resource_type: write.resource_type,
-        parameters,
-    }));
-    let deadline = tokio::time::Instant::now() + timeout;
+    mut writes: Vec<IndexedWrite>,
+) -> Vec<IndexedWrite> {
+    let mut unindexed = Vec::new();
+    for asked in asked_together(&mut writes) {
+        let Some(request) = index_search(asked) else {
+            continue;
+        };
 
-    loop {
-        let versions: Vec<String> = match client.request(ctx.clone(), request.clone()).await {
+        let found: Vec<(String, String)> = match client.request(ctx.clone(), request).await {
             Ok(FHIRResponse::Search(SearchResponse::Type(response))) => response
                 .bundle
                 .entry
@@ -1020,24 +1086,49 @@ async fn wait_for_index<CTX: Clone, Client: FHIRClient<CTX, OperationOutcomeErro
                 .into_iter()
                 .filter_map(|entry| {
                     let json = entry.resource?.to_json_value().ok()?;
-                    Some(json.pointer("/meta/versionId")?.as_str()?.to_string())
+                    Some((
+                        json.get("id")?.as_str()?.to_string(),
+                        json.pointer("/meta/versionId")?.as_str()?.to_string(),
+                    ))
                 })
                 .collect(),
             _ => vec![],
         };
-        let visible = match &write.version_id {
-            Some(version_id) => versions.contains(version_id),
-            None => versions.is_empty(),
-        };
-        if visible {
+        unindexed.extend(
+            asked
+                .iter()
+                .filter(|write| !is_indexed(write, &found))
+                .cloned(),
+        );
+    }
+    unindexed
+}
+
+/// Polls search until every one of `writes` is visible (its version returned,
+/// or gone after a delete) or `timeout` runs out. On timeout the caller
+/// carries on, and a search that depended on a write fails its assertions as
+/// usual.
+async fn wait_for_index<CTX: Clone, Client: FHIRClient<CTX, OperationOutcomeError>>(
+    client: &Client,
+    ctx: &CTX,
+    mut writes: Vec<IndexedWrite>,
+    timeout: Duration,
+) {
+    let deadline = tokio::time::Instant::now() + timeout;
+
+    loop {
+        writes = unindexed(client, ctx, writes).await;
+        if writes.is_empty() {
             return;
         }
         if tokio::time::Instant::now() >= deadline {
-            tracing::warn!(
-                resource_type = write.resource_type.as_ref(),
-                id = write.id,
-                "Timed out waiting for a write to be indexed"
-            );
+            for write in &writes {
+                tracing::warn!(
+                    resource_type = write.resource_type.as_ref(),
+                    id = write.id,
+                    "Timed out waiting for a write to be indexed"
+                );
+            }
             return;
         }
         tokio::time::sleep(INDEX_POLL_INTERVAL).await;
@@ -1047,39 +1138,103 @@ async fn wait_for_index<CTX: Clone, Client: FHIRClient<CTX, OperationOutcomeErro
 /// The extension that repeats an operation while its response has the status
 /// in its `valueString` (such as `"202"`), as a client polls an asynchronous
 /// request's status URL. Only the last response is recorded.
-const POLL_EXTENSION_URL: &str =
+const POLL_WHILE_EXTENSION_URL: &str =
     "https://haste.health/fhir/StructureDefinition/testscript-poll-while-response-code";
+
+/// The extension that repeats an operation until the `FHIRPath` expression in
+/// its `valueString` is true of the response. It is how a search waits for
+/// what an operation of the server's wrote: the runner waits for the writes
+/// it made itself, and does not know of those. Only the last response is
+/// recorded.
+const POLL_UNTIL_EXTENSION_URL: &str =
+    "https://haste.health/fhir/StructureDefinition/testscript-poll-until-expression";
 
 /// How long an operation is polled before the last response is taken as it is.
 const POLL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// The shortest wait between polls, and the wait without a `Retry-After`.
+/// The shortest wait between polls of a status, and the wait without a
+/// `Retry-After`.
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
 
-/// The status the operation's poll extension repeats it on, if it has one.
-fn poll_while(operation: &Operation, path: &str) -> Result<Option<StatusCode>, TestScriptError> {
-    let Some(extension) = operation
-        .extension
-        .iter()
-        .find(|e| e.url == POLL_EXTENSION_URL)
-    else {
+/// When an operation is sent again, from its poll extensions.
+#[derive(Debug, Default, PartialEq)]
+struct Poll<'a> {
+    /// While the response has this status.
+    while_status: Option<StatusCode>,
+    /// Until this `FHIRPath` expression is true of the response.
+    until: Option<&'a str>,
+}
+
+/// The error of a poll extension that does not hold what it needs.
+fn poll_needs(path: &str, holding: &str) -> TestScriptError {
+    TestScriptError::ExecutionError(format!(
+        "The poll extension on the operation at '{path}' needs a valueString holding {holding}."
+    ))
+}
+
+/// The `valueString` of the operation's poll extension `url`, if it has that
+/// extension. `holding` says what the string is, for the error of an
+/// extension without one.
+fn poll_extension<'a>(
+    operation: &'a Operation,
+    url: &str,
+    path: &str,
+    holding: &str,
+) -> Result<Option<&'a str>, TestScriptError> {
+    let Some(extension) = operation.extension.iter().find(|e| e.url == url) else {
         return Ok(None);
     };
 
     match &extension.value {
-        Some(ExtensionValueTypeChoice::String(code)) => code
-            .value
-            .as_deref()
-            .and_then(|code| StatusCode::from_bytes(code.trim().as_bytes()).ok()),
+        Some(ExtensionValueTypeChoice::String(string)) => string.value.as_deref(),
         _ => None,
     }
     .map(Some)
-    .ok_or_else(|| {
-        TestScriptError::ExecutionError(format!(
-            "The poll extension on the operation at '{path}' needs a valueString holding an \
-             HTTP status code."
-        ))
+    .ok_or_else(|| poll_needs(path, holding))
+}
+
+/// What the operation's poll extensions repeat it on.
+fn poll<'a>(operation: &'a Operation, path: &str) -> Result<Poll<'a>, TestScriptError> {
+    let status = "an HTTP status code";
+
+    Ok(Poll {
+        while_status: poll_extension(operation, POLL_WHILE_EXTENSION_URL, path, status)?
+            .map(|code| {
+                StatusCode::from_bytes(code.trim().as_bytes()).map_err(|_| poll_needs(path, status))
+            })
+            .transpose()?,
+        until: poll_extension(
+            operation,
+            POLL_UNTIL_EXTENSION_URL,
+            path,
+            "a FHIRPath expression",
+        )?,
     })
+}
+
+/// Whether the `FHIRPath` `expression` is true of the response.
+async fn holds(
+    state: &TestState,
+    expression: &str,
+    recorded: &RecordedResponse,
+    path: &str,
+) -> Result<bool, TestScriptError> {
+    let response = response_to_meta_value(&recorded.response);
+    let result = state
+        .fp_engine
+        .evaluate(expression, response.into_iter().collect())
+        .await
+        .map_err(|error| {
+            TestScriptError::ExecutionError(format!(
+                "The poll expression '{expression}' on the operation at '{path}' failed to \
+                 evaluate: {error}"
+            ))
+        })?;
+
+    Ok(result
+        .iter()
+        .map(conversion::convert_meta_value)
+        .eq([ConvertedValue::Boolean(true)]))
 }
 
 /// A response header's value, with repeats joined as HTTP allows (`, `).
@@ -1137,32 +1292,43 @@ async fn send_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
     }
 }
 
-/// Sends the operation, and while its response has the `poll_while` status
-/// sends it again, waiting as long as `Retry-After` says, up to
-/// [`POLL_TIMEOUT`]. Returns the last response.
+/// Sends the operation, and sends it again while its response is one `poll`
+/// repeats it on, up to [`POLL_TIMEOUT`]: every [`POLL_INTERVAL`] or as long
+/// as `Retry-After` says for a status, every [`INDEX_POLL_INTERVAL`] for an
+/// expression. Returns the last response.
 async fn send_polling<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>(
     client: &Client,
     ctx: CTX,
-    release: FHIRRelease,
+    state: &TestState,
     request: &OperationRequest,
-    poll_while: Option<StatusCode>,
-) -> RecordedResponse {
-    let Some(poll_while) = poll_while else {
-        return send_operation(client, ctx, release, request).await;
-    };
+    poll: &Poll<'_>,
+    path: &str,
+) -> Result<RecordedResponse, TestScriptError> {
+    if *poll == Poll::default() {
+        return Ok(send_operation(client, ctx, state.release, request).await);
+    }
     let deadline = tokio::time::Instant::now() + POLL_TIMEOUT;
 
     loop {
-        let recorded = send_operation(client, ctx.clone(), release, request).await;
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        if recorded.http.as_ref().map(|http| http.status) != Some(poll_while) || remaining.is_zero()
+        let recorded = send_operation(client, ctx.clone(), state.release, request).await;
+        let status = recorded.http.as_ref().map(|http| http.status);
+        let interval = if poll.while_status.is_some() && status == poll.while_status {
+            POLL_INTERVAL
+        } else if let Some(expression) = poll.until
+            && !holds(state, expression, &recorded, path).await?
         {
-            return recorded;
-        }
+            INDEX_POLL_INTERVAL
+        } else {
+            return Ok(recorded);
+        };
 
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Ok(recorded);
+        }
         let wait = retry_after(&recorded)
             .unwrap_or_default()
-            .max(POLL_INTERVAL)
+            .max(interval)
             .min(remaining);
         tokio::time::sleep(wait).await;
     }
@@ -1185,15 +1351,8 @@ async fn run_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange
         && reads_search_index(fhir_request)
         && !state_guard.unindexed_writes.is_empty()
     {
-        // One deadline for the whole set: the worker indexes them together.
-        let deadline = tokio::time::Instant::now() + timeout;
-        for write in std::mem::take(&mut state_guard.unindexed_writes) {
-            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-            if remaining.is_zero() {
-                break;
-            }
-            wait_for_index(client, &ctx, &write, remaining).await;
-        }
+        let writes = std::mem::take(&mut state_guard.unindexed_writes);
+        wait_for_index(client, &ctx, writes, timeout).await;
     }
 
     let ctx = match testscript_request_headers(&state_guard, script, operation, path).await? {
@@ -1201,16 +1360,16 @@ async fn run_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange
         None => ctx,
     };
 
-    let poll_while = poll_while(operation, path)?;
-    let recorded = send_polling(client, ctx, state_guard.release, &request, poll_while).await;
+    let poll = poll(operation, path)?;
+    let recorded = send_polling(client, ctx, &state_guard, &request, &poll, path).await?;
 
     if let Some(wait_duration) = options.wait_between_operations {
         tokio::time::sleep(wait_duration).await;
     }
 
-    let failure = match &recorded.response {
-        Response::Interaction(response) => {
-            if let Some(write) = indexed_write(response) {
+    let failure = match (&request, &recorded.response) {
+        (OperationRequest::Interaction(request), Response::Interaction(response)) => {
+            for write in indexed_writes(request, response) {
                 // Search returns only a resource's current version, so an
                 // earlier write of the same resource could never be seen.
                 state_guard.unindexed_writes.retain(|earlier| {
@@ -1220,8 +1379,9 @@ async fn run_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange
             }
             None
         }
-        Response::OperationError(error) => Some(error.to_string()),
-        Response::Http(_) => recorded
+        (_, Response::Interaction(_)) => None,
+        (_, Response::OperationError(error)) => Some(error.to_string()),
+        (_, Response::Http(_)) => recorded
             .http
             .as_ref()
             .filter(|http| !http.status.is_success())
@@ -2133,17 +2293,175 @@ pub async fn run<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_client::request::{FHIRCreateResponse, FHIRDeleteInstanceResponse};
-    use haste_fhir_model::{BundleEntry, terminology::BundleType};
+    use haste_fhir_client::{
+        http::HttpRequestHeaders,
+        request::{FHIRCreateResponse, FHIRDeleteInstanceResponse, FHIRSearchTypeResponse},
+        url::ParsedParameter,
+    };
+    use haste_fhir_model::{
+        BundleEntry,
+        shared::generated::resources::BundleEntryRequest,
+        terminology::BundleType,
+        types::{Extension, FHIRString},
+    };
 
-    fn patient(id: &str, version_id: &str) -> Resource {
+    fn resource(resource_type: &str, id: &str, version_id: &str) -> Resource {
         FHIRRelease::R4
             .parse_any_type_value(serde_json::json!({
-                "resourceType": "Patient",
+                "resourceType": resource_type,
                 "id": id,
                 "meta": { "versionId": version_id }
             }))
-            .expect("valid Patient")
+            .expect("a valid resource")
+    }
+
+    fn patient(id: &str, version_id: &str) -> Resource {
+        resource("Patient", id, version_id)
+    }
+
+    /// The context of a request that asks for no headers of its own.
+    #[derive(Clone)]
+    struct Ctx;
+
+    impl HttpRequestHeaders for Ctx {
+        fn request_headers(&self) -> Option<&HeaderMap> {
+            None
+        }
+    }
+
+    impl WithRequestHeaders for Ctx {
+        fn with_request_headers(self, _: HeaderMap) -> Self {
+            self
+        }
+    }
+
+    /// A server that answers a search with what `answer` makes of it and of
+    /// how many searches came before, and keeps the searches it was sent.
+    struct Server<Answer> {
+        answer: Answer,
+        searches: std::sync::Mutex<Vec<FHIRSearchTypeRequest>>,
+    }
+
+    impl<Answer> Server<Answer> {
+        fn new(answer: Answer) -> Self {
+            Server {
+                answer,
+                searches: std::sync::Mutex::new(Vec::new()),
+            }
+        }
+
+        /// The resource type and the `_id` values of every search, as sent.
+        fn asked(&self) -> Vec<(AnyResourceType, Vec<String>)> {
+            let searches = self.searches.lock().unwrap();
+            searches
+                .iter()
+                .map(|search| (search.resource_type, values(search, "_id")))
+                .collect()
+        }
+    }
+
+    fn values(search: &FHIRSearchTypeRequest, name: &str) -> Vec<String> {
+        match search.parameters.get(name) {
+            Some(ParsedParameter::Result(parameter) | ParsedParameter::Resource(parameter)) => {
+                parameter.value.clone()
+            }
+            None => vec![],
+        }
+    }
+
+    fn not_served<Returned>() -> std::future::Ready<Result<Returned, OperationOutcomeError>> {
+        std::future::ready(Err(OperationOutcomeError::fatal(
+            IssueType::not_supported(),
+            "The tests' server only searches a resource type.".to_string(),
+        )))
+    }
+
+    /// The requests the server does not serve: the runner sends every FHIR
+    /// request through `request`.
+    macro_rules! not_served {
+        ($($name:ident($($argument:ty),*) -> $returned:ty;)*) => {$(
+            fn $name(
+                &self,
+                $(_: $argument),*
+            ) -> impl Future<Output = Result<$returned, OperationOutcomeError>> + Send {
+                not_served()
+            }
+        )*};
+    }
+
+    impl<Answer> FHIRClient<Ctx, OperationOutcomeError> for Server<Answer>
+    where
+        Answer: Fn(&FHIRSearchTypeRequest, usize) -> Vec<Resource> + Send + Sync,
+    {
+        fn request(
+            &self,
+            _: Ctx,
+            request: FHIRRequest,
+        ) -> impl Future<Output = Result<FHIRResponse, OperationOutcomeError>> + Send {
+            let FHIRRequest::Search(SearchRequest::Type(search)) = request else {
+                return not_served();
+            };
+            let mut searches = self.searches.lock().unwrap();
+            let found = (self.answer)(&search, searches.len());
+            searches.push(search);
+
+            std::future::ready(Ok(FHIRResponse::Search(SearchResponse::Type(
+                FHIRSearchTypeResponse {
+                    bundle: Bundle {
+                        type_: BundleType::searchset(),
+                        entry: Some(found.into_iter().map(Some).map(entry).collect()),
+                        ..Default::default()
+                    },
+                },
+            ))))
+        }
+
+        not_served! {
+            capabilities(Ctx) -> Resource;
+            search_system(Ctx, ParsedParameters) -> Bundle;
+            search_type(Ctx, AnyResourceType, ParsedParameters) -> Bundle;
+            create(Ctx, AnyResourceType, Resource) -> Resource;
+            update(Ctx, AnyResourceType, String, Resource) -> Resource;
+            conditional_update(Ctx, AnyResourceType, ParsedParameters, Resource) -> Resource;
+            patch(Ctx, AnyResourceType, String, json_patch::Patch) -> Resource;
+            read(Ctx, AnyResourceType, String) -> Option<Resource>;
+            vread(Ctx, AnyResourceType, String, String) -> Option<Resource>;
+            delete_instance(Ctx, AnyResourceType, String) -> ();
+            delete_type(Ctx, AnyResourceType, ParsedParameters) -> ();
+            delete_system(Ctx, ParsedParameters) -> ();
+            history_system(Ctx, ParsedParameters) -> Bundle;
+            history_type(Ctx, AnyResourceType, ParsedParameters) -> Bundle;
+            history_instance(Ctx, AnyResourceType, String, ParsedParameters) -> Bundle;
+            invoke_instance(Ctx, AnyResourceType, String, String, Parameters) -> Resource;
+            invoke_type(Ctx, AnyResourceType, String, Parameters) -> Resource;
+            invoke_system(Ctx, String, Parameters) -> Resource;
+            transaction(Ctx, Bundle) -> Bundle;
+            batch(Ctx, Bundle) -> Bundle;
+        }
+    }
+
+    impl<Answer> FHIRHttpExchange<Ctx> for Server<Answer>
+    where
+        Answer: Fn(&FHIRSearchTypeRequest, usize) -> Vec<Resource> + Send + Sync,
+    {
+        async fn request_with_metadata(
+            &self,
+            _: Ctx,
+            request: FHIRRequest,
+        ) -> (
+            Option<HttpResponseMetadata>,
+            Result<FHIRResponse, OperationOutcomeError>,
+        ) {
+            let metadata = HttpResponseMetadata {
+                status: StatusCode::OK,
+                headers: HeaderMap::new(),
+            };
+            (Some(metadata), self.request(Ctx, request).await)
+        }
+
+        not_served! {
+            send(Ctx, Method, &str) -> (HttpResponseMetadata, bytes::Bytes);
+        }
     }
 
     /// A fixture of a response and one of the `TestScript`'s own are read
@@ -2205,12 +2523,74 @@ mod tests {
         }
     }
 
+    fn write(resource_type: AnyResourceType, id: &str, version_id: Option<&str>) -> IndexedWrite {
+        IndexedWrite {
+            resource_type,
+            id: id.to_string(),
+            version_id: version_id.map(str::to_string),
+        }
+    }
+
+    fn entry(resource: Option<Resource>) -> BundleEntry {
+        BundleEntry {
+            resource: resource.map(Box::new),
+            ..Default::default()
+        }
+    }
+
+    /// The response to a search that returned `resources`.
+    fn found(resources: Vec<Resource>) -> RecordedResponse {
+        RecordedResponse {
+            response: Response::Interaction(Box::new(FHIRResponse::Search(SearchResponse::Type(
+                FHIRSearchTypeResponse {
+                    bundle: Bundle {
+                        type_: BundleType::searchset(),
+                        entry: Some(resources.into_iter().map(Some).map(entry).collect()),
+                        ..Default::default()
+                    },
+                },
+            )))),
+            http: None,
+        }
+    }
+
+    /// An operation with every one of `extensions`: its url, and the
+    /// `valueString` it holds if it holds one.
+    fn operation_with(extensions: &[(&str, Option<&str>)]) -> Operation {
+        Operation {
+            extension: extensions
+                .iter()
+                .map(|(url, value)| Extension {
+                    url: (*url).to_string(),
+                    value: value.map(|value| {
+                        ExtensionValueTypeChoice::String(Box::new(FHIRString {
+                            value: Some(value.to_string()),
+                            ..Default::default()
+                        }))
+                    }),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    /// A request whose response records what it wrote by itself.
+    fn sent() -> FHIRRequest {
+        FHIRRequest::Read(FHIRReadRequest {
+            resource_type: AnyResourceType::Patient,
+            id: "p1".to_string(),
+        })
+    }
+
     #[test]
     fn writes_record_the_version_search_must_return() {
         let created = FHIRResponse::Create(FHIRCreateResponse {
             resource: patient("p1", "v1"),
         });
-        let write = indexed_write(&created).expect("a create is a write");
+        let [write] = &indexed_writes(&sent(), &created)[..] else {
+            panic!("a create is one write");
+        };
         assert_eq!(write.resource_type, AnyResourceType::Patient);
         assert_eq!(write.id, "p1");
         assert_eq!(write.version_id.as_deref(), Some("v1"));
@@ -2221,36 +2601,283 @@ mod tests {
                 resource: patient("p1", "v2"),
             },
         )));
-        assert_eq!(
-            indexed_write(&deleted)
-                .expect("a delete is a write")
-                .version_id,
-            None
-        );
+        let [write] = &indexed_writes(&sent(), &deleted)[..] else {
+            panic!("a delete is one write");
+        };
+        assert_eq!(write.version_id, None);
     }
 
+    /// The worker may index a bundle's last entry before its first, so the
+    /// last one visible does not say the others are.
     #[test]
-    fn a_bundle_records_its_last_written_entry() {
-        let entry = |resource: Option<Resource>| BundleEntry {
-            resource: resource.map(Box::new),
+    fn a_bundle_records_every_entry_that_wrote() {
+        let sent = |method: BoundCode<HttpVerb>| BundleEntry {
+            request: Some(BundleEntryRequest {
+                method,
+                ..Default::default()
+            }),
             ..Default::default()
         };
-        let response = FHIRResponse::Batch(FHIRBatchResponse {
+        let request = FHIRRequest::Transaction(FHIRTransactionRequest {
             resource: Bundle {
-                type_: BundleType::batch_response(),
+                type_: BundleType::transaction(),
+                entry: Some(vec![
+                    sent(HttpVerb::post()),
+                    sent(HttpVerb::get()),
+                    sent(HttpVerb::put()),
+                    sent(HttpVerb::delete()),
+                ]),
+                ..Default::default()
+            },
+        });
+        let response = FHIRResponse::Transaction(FHIRTransactionResponse {
+            resource: Bundle {
+                type_: BundleType::transaction_response(),
                 entry: Some(vec![
                     entry(Some(patient("p1", "v1"))),
-                    entry(Some(patient("p2", "v1"))),
-                    // A failed entry returns no resource.
+                    // What an entry read is not waited for: search may never
+                    // return it.
+                    entry(Some(patient("read", "v7"))),
+                    entry(Some(patient("p2", "v3"))),
+                    // A delete returns no resource.
                     entry(None),
                 ]),
                 ..Default::default()
             },
         });
 
-        let write = indexed_write(&response).expect("a batch that wrote is a write");
-        assert_eq!(write.id, "p2");
-        assert_eq!(write.version_id.as_deref(), Some("v1"));
+        let writes: Vec<_> = indexed_writes(&request, &response)
+            .into_iter()
+            .map(|write| (write.id, write.version_id))
+            .collect();
+        assert_eq!(
+            writes,
+            [
+                ("p1".to_string(), Some("v1".to_string())),
+                ("p2".to_string(), Some("v3".to_string())),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_write_is_indexed_at_its_version_and_a_delete_once_gone() {
+        let found = [
+            ("p1".to_string(), "v2".to_string()),
+            ("p2".to_string(), "v1".to_string()),
+        ];
+        let patient = |id, version| write(AnyResourceType::Patient, id, version);
+
+        assert!(is_indexed(&patient("p1", Some("v2")), &found));
+        assert!(
+            !is_indexed(&patient("p1", Some("v3")), &found),
+            "search still returns the version before"
+        );
+        assert!(
+            !is_indexed(&patient("p3", Some("v1")), &found),
+            "another resource's version is not this one's"
+        );
+        assert!(!is_indexed(&patient("p2", None), &found), "not yet deleted");
+        assert!(is_indexed(&patient("p3", None), &found));
+    }
+
+    #[test]
+    fn writes_are_asked_for_a_resource_type_at_a_time() {
+        let mut writes: Vec<_> = (0..=INDEX_POLL_IDS)
+            .map(|n| write(AnyResourceType::Patient, &format!("p{n}"), Some("v1")))
+            .collect();
+        writes.insert(1, write(AnyResourceType::Observation, "o1", Some("v1")));
+        writes.push(write(AnyResourceType::Observation, "o2", None));
+
+        let asked: Vec<(AnyResourceType, Vec<&str>)> = asked_together(&mut writes)
+            .map(|asked| {
+                (
+                    asked[0].resource_type,
+                    asked.iter().map(|write| write.id.as_str()).collect(),
+                )
+            })
+            .collect();
+
+        // Every search is of one type and of no more ids than a page holds.
+        assert_eq!(asked.len(), 3);
+        assert_eq!(asked[0], (AnyResourceType::Observation, vec!["o1", "o2"]));
+        assert_eq!(asked[1].0, AnyResourceType::Patient);
+        assert_eq!(asked[1].1.len(), INDEX_POLL_IDS);
+        assert_eq!(asked[2], (AnyResourceType::Patient, vec!["p50"]));
+    }
+
+    #[test]
+    fn a_search_asks_for_every_id_on_one_page() {
+        let asked = [
+            write(AnyResourceType::Patient, "p1", Some("v1")),
+            write(AnyResourceType::Patient, "p2", None),
+        ];
+        let Some(FHIRRequest::Search(SearchRequest::Type(search))) = index_search(&asked) else {
+            panic!("a type search");
+        };
+        assert_eq!(search.resource_type, AnyResourceType::Patient);
+
+        let values = |name: &str| match search.parameters.get(name) {
+            Some(ParsedParameter::Result(parameter) | ParsedParameter::Resource(parameter)) => {
+                parameter.value.clone()
+            }
+            None => vec![],
+        };
+        assert_eq!(values("_id"), ["p1", "p2"]);
+        assert_eq!(values("_count"), ["2"]);
+
+        assert!(index_search(&[]).is_none());
+    }
+
+    #[test]
+    fn an_operation_polls_as_its_extensions_say() {
+        assert_eq!(poll(&Operation::default(), "/p").unwrap(), Poll::default());
+
+        let operation = operation_with(&[
+            (POLL_WHILE_EXTENSION_URL, Some(" 202 ")),
+            (POLL_UNTIL_EXTENSION_URL, Some("Bundle.entry.exists()")),
+        ]);
+        assert_eq!(
+            poll(&operation, "/p").unwrap(),
+            Poll {
+                while_status: Some(StatusCode::ACCEPTED),
+                until: Some("Bundle.entry.exists()"),
+            }
+        );
+
+        // An extension that cannot say what to poll on is an error, not an
+        // operation sent once.
+        for extensions in [
+            [(POLL_WHILE_EXTENSION_URL, Some("soon"))],
+            [(POLL_WHILE_EXTENSION_URL, None)],
+            [(POLL_UNTIL_EXTENSION_URL, None)],
+        ] {
+            assert!(
+                matches!(
+                    poll(&operation_with(&extensions), "/p"),
+                    Err(TestScriptError::ExecutionError(_))
+                ),
+                "{extensions:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_poll_expression_holds_once_it_is_true_of_the_response() {
+        let state = TestState::new(FHIRRelease::R4);
+        let version_2 = "Bundle.entry.resource.meta.versionId = 'v2'";
+
+        for (response, expression, expected) in [
+            (found(vec![patient("p1", "v2")]), version_2, true),
+            (found(vec![patient("p1", "v1")]), version_2, false),
+            // Nothing found yet: the expression is of no value, which is not true.
+            (found(vec![]), version_2, false),
+            (found(vec![]), "Bundle.entry.exists().not()", true),
+            (
+                found(vec![patient("p1", "v1")]),
+                "Bundle.entry.exists().not()",
+                false,
+            ),
+            // A value that is not a boolean is not true.
+            (
+                found(vec![patient("p1", "v2")]),
+                "Bundle.entry.resource.id",
+                false,
+            ),
+        ] {
+            assert_eq!(
+                holds(&state, expression, &response, "/p").await.unwrap(),
+                expected,
+                "{expression}"
+            );
+        }
+
+        // An expression that cannot be evaluated ends the poll: it would
+        // never come true.
+        assert!(matches!(
+            holds(&state, "Bundle.entry.(", &found(vec![]), "/p").await,
+            Err(TestScriptError::ExecutionError(_))
+        ));
+    }
+
+    /// One resource is indexed before another written earlier, so every write
+    /// is asked for until search shows it, and none of them twice once it does.
+    #[tokio::test]
+    async fn every_write_is_waited_for_until_search_shows_it() {
+        // The Practitioner is indexed from the start. The Patients are not
+        // until the third search: `p1` is at the version before, and the
+        // deleted `p2` is still there.
+        let server = Server::new(|search: &FHIRSearchTypeRequest, before: usize| {
+            match (search.resource_type, before) {
+                (AnyResourceType::Practitioner, _) => vec![resource("Practitioner", "d1", "v1")],
+                (_, ..=1) => vec![patient("p1", "v1"), patient("p2", "v1")],
+                _ => vec![patient("p1", "v2")],
+            }
+        });
+        let writes = vec![
+            write(AnyResourceType::Practitioner, "d1", Some("v1")),
+            write(AnyResourceType::Patient, "p1", Some("v2")),
+            write(AnyResourceType::Patient, "p2", None),
+        ];
+
+        wait_for_index(&server, &Ctx, writes, Duration::from_secs(30)).await;
+
+        let ids = |ids: &[&str]| ids.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(
+            server.asked(),
+            [
+                (AnyResourceType::Patient, ids(&["p1", "p2"])),
+                (AnyResourceType::Practitioner, ids(&["d1"])),
+                (AnyResourceType::Patient, ids(&["p1", "p2"])),
+            ]
+        );
+    }
+
+    /// A write search never shows is given up on when the time runs out.
+    #[tokio::test]
+    async fn the_wait_for_a_write_ends_with_its_timeout() {
+        let server = Server::new(|_: &FHIRSearchTypeRequest, _| vec![patient("p1", "v1")]);
+        let writes = vec![write(AnyResourceType::Patient, "p1", Some("v2"))];
+
+        wait_for_index(&server, &Ctx, writes, INDEX_POLL_INTERVAL * 2).await;
+
+        assert!(server.asked().len() >= 2, "{:?}", server.asked());
+    }
+
+    /// A search with the poll-until extension is sent until its expression
+    /// is true of what it returned, and that response is the one recorded.
+    #[tokio::test]
+    async fn a_search_is_polled_until_its_expression_holds() {
+        let server = Server::new(|_: &FHIRSearchTypeRequest, before: usize| match before {
+            0 => vec![],
+            1 => vec![patient("p1", "v1")],
+            _ => vec![patient("p1", "v2")],
+        });
+        let state = TestState::new(FHIRRelease::R4);
+        let search = OperationRequest::Interaction(Box::new(FHIRRequest::Search(
+            SearchRequest::Type(FHIRSearchTypeRequest {
+                resource_type: AnyResourceType::Patient,
+                parameters: ParsedParameters::try_from("_id=p1").unwrap(),
+            }),
+        )));
+        let version_2 = "Bundle.entry.resource.meta.versionId = 'v2'";
+        let poll = Poll {
+            while_status: None,
+            until: Some(version_2),
+        };
+
+        let recorded = send_polling(&server, Ctx, &state, &search, &poll, "/p")
+            .await
+            .unwrap();
+
+        assert_eq!(server.asked().len(), 3);
+        assert!(holds(&state, version_2, &recorded, "/p").await.unwrap());
+
+        // Without the extension it is sent once, whatever it returns.
+        let recorded = send_polling(&server, Ctx, &state, &search, &Poll::default(), "/p")
+            .await
+            .unwrap();
+        assert_eq!(server.asked().len(), 4);
+        assert!(holds(&state, version_2, &recorded, "/p").await.unwrap());
     }
 
     #[test]

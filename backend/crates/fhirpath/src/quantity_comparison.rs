@@ -6,7 +6,7 @@
 //! has no fixed length: it only compares with the same unit, and a calendar one against a UCUM
 //! one (`1 year` and `1 'a'`) is uncomparable, though equivalent when the values are equal.
 
-use crate::{date_comparison::TemporalOrder, quantity_unit};
+use crate::{date_comparison::TemporalOrder, number_key, quantity_unit};
 use haste_fhir_model::types::Quantity;
 use haste_reflect::MetaValue;
 use std::cmp::Ordering;
@@ -62,6 +62,27 @@ pub fn time_order(left: &dyn MetaValue, right: &dyn MetaValue) -> Option<Tempora
         _ => None,
     };
     Some(ordering.map_or(TemporalOrder::Unknown, TemporalOrder::Ordered))
+}
+
+/// What a time-valued Quantity equals others by: two have the same key exactly when
+/// [`time_order`] finds them equal, or [`time_equivalent`] finds them equivalent when
+/// `equivalent`.
+#[derive(PartialEq, Eq, Hash)]
+pub enum DurationKey {
+    Milliseconds(u64),
+    /// Whether `=` tells the unit as a calendar keyword, then the value.
+    Years(bool, u64),
+    Months(bool, u64),
+}
+
+/// `None` for a Quantity that is not time-valued, or whose value equals none.
+pub fn duration_key(quantity: &Quantity, equivalent: bool) -> Option<DurationKey> {
+    let value = quantity.value.as_ref()?.value?;
+    Some(match unit_of(quantity_unit(quantity))? {
+        Unit::Fixed(milliseconds) => DurationKey::Milliseconds(number_key(value * milliseconds)?),
+        Unit::Year(calendar) => DurationKey::Years(calendar && !equivalent, number_key(value)?),
+        Unit::Month(calendar) => DurationKey::Months(calendar && !equivalent, number_key(value)?),
+    })
 }
 
 /// `None` when the items are not both time-valued Quantities.

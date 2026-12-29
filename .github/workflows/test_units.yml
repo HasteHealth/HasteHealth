@@ -14,6 +14,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Debug info stays beside each crate's objects, stored once. By default the
+  # linker copies it into every test executable, and the 74 that link the FHIR
+  # model filled the runner's disk. The compiled code is the same.
+  CARGO_PROFILE_DEV_SPLIT_DEBUGINFO: unpacked
 
 jobs:
   rustfmt-clippy-doc:
@@ -39,6 +43,11 @@ jobs:
       # What only R4 has is in a module named r4, reached by the release.
       - name: Check R4's own code stays in r4 modules
         run: bash .github/scripts/r4_modules.sh
+
+      # A client's or an identity provider's secret is reached through one
+      # module, which keeps it out of the stored resource.
+      - name: Check secret elements are reached through their module
+        run: bash .github/scripts/secret_elements.sh
 
       # haste-fhir-model builds no test harness of its own (its Cargo.toml says
       # why), so a unit test under its src/ would never run.

@@ -78,7 +78,7 @@ async fn store_secret(repo: &PGConnection, tenant_id: &str, kind: TenantSecretKi
         nonce: b"nonce".to_vec(),
         ciphertext: b"ciphertext".to_vec(),
     };
-    repo.put_tenant_secret(&tenant(tenant_id), kind, owner, &secret)
+    repo.put_tenant_secret(&tenant(tenant_id), kind, owner, &secret, None)
         .await
         .unwrap();
 }
@@ -89,7 +89,7 @@ async fn has_secret(
     kind: TenantSecretKind,
     owner: &str,
 ) -> bool {
-    repo.tenant_secret(&tenant(tenant_id), kind, owner)
+    repo.tenant_secret(&tenant(tenant_id), kind, owner, None)
         .await
         .unwrap()
         .is_some()

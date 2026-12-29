@@ -122,9 +122,12 @@ in an issue, a comment, a pull request or a file in the repository.
   The script migrates the configured PostgreSQL search database, reads its catalog and writes
   a new migration creating whatever the search parameters need that the database still lacks
   (tables, columns, indexes); it does nothing when it lacks nothing. `admin migrate search`
-  fails after migrating if the database still lacks any of it. A change to an existing column
-  or index is written by hand (drop it, then create it). Never edit a migration that has
-  already run.
+  fails after migrating if the database still lacks any of it. Text that is matched byte for
+  byte (a code, an id, a URL: every text column but a string parameter's value) is held under
+  the `pg_c_utf8` collation, which needs Postgres 17 or later and a UTF-8 database; a column the
+  database holds under another collation is altered by the migration the script writes. Any
+  other change to an existing column or index is written by hand (drop it, then create it).
+  Never edit a migration that has already run.
 - frontend types - from frontend/ `pnpm --filter @haste-health/fhir-types run generate`.
   It writes every release's types (frontend/packages/fhir-types/src/generated/r4, r5; R4B's
   artifacts are kept and nothing is generated from them) and
@@ -239,6 +242,12 @@ in an issue, a comment, a pull request or a file in the repository.
   resource, and any other value read through `parse_as` or `parse_value_as` (an `Extension`, a
   `BoundCode<FHIRVersion>`, the server's `StoredInvocation`). The one exception is a serializer no
   other crate uses (the converter's template values).
+- The secret of a `ClientApplication` or an `IdentityProvider` is not stored in the resource, which
+  holds only a marker that one is set. The server keeps a client's as a hash (`client_secret_hash`)
+  and a provider's encrypted under its tenant's key (`tenant_secret`); the `SecretElements`
+  middleware takes the value out of a write before storage. Backend code reaches the element
+  through `haste_repository::secret_elements` and never names the field (`.secret`) itself:
+  `.github/scripts/secret_elements.sh`, run in CI, fails on it.
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use

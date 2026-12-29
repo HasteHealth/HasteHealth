@@ -7,10 +7,13 @@ use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use serde::Deserialize;
 
+use crate::memory::SearchParametersIndex;
+
 pub mod config;
 pub mod elastic_search;
 #[doc(hidden)]
 pub mod expression_branches;
+pub mod extraction;
 pub mod indexing_conversion;
 pub mod memory;
 pub mod pg_search;
@@ -21,6 +24,8 @@ mod search_ranges;
 
 #[cfg(test)]
 mod proptests;
+#[cfg(test)]
+mod tests;
 
 /// The page size of a search that doesn't set `_count`.
 pub const DEFAULT_COUNT: u64 = 50;
@@ -181,15 +186,6 @@ pub trait SearchParameterResolve: Send + Sync {
         tenant: &TenantId,
         project: &ProjectId,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> + Send;
-    /// Drops any cached copy of the project's own parameters, so the next
-    /// lookup reads its indexed `SearchParameter`s again.
-    fn invalidate_project(
-        &self,
-        _tenant: &TenantId,
-        _project: &ProjectId,
-    ) -> impl Future<Output = ()> + Send {
-        std::future::ready(())
-    }
 }
 
 pub struct IndexFailure {
@@ -235,11 +231,41 @@ pub trait SearchEngine: Send + Sync {
         filter: &AnyOf,
     ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send;
 
+    /// Indexes `resources`, which are one project's, with the parameters of
+    /// its release and with `own_parameters`: the project's own
+    /// `SearchParameter`s as of these rows, which
+    /// [`ParametersByProject::of_batch`](project_parameters::ParametersByProject::of_batch)
+    /// reads from the repository. `None`: it has none.
+    ///
+    /// A write that comes late or out of order leaves the index as it is,
+    /// and counts as indexed. An index holds each resource at the sequence
+    /// of the row it was last written from, a deleted resource included, and
+    /// writes a row only at that sequence or a later one. So a version or a
+    /// delete older than what is indexed is not written, whichever worker
+    /// sends it and however many write at once; the same version is written
+    /// again. A delete is remembered for a while and not for good: see
+    /// [`SearchEngine::forget_deletes`].
     fn index(
         &self,
         fhir_version: SupportedFHIRVersions,
-        resource: Vec<IndexResource>,
+        resources: Vec<IndexResource>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> impl Future<Output = Result<IndexOutcome, OperationOutcomeError>> + Send;
+
+    /// Forgets the deletes the index has remembered for longer than
+    /// `remembered_for`, and returns how many.
+    ///
+    /// An index remembers a delete so that a version of the resource written
+    /// before it, arriving after it, is not indexed. Nothing bounds how late
+    /// a write can be, so a version that arrives after its resource's delete
+    /// is forgotten is indexed: `remembered_for` is how late a write may be
+    /// and still be refused. The Postgres index keeps a row for each
+    /// remembered delete, which this removes. Elasticsearch forgets by
+    /// itself, after its indexes' `index.gc_deletes`.
+    fn forget_deletes(
+        &self,
+        remembered_for: std::time::Duration,
+    ) -> impl Future<Output = Result<u64, OperationOutcomeError>> + Send;
 
     fn migrate(
         &self,

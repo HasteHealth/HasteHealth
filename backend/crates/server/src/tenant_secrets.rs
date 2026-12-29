@@ -18,6 +18,7 @@ use haste_repository::{
     tenant_key::TenantKeyProvider,
     tenant_secret::{TenantSecret, TenantSecretKind, TenantSecretProvider},
 };
+use sqlx::types::time::OffsetDateTime;
 
 /// Says that a label is one of this store, and not of something else that
 /// encrypts under a tenant's key.
@@ -138,6 +139,10 @@ where
     /// Stores `secret` as the `kind` secret of `owner`, in place of the one
     /// it has, encrypted under the active key of `tenant`.
     ///
+    /// `set_at` is the time the secret was set, now when `None`. Give it when
+    /// the resource the secret belongs to says which secret is its own: the
+    /// time in the resource's `secret-set-at` marker, to the microsecond.
+    ///
     /// # Errors
     ///
     /// Fails when the secret cannot be encrypted (see [`encrypt`]) or cannot
@@ -148,15 +153,19 @@ where
         kind: TenantSecretKind,
         owner: &str,
         secret: &[u8],
+        set_at: Option<OffsetDateTime>,
     ) -> Result<(), OperationOutcomeError> {
         let encrypted = encrypt(self.tenant_keys, tenant, kind, owner, secret).await?;
 
         self.secret_store
-            .put_tenant_secret(tenant, kind, owner, &encrypted)
+            .put_tenant_secret(tenant, kind, owner, &encrypted, set_at)
             .await
     }
 
     /// The `kind` secret of `owner`, or `None` when it has none.
+    ///
+    /// With `set_at`, only the secret set at that time: `None` also when the
+    /// owner's secret was set at another time.
     ///
     /// # Errors
     ///
@@ -167,8 +176,13 @@ where
         tenant: &TenantId,
         kind: TenantSecretKind,
         owner: &str,
+        set_at: Option<OffsetDateTime>,
     ) -> Result<Option<Secret>, OperationOutcomeError> {
-        let Some(stored) = self.secret_store.tenant_secret(tenant, kind, owner).await? else {
+        let stored = self
+            .secret_store
+            .tenant_secret(tenant, kind, owner, set_at)
+            .await?;
+        let Some(stored) = stored else {
             return Ok(None);
         };
 
@@ -210,6 +224,8 @@ mod tests {
     #[derive(Default)]
     struct MemorySecretStore {
         secrets: Mutex<HashMap<SecretId, TenantSecret>>,
+        /// When each secret was set.
+        set_at: Mutex<HashMap<SecretId, OffsetDateTime>>,
     }
 
     impl MemorySecretStore {
@@ -244,8 +260,14 @@ mod tests {
             kind: TenantSecretKind,
             owner: &str,
             secret: &TenantSecret,
+            set_at: Option<OffsetDateTime>,
         ) -> Result<(), OperationOutcomeError> {
             self.store(tenant, kind, owner, secret.clone());
+            let mut times = self.set_at.lock().unwrap();
+            times.insert(
+                Self::id(tenant, kind, owner),
+                set_at.unwrap_or_else(OffsetDateTime::now_utc),
+            );
             Ok(())
         }
 
@@ -254,9 +276,13 @@ mod tests {
             tenant: &TenantId,
             kind: TenantSecretKind,
             owner: &str,
+            set_at: Option<OffsetDateTime>,
         ) -> Result<Option<TenantSecret>, OperationOutcomeError> {
-            let secrets = self.secrets.lock().unwrap();
-            Ok(secrets.get(&Self::id(tenant, kind, owner)).cloned())
+            let id = Self::id(tenant, kind, owner);
+            if set_at.is_some() && self.set_at.lock().unwrap().get(&id) != set_at.as_ref() {
+                return Ok(None);
+            }
+            Ok(self.secrets.lock().unwrap().get(&id).cloned())
         }
 
         async fn delete_tenant_secret(
@@ -277,7 +303,7 @@ mod tests {
         owner: &str,
     ) -> Option<Vec<u8>> {
         secrets
-            .get(tenant, kind, owner)
+            .get(tenant, kind, owner, None)
             .await
             .unwrap()
             .map(|secret| secret.expose_bytes().to_vec())
@@ -294,7 +320,7 @@ mod tests {
 
         assert_eq!(get(&secrets, &acme, MfaTotp, "credential-1").await, None);
         secrets
-            .put(&acme, MfaTotp, "credential-1", b"totp-secret")
+            .put(&acme, MfaTotp, "credential-1", b"totp-secret", None)
             .await
             .unwrap();
 
@@ -318,7 +344,7 @@ mod tests {
 
         for secret in [&b"first"[..], b"second"] {
             secrets
-                .put(&acme, IdpClientSecret, "idp-1", secret)
+                .put(&acme, IdpClientSecret, "idp-1", secret, None)
                 .await
                 .unwrap();
         }
@@ -341,7 +367,7 @@ mod tests {
         let secrets = TenantSecrets::new(&keys, &secret_store);
         let acme = tenant("acme");
         secrets
-            .put(&acme, MfaTotp, "credential-1", b"totp-secret")
+            .put(&acme, MfaTotp, "credential-1", b"totp-secret", None)
             .await
             .unwrap();
 
@@ -378,7 +404,7 @@ mod tests {
         ];
         for (tenant_id, kind, owner, secret) in stored {
             secrets
-                .put(&tenant(tenant_id), kind, owner, secret)
+                .put(&tenant(tenant_id), kind, owner, secret, None)
                 .await
                 .unwrap();
         }
@@ -404,12 +430,12 @@ mod tests {
         let secrets = TenantSecrets::new(&keys, &secret_store);
         let (acme, globex) = (tenant("acme"), tenant("globex"));
         secrets
-            .put(&acme, MfaTotp, "credential-1", b"totp-secret")
+            .put(&acme, MfaTotp, "credential-1", b"totp-secret", None)
             .await
             .unwrap();
         // Globex has a key of the same version.
         secrets
-            .put(&globex, MfaTotp, "credential-9", b"other")
+            .put(&globex, MfaTotp, "credential-9", b"other", None)
             .await
             .unwrap();
         let stored = secret_store.stored(&acme, MfaTotp, "credential-1");
@@ -422,7 +448,10 @@ mod tests {
             secret_store.store(to_tenant, to_kind, to_owner, stored.clone());
 
             assert!(
-                secrets.get(to_tenant, to_kind, to_owner).await.is_err(),
+                secrets
+                    .get(to_tenant, to_kind, to_owner, None)
+                    .await
+                    .is_err(),
                 "{to_tenant} {to_kind:?} {to_owner}"
             );
         }
@@ -442,7 +471,7 @@ mod tests {
         let secrets = TenantSecrets::new(&keys, &secret_store);
         let acme = tenant("acme");
         secrets
-            .put(&acme, MfaTotp, "credential-1", b"totp-secret")
+            .put(&acme, MfaTotp, "credential-1", b"totp-secret", None)
             .await
             .unwrap();
 
@@ -450,7 +479,12 @@ mod tests {
         altered.ciphertext[0] ^= 1;
         secret_store.store(&acme, MfaTotp, "credential-1", altered);
 
-        assert!(secrets.get(&acme, MfaTotp, "credential-1").await.is_err());
+        assert!(
+            secrets
+                .get(&acme, MfaTotp, "credential-1", None)
+                .await
+                .is_err()
+        );
     }
 
     /// After a rotation a secret stays readable under the key version it was
@@ -462,7 +496,7 @@ mod tests {
         let acme = tenant("acme");
         let keys = tenant_keys(&key_store);
         TenantSecrets::new(&keys, &secret_store)
-            .put(&acme, MfaTotp, "before", b"old-secret")
+            .put(&acme, MfaTotp, "before", b"old-secret", None)
             .await
             .unwrap();
         key_store.rotate_to(&acme, new_stored_key(&acme, 2).await);
@@ -471,7 +505,7 @@ mod tests {
         let keys = tenant_keys(&key_store);
         let secrets = TenantSecrets::new(&keys, &secret_store);
         secrets
-            .put(&acme, MfaTotp, "after", b"new-secret")
+            .put(&acme, MfaTotp, "after", b"new-secret", None)
             .await
             .unwrap();
 
@@ -509,7 +543,7 @@ mod tests {
         );
 
         secrets
-            .put(&acme, MfaTotp, "credential-2", b"other-secret")
+            .put(&acme, MfaTotp, "credential-2", b"other-secret", None)
             .await
             .unwrap();
         let stored = secret_store.stored(&acme, MfaTotp, "credential-2");
@@ -538,7 +572,13 @@ mod tests {
 
         assert!(
             secrets
-                .put(&tenant("acme"), MfaTotp, "credential-1", b"totp-secret")
+                .put(
+                    &tenant("acme"),
+                    MfaTotp,
+                    "credential-1",
+                    b"totp-secret",
+                    None
+                )
                 .await
                 .is_err()
         );

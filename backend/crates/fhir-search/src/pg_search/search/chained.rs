@@ -7,7 +7,7 @@
 //! ```sql
 //! EXISTS (SELECT 1 FROM r4_resource_idx c0 [JOIN r4_patient_idx ct0 ON ...]
 //!         WHERE c0.tenant = sr.tenant AND c0.project = sr.project
-//!           AND c0.resource_type = 'Patient'
+//!           AND c0.resource_type = 'Patient' AND c0.deleted_at IS NULL
 //!           AND (rt."subject_id" = c0.resource_id AND rt."subject_type" = 'Patient')
 //!           AND (<final clause against c0 / ct0>))
 //! ```
@@ -19,7 +19,7 @@
 //! EXISTS (SELECT 1 FROM r4_param_reference_idx r0
 //!         JOIN r4_resource_idx c0 ON c0.resource_id = r0.target_id JOIN ...
 //!         WHERE c0.tenant = sr.tenant AND c0.project = sr.project
-//!           AND c0.resource_type = 'Practitioner'
+//!           AND c0.resource_type = 'Practitioner' AND c0.deleted_at IS NULL
 //!           AND r0.res_key = sr.res_key AND r0.param_identity = $1
 //!           AND r0.target_resource_type = 'Practitioner'
 //!           AND (<final clause against c0 / ct0>))
@@ -39,7 +39,10 @@ use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
     ResolvedParameter, SearchParameterResolve,
-    pg_search::{keys, schema::resource_table_name},
+    pg_search::{
+        keys,
+        schema::{is_indexed, resource_table_name},
+    },
     query::QueryBuildError,
 };
 
@@ -146,7 +149,8 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
              WHERE {alias}.tenant = {ANCHOR_TABLE_ALIAS}.tenant \
              AND {alias}.project = {ANCHOR_TABLE_ALIAS}.project \
              AND {alias}.resource_type = '{target}' \
-             AND {correlation_sql} AND ("
+             AND {indexed} AND {correlation_sql} AND (",
+            indexed = is_indexed(&alias),
         );
 
         row = level_row;
