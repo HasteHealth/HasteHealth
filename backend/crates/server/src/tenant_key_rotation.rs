@@ -242,18 +242,20 @@ pub fn status_table(keys: &[TenantKeyStatus]) -> String {
         "VERSION",
         "STATE",
         "WRAPPED BY",
+        "WRAPPED",
         "CREATED",
         "RETIRED",
         "SECRETS",
     ]
     .map(str::to_string);
-    let rows: Vec<[String; 7]> = std::iter::once(heading)
+    let rows: Vec<[String; 8]> = std::iter::once(heading)
         .chain(keys.iter().map(|key| {
             [
                 key.tenant.clone(),
                 key.version.to_string(),
                 key.state.as_str().to_string(),
                 key.wrapped_by.clone(),
+                at(key.wrapped_at),
                 at(key.created_at),
                 key.retired_at.map(at).unwrap_or_default(),
                 key.secrets.to_string(),
@@ -261,7 +263,7 @@ pub fn status_table(keys: &[TenantKeyStatus]) -> String {
         }))
         .collect();
 
-    let widths: [usize; 7] =
+    let widths: [usize; 8] =
         std::array::from_fn(|column| rows.iter().map(|row| row[column].len()).max().unwrap_or(0));
 
     rows.iter()
@@ -285,7 +287,10 @@ pub fn status_table(keys: &[TenantKeyStatus]) -> String {
 mod tests {
     use super::*;
     use crate::{
-        tenant_keys::tests::{tenant, wrapper},
+        tenant_keys::{
+            Rewrapped,
+            tests::{tenant, wrapper},
+        },
         tenant_secrets::TenantSecrets,
     };
     use haste_repository::{
@@ -606,6 +611,181 @@ mod tests {
         assert_eq!(server.get("acme", MfaTotp, "seed").await, "seed");
     }
 
+    /// Who wraps each key version of each tenant, and whether it was wrapped
+    /// after it was created.
+    async fn wrapped(server: &Server) -> Vec<(String, i32, String, bool)> {
+        server
+            .repo
+            .tenant_key_status(None)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|key| {
+                (
+                    key.tenant,
+                    key.version,
+                    key.wrapped_by,
+                    key.wrapped_at > key.created_at,
+                )
+            })
+            .collect()
+    }
+
+    /// A server whose platform key is `OTHER_PLATFORM_KEY`, which replaced
+    /// `PLATFORM_KEY`.
+    fn changed(server: &Server) -> Server {
+        Server {
+            pool: server.pool.clone(),
+            repo: server.repo.clone(),
+            tenant_keys: TenantKeys::new(server.repo.clone(), Some(wrapper("OTHER_PLATFORM_KEY")))
+                .with_retired_wrappers(vec![wrapper(PLATFORM_KEY)]),
+        }
+    }
+
+    /// The platform key is changed: every tenant key, retired ones too, goes
+    /// under the new one, and every secret reads as before without the old.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_rewrap_moves_every_tenant_key_to_the_configured_platform_key(pool: PgPool) {
+        let server = Server::new(pool).await;
+        server.put("acme", MfaTotp, "credential", "totp").await;
+        server.put("globex", IdpClientSecret, "idp", "client").await;
+        server.tenant_keys.rotate(&tenant("acme")).await.unwrap();
+        server.put("acme", MfaTotp, "later", "later").await;
+        let secrets = server.set_times().await;
+        let changed = changed(&server);
+        // Before the keys are moved, the retired platform key unwraps them.
+        assert_eq!(changed.get("acme", MfaTotp, "credential").await, "totp");
+
+        let rewrapped = changed.tenant_keys.rewrap().await.unwrap();
+
+        assert_eq!(
+            rewrapped,
+            Rewrapped {
+                rewrapped: 3,
+                failed: 0
+            }
+        );
+        let other = "OTHER_PLATFORM_KEY".to_string();
+        assert_eq!(
+            wrapped(&server).await,
+            [
+                ("acme".to_string(), 1, other.clone(), true),
+                ("acme".to_string(), 2, other.clone(), true),
+                ("globex".to_string(), 1, other.clone(), true),
+            ]
+        );
+        // No secret was touched.
+        assert_eq!(server.set_times().await, secrets);
+        assert_eq!(
+            server.secrets_by_version("acme").await,
+            [(1, Retired, 1), (2, Active, 1)]
+        );
+
+        // A server with the new platform key alone reads everything.
+        let new_only = Server::on(server.pool.clone(), "OTHER_PLATFORM_KEY");
+        assert_eq!(new_only.get("acme", MfaTotp, "credential").await, "totp");
+        assert_eq!(new_only.get("acme", MfaTotp, "later").await, "later");
+        assert_eq!(
+            new_only.get("globex", IdpClientSecret, "idp").await,
+            "client"
+        );
+        // One with the old platform key alone reads nothing any more.
+        let old_only = Server::on(server.pool.clone(), PLATFORM_KEY);
+        assert!(
+            old_only
+                .secrets()
+                .get(&tenant("acme"), MfaTotp, "later", None)
+                .await
+                .is_err()
+        );
+
+        // Nothing is left to do.
+        assert_eq!(
+            changed.tenant_keys.rewrap().await.unwrap(),
+            Rewrapped::default()
+        );
+    }
+
+    /// A tenant key whose platform key is not configured stays as it is, and
+    /// the others are wrapped again.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_key_whose_platform_key_is_not_configured_is_left(pool: PgPool) {
+        let server = Server::new(pool).await;
+        server.put("acme", MfaTotp, "credential", "totp").await;
+        server.put("globex", MfaTotp, "credential", "theirs").await;
+        sqlx::query("UPDATE tenant_key SET wrapped_by = 'GONE' WHERE tenant = 'acme'")
+            .execute(&server.pool)
+            .await
+            .unwrap();
+
+        let rewrapped = changed(&server).tenant_keys.rewrap().await.unwrap();
+
+        assert_eq!(
+            rewrapped,
+            Rewrapped {
+                rewrapped: 1,
+                failed: 1
+            }
+        );
+        assert_eq!(
+            wrapped(&server).await,
+            [
+                ("acme".to_string(), 1, "GONE".to_string(), false),
+                (
+                    "globex".to_string(),
+                    1,
+                    "OTHER_PLATFORM_KEY".to_string(),
+                    true
+                ),
+            ]
+        );
+
+        // Without a platform key there is nothing to wrap with.
+        let unconfigured = TenantKeys::new(server.repo.clone(), None);
+        assert!(unconfigured.rewrap().await.is_err());
+    }
+
+    /// A tenant key that does not unwrap (it was wrapped for another tenant)
+    /// is not stored under the new platform key.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_key_that_does_not_unwrap_is_not_wrapped_again(pool: PgPool) {
+        let server = Server::new(pool).await;
+        server.put("acme", MfaTotp, "credential", "totp").await;
+        server.put("globex", MfaTotp, "credential", "theirs").await;
+        sqlx::query(
+            r"
+                UPDATE tenant_key broken SET wrapped_key = other.wrapped_key
+                FROM tenant_key other
+                WHERE broken.tenant = 'acme' AND other.tenant = 'globex'
+            ",
+        )
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+        let rewrapped = changed(&server).tenant_keys.rewrap().await.unwrap();
+
+        assert_eq!(
+            rewrapped,
+            Rewrapped {
+                rewrapped: 1,
+                failed: 1
+            }
+        );
+        assert_eq!(
+            wrapped(&server).await,
+            [
+                ("acme".to_string(), 1, PLATFORM_KEY.to_string(), false),
+                (
+                    "globex".to_string(),
+                    1,
+                    "OTHER_PLATFORM_KEY".to_string(),
+                    true
+                ),
+            ]
+        );
+    }
+
     #[test]
     fn the_status_is_a_table() {
         let at = |seconds| OffsetDateTime::from_unix_timestamp(seconds).unwrap();
@@ -614,6 +794,7 @@ mod tests {
             version,
             state,
             wrapped_by: "AES_KEY".to_string(),
+            wrapped_at: at(1_800_007_200),
             created_at: at(1_800_000_000),
             retired_at,
             secrets,
@@ -625,13 +806,13 @@ mod tests {
                 key("acme", 2, Active, None, 12),
             ]),
             "\
-TENANT  VERSION  STATE    WRAPPED BY  CREATED               RETIRED               SECRETS
-acme    1        retired  AES_KEY     2027-01-15T08:00:00Z  2027-01-15T09:00:00Z  0
-acme    2        active   AES_KEY     2027-01-15T08:00:00Z                        12"
+TENANT  VERSION  STATE    WRAPPED BY  WRAPPED               CREATED               RETIRED               SECRETS
+acme    1        retired  AES_KEY     2027-01-15T10:00:00Z  2027-01-15T08:00:00Z  2027-01-15T09:00:00Z  0
+acme    2        active   AES_KEY     2027-01-15T10:00:00Z  2027-01-15T08:00:00Z                        12"
         );
         assert_eq!(
             status_table(&[]),
-            "TENANT  VERSION  STATE  WRAPPED BY  CREATED  RETIRED  SECRETS"
+            "TENANT  VERSION  STATE  WRAPPED BY  WRAPPED  CREATED  RETIRED  SECRETS"
         );
     }
 }

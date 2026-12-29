@@ -185,6 +185,7 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | --- | --- | --- |
 | `security.publicize_fhir_metadata` | `HASTE_SECURITY.publicize_fhir_metadata` | **`true`** — exposes `/fhir/{version}/metadata` without authentication. Set to `false` to require auth on the capability statement. |
 | `security.aes_key` | `HASTE_SECURITY.aes_key` | unset | **Not the raw key** — the *name* of a secret resolved through `security.encryption` (below). The key it names wraps each tenant's encryption key, which encrypts the tenant's stored MFA TOTP secrets and the client secrets of its identity providers; MFA setup, and writing an identity provider's secret, fail without it configured. `admin migrate repo` also uses it to decrypt the TOTP secrets of credentials created before tenants had their own keys: it copies those to the tenant's key, and fails without this key while there are any to copy. It fails without it too while an identity provider still holds its client secret in its resource, which it moves under the tenant's key. The server reads a TOTP secret under the tenant's key only. |
+| `security.retired_aes_keys` | `HASTE_SECURITY.retired_aes_keys` | `[]` | The names of platform keys that `aes_key` replaced. The server no longer wraps with them and still unwraps the tenant keys they wrapped, until `admin keys rewrap` has moved those (see [Changing the platform key](#changing-the-platform-key)). |
 | `security.certification_key` | `HASTE_SECURITY.certification_key` | unset | Defined but currently **unused** anywhere in the server. |
 
 #### `[security.mfa]`
@@ -218,6 +219,17 @@ A running server keeps a tenant's key in memory for five minutes, and stores sec
 | `--finish` | Creates no new key. It only moves the secrets still under a retired version: what an interrupted rotation left, or what a running server stored after `--no-wait`. |
 
 A retired version is kept: a database backup taken before the rotation needs it to be read. A secret that cannot be moved (it does not decrypt) is logged and stays under its version; the command then exits with an error after moving the rest.
+
+#### Changing the platform key
+
+The platform key wraps every tenant key, and each wrapped tenant key is stored with the name of the platform key that wrapped it. A new platform key therefore goes under a new name; the value behind a name is never changed. Changing it touches no secret:
+
+1. Add the new key to the secret provider under a new name (with the `environment` provider and its default prefix, `HASTE_SECRET_AES_KEY_2` for the name `AES_KEY_2`), next to the old one.
+2. Set `security.aes_key` to the new name and put the old name in `security.retired_aes_keys`, for the server, the worker and the migrate job, and restart them. They wrap new tenant keys with the new platform key and unwrap each existing one with whichever wrapped it. While servers with the old settings are still running, a tenant that gets its first key from a new server cannot use it on an old one.
+3. Run `haste-health admin keys rewrap` with the same settings. It unwraps every tenant key the new platform key does not wrap, retired versions too, wraps it with the new one, unwraps that again to check it, and stores it. It says what is left under another platform key, and `admin keys status` shows the platform key of each tenant key and when it was wrapped.
+4. Once nothing is left under the old platform key, empty `security.retired_aes_keys`, restart, and remove the old key from the secret provider. A database backup taken before step 3 still needs the old key to be read: keep it for as long as those backups.
+
+A tenant key that cannot be wrapped again (the platform key that wrapped it is not configured, or it does not unwrap) is logged and stays as it was; the command then exits with an error after wrapping the rest.
 
 ### `[access_control]`
 

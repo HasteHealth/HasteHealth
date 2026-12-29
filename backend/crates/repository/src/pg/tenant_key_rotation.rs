@@ -1,7 +1,7 @@
 use crate::{
     pg::{PGConnection, StoreError},
     tenant_key::TenantKey,
-    tenant_key_rotation::{OwnedTenantSecret, TenantKeyRotation, TenantKeyStatus},
+    tenant_key_rotation::{OwnedTenantKey, OwnedTenantSecret, TenantKeyRotation, TenantKeyStatus},
     tenant_secret::TenantSecret,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -23,6 +23,7 @@ where
                 key.version,
                 key.state,
                 key.wrapped_by,
+                key.wrapped_at,
                 key.created_at,
                 key.retired_at,
                 count(secret.owner) AS secrets
@@ -173,6 +174,79 @@ where
         .collect())
 }
 
+async fn keys_not_wrapped_by<'e, E>(
+    executor: E,
+    wrapped_by: &str,
+    after_tenant_and_version: Option<(&str, i32)>,
+    limit: i64,
+) -> Result<Vec<OwnedTenantKey>, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let (after_tenant, after_version) = after_tenant_and_version.unzip();
+    let keys = sqlx::query_as::<_, (String, i32, Vec<u8>, String)>(
+        r"
+            SELECT tenant, version, wrapped_key, wrapped_by
+            FROM tenant_key
+            WHERE wrapped_by <> $1
+                AND ($2::text IS NULL OR (tenant, version) > ($2, $3))
+            ORDER BY tenant, version
+            LIMIT $4
+        ",
+    )
+    .bind(wrapped_by)
+    .bind(after_tenant)
+    .bind(after_version)
+    .bind(limit)
+    .fetch_all(executor)
+    .await
+    .map_err(StoreError::from)?;
+
+    Ok(keys
+        .into_iter()
+        .map(
+            |(tenant, version, wrapped_key, wrapped_by)| OwnedTenantKey {
+                tenant,
+                key: TenantKey {
+                    version,
+                    wrapped_key,
+                    wrapped_by,
+                },
+            },
+        )
+        .collect())
+}
+
+/// Replaces the wrapped key only while the row still holds `from`.
+async fn rewrap<'e, E>(
+    executor: E,
+    tenant: &TenantId,
+    from: &TenantKey,
+    wrapped_key: &[u8],
+    wrapped_by: &str,
+) -> Result<bool, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let result = sqlx::query(
+        r"
+            UPDATE tenant_key SET wrapped_key = $3, wrapped_by = $4, wrapped_at = now()
+            WHERE tenant = $1 AND version = $2 AND wrapped_key = $5 AND wrapped_by = $6
+        ",
+    )
+    .bind(tenant.as_ref())
+    .bind(from.version)
+    .bind(wrapped_key)
+    .bind(wrapped_by)
+    .bind(&from.wrapped_key)
+    .bind(&from.wrapped_by)
+    .execute(executor)
+    .await
+    .map_err(StoreError::from)?;
+
+    Ok(result.rows_affected() == 1)
+}
+
 /// Replaces the row only while it still holds `from`. `set_at` is not named,
 /// so it stays.
 async fn reencrypt<'e, E>(
@@ -280,6 +354,41 @@ impl TenantKeyRotation for PGConnection {
                     limit,
                 )
                 .await
+            }
+        }
+    }
+
+    async fn tenant_keys_not_wrapped_by(
+        &self,
+        wrapped_by: &str,
+        after_tenant_and_version: Option<(&str, i32)>,
+        limit: i64,
+    ) -> Result<Vec<OwnedTenantKey>, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => {
+                keys_not_wrapped_by(pool, wrapped_by, after_tenant_and_version, limit).await
+            }
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                keys_not_wrapped_by(&mut **tx, wrapped_by, after_tenant_and_version, limit).await
+            }
+        }
+    }
+
+    async fn rewrap_tenant_key(
+        &self,
+        tenant: &TenantId,
+        from: &TenantKey,
+        wrapped_key: &[u8],
+        wrapped_by: &str,
+    ) -> Result<bool, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => {
+                rewrap(pool, tenant, from, wrapped_key, wrapped_by).await
+            }
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                rewrap(&mut **tx, tenant, from, wrapped_key, wrapped_by).await
             }
         }
     }

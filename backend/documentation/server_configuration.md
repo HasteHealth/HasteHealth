@@ -251,6 +251,7 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | ---------------------------------- | ---------------------------------------- |
 | `security.publicize_fhir_metadata` | `HASTE_SECURITY.publicize_fhir_metadata` |
 | `security.aes_key`                 | `HASTE_SECURITY.aes_key`                 |
+| `security.retired_aes_keys`        | `HASTE_SECURITY.retired_aes_keys`        |
 | `security.certification_key`       | `HASTE_SECURITY.certification_key`       |
 
 ##### `[security.mfa]`
