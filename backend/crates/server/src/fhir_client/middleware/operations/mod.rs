@@ -57,6 +57,7 @@ impl<B: Backend> Operations<B> {
             Box::new(custom_operations::delete_refresh_token_op()),
             Box::new(custom_operations::endpoint_metadata_op()),
             Box::new(custom_operations::idp_registration_info_op()),
+            Box::new(custom_operations::rotate_secret_op()),
             Box::new(custom_operations::evaluate_policy_op()),
             Box::new(custom_operations::validate_resource_op()),
             Box::new(custom_operations::r4::valueset_validate_code_op()),

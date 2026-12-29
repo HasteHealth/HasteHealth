@@ -66,6 +66,10 @@
       "resourceType": "OperationDefinition"
     },
     {
+      "filename": "definitions/haste-health/operation/rotate-secret.json",
+      "resourceType": "OperationDefinition"
+    },
+    {
       "filename": "definitions/haste-health/operation/scopes/delete.json",
       "resourceType": "OperationDefinition"
     },

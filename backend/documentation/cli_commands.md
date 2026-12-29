@@ -868,7 +868,7 @@ Create a ClientApplication and, for client-credentials clients, an AccessPolicyV
 ###### **Options:**
 
 * `-i`, `--id <ID>` — OIDC client ID to create
-* `-s`, `--secret <SECRET>` — Required for --grant-type client-credentials. Ignored (and unset, making the client public) for --grant-type authorization-code
+* `-s`, `--secret <SECRET>` — The secret of a --grant-type client-credentials client. Without it the server generates one and prints it once: it is stored as a hash and cannot be read again. Ignored (and unset, making the client public) for --grant-type authorization-code
 * `-t`, `--tenant <TENANT>` — Tenant to create the client in
 * `-p`, `--project <PROJECT>` — Project to create the client in
 * `--grant-type <GRANT_TYPE>` — OAuth grant type the client uses to authenticate

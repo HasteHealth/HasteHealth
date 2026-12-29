@@ -13,6 +13,8 @@
 //! a hash's memory each.
 
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use haste_encryption::encryption::aes::AesGcmEncryptor;
 use haste_fhir_model::{shared::generated::resources::ClientApplication, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -73,6 +75,14 @@ pub async fn hash(secret: String) -> Result<String, OperationOutcomeError> {
             "Failed to hash the client secret.".to_string(),
         )
     })
+}
+
+/// A new secret for a client: 256 random bits from the operating system, as
+/// unpadded URL-safe base64, which goes into a form body, a Basic header or a
+/// configuration file as it is.
+#[must_use]
+pub fn generate() -> String {
+    URL_SAFE_NO_PAD.encode(AesGcmEncryptor::generate_key().expose_bytes())
 }
 
 /// The time a secret set now is stored under, in microseconds since the Unix
@@ -168,6 +178,22 @@ mod tests {
             id: Some("c1".to_string()),
             secret: secret.map(Box::new),
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_generated_secret_is_long_plain_text_and_new_each_time() {
+        let (first, second) = (generate(), generate());
+
+        assert_ne!(first, second);
+        for secret in [first, second] {
+            // 32 bytes, as unpadded base64.
+            assert_eq!(secret.len(), 43);
+            assert!(
+                secret
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            );
         }
     }
 
