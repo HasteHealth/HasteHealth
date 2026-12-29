@@ -401,7 +401,7 @@ impl Rules<'_> {
         &self,
         rules: &[AccessPolicyV2Rule],
     ) -> Result<Vec<AccessPolicyV3Rule>, OperationOutcomeError> {
-        let half = |half| {
+        let translated = |half| {
             rules
                 .iter()
                 .enumerate()
@@ -410,11 +410,12 @@ impl Rules<'_> {
                 })
                 .collect::<Result<Vec<_>, _>>()
         };
-        let denies = half(Half::Denies)?;
-        let permits = half(Half::Permits)?;
+        let denies = translated(Half::Denies)?;
+        let permits = translated(Half::Permits)?;
 
-        // A rule holding none of its own is exact as what denies, or never denies and is
-        // exact as what permits: each is evaluated once.
+        // A rule holding none of its own needs one half only: what denies for it also
+        // permits exactly where it did, and one that never denies is what permits for
+        // it. So each is evaluated once.
         if rules.iter().all(|rule| rule.rule.is_none()) {
             return Ok(denies
                 .into_iter()
@@ -442,50 +443,72 @@ impl Rules<'_> {
         half: Half,
     ) -> Result<Option<AccessPolicyV3Rule>, OperationOutcomeError> {
         let target = self.target(rule, path)?;
-        let named = |type_| AccessPolicyV3Rule {
-            name: Some(rule.name.clone()),
-            description: rule.description.clone(),
-            ..decision(type_)
-        };
         let combine = rule
             .combineBehavior
             .as_ref()
             .filter(|combine| **combine != AccessPolicyv2CombineBehavior::null());
-        let nested = rule.rule.as_deref();
+        match combine {
+            None => self.conditioned(rule, path, half, target),
+            Some(combine) => self.combined(rule, combine, path, half, target),
+        }
+    }
 
-        let Some(combine) = combine else {
-            if nested.is_some() {
-                return Err(invalid(
-                    &format!("{path}.rule"),
-                    "a rule without combineBehavior cannot hold rules",
-                ));
-            }
-            let condition = rule.condition.as_ref().ok_or_else(|| {
-                invalid(
-                    &format!("{path}.condition"),
-                    "a rule without combineBehavior needs a condition",
-                )
-            })?;
-            let condition = self.fhirpath(&condition.expression, &format!("{path}.condition"))?;
-            let effect = effect(rule, path)?;
-            return Ok(if effect == half.type_() {
-                Some(self.gates(named(effect), target, Some(condition)))
-            } else if half == Half::Permits || condition.trim() == "true" {
-                // A deny rule never permits, and a permit rule whose condition is always
-                // true never denies.
-                None
-            } else {
-                // A permit rule denies where its target holds and its condition does not.
-                let permit = self.gates(decision(effect), None, Some(condition));
-                let unless_permitted = AccessPolicyV3Rule {
-                    combining: Some(Half::Permits.unless()),
-                    rule: Some(vec![permit]),
-                    ..named(Accesspolicyv3ruletype::permit())
-                };
-                Some(self.gates(unless_permitted, target, None))
-            });
+    /// [`Rules::rule`] for a rule without `combineBehavior`, which decides by its `effect`
+    /// where `target` and its condition hold.
+    fn conditioned(
+        &self,
+        rule: &AccessPolicyV2Rule,
+        path: &str,
+        half: Half,
+        target: Option<String>,
+    ) -> Result<Option<AccessPolicyV3Rule>, OperationOutcomeError> {
+        if rule.rule.is_some() {
+            return Err(invalid(
+                &format!("{path}.rule"),
+                "a rule without combineBehavior cannot hold rules",
+            ));
+        }
+        let condition = rule.condition.as_ref().ok_or_else(|| {
+            invalid(
+                &format!("{path}.condition"),
+                "a rule without combineBehavior needs a condition",
+            )
+        })?;
+        let condition = self.fhirpath(&condition.expression, &format!("{path}.condition"))?;
+        let effect = effect(rule, path)?;
+
+        if effect == half.type_() {
+            return Ok(Some(self.gates(
+                named(rule, effect),
+                target,
+                Some(condition),
+            )));
+        }
+        // A deny rule never permits, and a permit rule whose condition is always true
+        // never denies.
+        if half == Half::Permits || condition.trim() == "true" {
+            return Ok(None);
+        }
+        // A permit rule denies where its target holds and its condition does not.
+        let permit = self.gates(decision(effect), None, Some(condition));
+        let unless_permitted = AccessPolicyV3Rule {
+            combining: Some(Half::Permits.unless()),
+            rule: Some(vec![permit]),
+            ..named(rule, Accesspolicyv3ruletype::permit())
         };
+        Ok(Some(self.gates(unless_permitted, target, None)))
+    }
 
+    /// [`Rules::rule`] for a rule that decides by the rules it holds: `combine` is `any`
+    /// or `all-of`, and `target` gates it.
+    fn combined(
+        &self,
+        rule: &AccessPolicyV2Rule,
+        combine: &BoundCode<AccessPolicyv2CombineBehavior>,
+        path: &str,
+        half: Half,
+        target: Option<String>,
+    ) -> Result<Option<AccessPolicyV3Rule>, OperationOutcomeError> {
         if rule.condition.is_some() {
             return Err(invalid(
                 &format!("{path}.condition"),
@@ -503,7 +526,9 @@ impl Rules<'_> {
                 "the combineBehavior is not any or all-of",
             ));
         };
-        let children = nested
+        let children = rule
+            .rule
+            .as_deref()
             .unwrap_or_default()
             .iter()
             .enumerate()
@@ -512,7 +537,7 @@ impl Rules<'_> {
         let parent = |combining, children| AccessPolicyV3Rule {
             combining: Some(combining),
             rule: Some(children),
-            ..named(half.type_())
+            ..named(rule, half.type_())
         };
 
         let decided = if one {
@@ -520,8 +545,9 @@ impl Rules<'_> {
             (!children.is_empty()).then(|| parent(half.overrides(), children))
         } else if children.is_empty() {
             // V2's `all-of` with no rules permits, and its `any` with none denies.
-            Some(named(half.type_()))
+            Some(named(rule, half.type_()))
         } else {
+            // One that never decides `half` leaves the rule never deciding it.
             children
                 .into_iter()
                 .map(|child| child.map(|child| must(half, child)))
@@ -599,6 +625,18 @@ fn decision(type_: BoundCode<Accesspolicyv3ruletype>) -> AccessPolicyV3Rule {
         kind: Accesspolicyv3rulekind::decision(),
         type_,
         ..Default::default()
+    }
+}
+
+/// A decision rule of `type_` that keeps `rule`'s name and description.
+fn named(
+    rule: &AccessPolicyV2Rule,
+    type_: BoundCode<Accesspolicyv3ruletype>,
+) -> AccessPolicyV3Rule {
+    AccessPolicyV3Rule {
+        name: Some(rule.name.clone()),
+        description: rule.description.clone(),
+        ..decision(type_)
     }
 }
 
