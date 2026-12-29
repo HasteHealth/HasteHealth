@@ -16,19 +16,49 @@ use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 use haste_reflect::MetaValue;
 use std::sync::Arc;
 
+mod budget;
 mod compile;
 mod graph;
 mod slicing;
 mod validate;
 mod validators;
 
+/// What one validation of a value against a profile may cost.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValidationLimits {
+    /// The most the validation may cost. Cost is added for each value read against an
+    /// element, a type, a slice or an entry of a pattern, for each 64 bytes of text
+    /// compared and for each byte of an issue reported. One that would cost more is
+    /// refused as `too-costly`.
+    pub max_cost: u64,
+}
+
+impl Default for ValidationLimits {
+    fn default() -> Self {
+        Self {
+            max_cost: budget::MAX_COST,
+        }
+    }
+}
+
 pub struct FHIRProfileArguments<Resolver: CanonicalResolver> {
     resolver: Arc<Resolver>,
+    limits: ValidationLimits,
 }
 
 impl<Resolver: CanonicalResolver> FHIRProfileArguments<Resolver> {
     pub fn new(resolver: Arc<Resolver>) -> Self {
-        Self { resolver }
+        Self {
+            resolver,
+            limits: ValidationLimits::default(),
+        }
+    }
+
+    /// The arguments, with `limits` in place of the default ones.
+    #[must_use]
+    pub fn with_limits(mut self, limits: ValidationLimits) -> Self {
+        self.limits = limits;
+        self
     }
 }
 
@@ -39,6 +69,7 @@ pub struct FHIRProfileCTX<'a, Resolver: CanonicalResolver> {
     resolver: Arc<Resolver>,
     profile: Arc<Resource>,
     root: &'a dyn MetaValue,
+    limits: ValidationLimits,
 }
 
 impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
@@ -64,6 +95,7 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
             resolver,
             profile,
             root,
+            limits: ValidationLimits::default(),
         })
     }
 
@@ -76,6 +108,13 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
     #[must_use]
     pub fn once(mut self) -> Self {
         self.kept = false;
+        self
+    }
+
+    /// The context, with `limits` in place of the default ones.
+    #[must_use]
+    pub fn with_limits(mut self, limits: ValidationLimits) -> Self {
+        self.limits = limits;
         self
     }
 
@@ -99,8 +138,10 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
 /// # Errors
 ///
 /// Returns [`OperationOutcomeError`] if:
-/// - validating an element fails; or
-/// - the profile does not have a derivation of `constraint`.
+/// - validating an element fails;
+/// - the profile does not have a derivation of `constraint`; or
+/// - the value takes more work to validate against the profile than one validation may
+///   do (`too-costly`, 422).
 pub async fn validate_profile(
     ctx: Arc<FHIRProfileCTX<'_, impl CanonicalResolver>>,
 ) -> Result<Outcome, OperationOutcomeError> {
@@ -112,7 +153,7 @@ pub async fn validate_profile(
     }
     let graph = graph::graph_for(ctx.resolver.as_ref(), &ctx.profile, ctx.kept).await?;
     Ok(Outcome {
-        issue: validate::validate(&graph, ctx.root)?,
+        issue: validate::validate(&graph, ctx.root, ctx.limits.max_cost)?,
     })
 }
 
@@ -136,7 +177,7 @@ pub async fn validate_profile_by_url(
         return Ok(Outcome::default());
     };
 
-    let ctx = Arc::new(FHIRProfileCTX::new(args.resolver.clone(), profile, value)?);
+    let ctx = FHIRProfileCTX::new(args.resolver, profile, value)?.with_limits(args.limits);
 
-    validate_profile(ctx).await
+    validate_profile(Arc::new(ctx)).await
 }

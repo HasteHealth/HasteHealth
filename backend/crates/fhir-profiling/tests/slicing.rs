@@ -3,7 +3,7 @@ use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::shared::generated::resources::OperationOutcomeIssue;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
+use haste_fhir_profiling::{FHIRProfileArguments, ValidationLimits, validate_profile_by_url};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -483,4 +483,411 @@ async fn value_sets_that_include_each_other_are_read_once() {
     let reads = |url: &str| seen.iter().filter(|seen| *seen == url).count();
     assert!(reads(OUTER) <= 2, "{seen:?}");
     assert_eq!(reads(INNER), 1, "{seen:?}");
+}
+
+/// A Patient profile whose extensions are sliced by `url` into `slices` slices, none
+/// of which the extensions [`patient_with_extensions`] gives a Patient are in.
+fn sliced_by_url(url: &str, slices: usize) -> Value {
+    let mut elements = vec![
+        json!({"id": "Patient", "path": "Patient", "min": 0, "max": "*"}),
+        json!({"id": "Patient.extension", "path": "Patient.extension", "min": 0, "max": "*",
+               "type": [{"code": "Extension"}],
+               "slicing": {"discriminator": [{"type": "value", "path": "url"}], "rules": "open"}}),
+    ];
+    for slice in 0..slices {
+        elements.push(json!({"id": format!("Patient.extension:s{slice}"), "path": "Patient.extension",
+               "sliceName": format!("s{slice}"), "min": 0, "max": "1", "type": [{"code": "Extension"}]}));
+        elements.push(
+            json!({"id": format!("Patient.extension:s{slice}.url"), "path": "Patient.extension.url",
+               "min": 1, "max": "1", "type": [{"code": "uri"}], "fixedUri": format!("u{slice}")}),
+        );
+    }
+    structure_definition(url, "Patient", &Value::Array(elements))
+}
+
+fn patient_with_extensions(extensions: usize) -> Resource {
+    let extension = json!({"url": "x", "valueBoolean": true});
+    FHIRRelease::R4
+        .parse_any_type_value(
+            json!({"resourceType": "Patient", "extension": vec![extension; extensions]}),
+        )
+        .unwrap()
+}
+
+/// A Patient profile whose `maritalStatus` must hold `codings` codings, and a Patient
+/// holding them in the reverse order.
+fn patterned_codings(url: &str, codings: usize) -> (Value, Resource) {
+    let coding = |code: usize| json!({"code": code.to_string()});
+    let profile = structure_definition(
+        url,
+        "Patient",
+        &json!([
+            {"id": "Patient", "path": "Patient", "min": 0, "max": "*"},
+            {"id": "Patient.maritalStatus", "path": "Patient.maritalStatus", "min": 0, "max": "1",
+             "type": [{"code": "CodeableConcept"}],
+             "patternCodeableConcept": {"coding": (0..codings).map(coding).collect::<Vec<_>>()}}
+        ]),
+    );
+    let patient = FHIRRelease::R4
+        .parse_any_type_value(json!({
+            "resourceType": "Patient",
+            "maritalStatus": {"coding": (0..codings).rev().map(coding).collect::<Vec<_>>()}
+        }))
+        .unwrap();
+    (profile, patient)
+}
+
+/// The error of a validation that takes more work than one may do.
+async fn too_costly(resolver: Arc<Fixed>, url: &str, resource: &Resource) -> bool {
+    let started = std::time::Instant::now();
+    let result = validate_profile_by_url(FHIRProfileArguments::new(resolver), url, resource).await;
+    assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
+    result.is_err_and(|error| {
+        error.http_status() == 422
+            && error
+                .outcome()
+                .issue
+                .iter()
+                .all(|issue| issue.code.as_str() == Some("too-costly"))
+    })
+}
+
+/// Every value of a sliced element is tried on every slice it is not in, so the work is
+/// the product of two sizes: within a validation's budget it is done, and past it the
+/// validation is refused.
+#[tokio::test]
+async fn slices_times_values_past_a_validations_budget_are_too_costly() {
+    const URL: &str = "http://example.org/StructureDefinition/sliced-patient";
+    let resolver = Fixed::new([sliced_by_url(URL, 10_000)]);
+
+    let outcome = validate_profile_by_url(
+        FHIRProfileArguments::new(resolver.clone()),
+        URL,
+        &patient_with_extensions(100),
+    )
+    .await
+    .unwrap();
+    assert!(
+        outcome.issue.is_empty(),
+        "{:?}",
+        diagnostics(&outcome.issue)
+    );
+
+    assert!(too_costly(resolver, URL, &patient_with_extensions(10_000)).await);
+}
+
+/// Each entry of a pattern's list is looked for among the value's.
+#[tokio::test]
+async fn pattern_entries_times_values_past_a_validations_budget_are_too_costly() {
+    const URL: &str = "http://example.org/StructureDefinition/patterned-patient";
+    let (profile, patient) = patterned_codings(URL, 200);
+    let outcome = validate_profile_by_url(
+        FHIRProfileArguments::new(Fixed::new([profile])),
+        URL,
+        &patient,
+    )
+    .await
+    .unwrap();
+    assert!(
+        outcome.issue.is_empty(),
+        "{:?}",
+        diagnostics(&outcome.issue)
+    );
+
+    let (profile, patient) = patterned_codings(URL, 20_000);
+    assert!(too_costly(Fixed::new([profile]), URL, &patient).await);
+}
+
+/// An issue quotes the pattern its value does not match, so the issues of many values
+/// against a long pattern are many times the size of either.
+#[tokio::test]
+async fn issues_past_a_validations_budget_are_too_costly() {
+    const URL: &str = "http://example.org/StructureDefinition/named-patient";
+    let profile = |text: &str| {
+        structure_definition(
+            URL,
+            "Patient",
+            &json!([
+                {"id": "Patient", "path": "Patient", "min": 0, "max": "*"},
+                {"id": "Patient.name", "path": "Patient.name", "min": 0, "max": "*",
+                 "type": [{"code": "HumanName"}], "patternHumanName": {"text": text}}
+            ]),
+        )
+    };
+    let patient = |names: usize| -> Resource {
+        FHIRRelease::R4
+            .parse_any_type_value(
+                json!({"resourceType": "Patient", "name": vec![json!({"text": "other"}); names]}),
+            )
+            .unwrap()
+    };
+
+    let outcome = validate_profile_by_url(
+        FHIRProfileArguments::new(Fixed::new([profile("expected")])),
+        URL,
+        &patient(3),
+    )
+    .await
+    .unwrap();
+    assert_eq!(outcome.issue.len(), 3, "{:?}", diagnostics(&outcome.issue));
+
+    let long = "expected ".repeat(10_000);
+    assert!(too_costly(Fixed::new([profile(&long)]), URL, &patient(1_000)).await);
+}
+
+/// The issues of `resource` against the profile at `url`, at a cost of at most `max_cost`:
+/// `None` when that is too little.
+async fn within(
+    resolver: &Arc<impl CanonicalResolver>,
+    url: &str,
+    resource: &Resource,
+    max_cost: u64,
+) -> Option<Value> {
+    let arguments =
+        FHIRProfileArguments::new(resolver.clone()).with_limits(ValidationLimits { max_cost });
+    match validate_profile_by_url(arguments, url, resource).await {
+        Ok(outcome) => Some(serde_json::to_value(&outcome.issue).unwrap()),
+        Err(error) => {
+            let codes: Vec<_> = error
+                .outcome()
+                .issue
+                .iter()
+                .map(|issue| issue.code.as_str())
+                .collect();
+            assert_eq!(codes, [Some("too-costly")], "{error}");
+            assert_eq!(error.http_status(), 422);
+            None
+        }
+    }
+}
+
+/// Fails unless the validation is refused at every limit below the least that is enough
+/// and gives the same issues at every limit from there: a comparison cut short is never
+/// taken for its answer. Returns that limit.
+async fn refused_or_whole(
+    resolver: &Arc<impl CanonicalResolver>,
+    url: &str,
+    resource: &Resource,
+) -> u64 {
+    let whole = within(resolver, url, resource, u64::MAX).await.unwrap();
+    let mut needed = None;
+    for max_cost in 0..100_000 {
+        match (within(resolver, url, resource, max_cost).await, needed) {
+            (None, None) => {}
+            (Some(issues), _) => {
+                assert_eq!(issues, whole, "at a cost of {max_cost}");
+                needed.get_or_insert(max_cost);
+                if needed.is_some_and(|needed| max_cost > needed + 64) {
+                    break;
+                }
+            }
+            (None, Some(needed)) => panic!("a budget of {needed} was enough, {max_cost} is not"),
+        }
+    }
+    needed.expect("a cost under 100,000")
+}
+
+#[tokio::test]
+async fn a_validation_out_of_budget_is_refused_whatever_it_had_found() {
+    let us_core = Arc::new(UsCore);
+    let parsed =
+        |resource: Value| -> Resource { FHIRRelease::R4.parse_any_type_value(resource).unwrap() };
+    // No issue, a slice left empty, a slice over its maximum, and slices whose
+    // discriminator is in a profile of its own.
+    for categories in [
+        &["laboratory", "vital-signs", "imaging"][..],
+        &["laboratory"],
+        &["vital-signs", "laboratory", "vital-signs"],
+    ] {
+        let observation = parsed(vital_signs_observation(categories));
+        assert!(refused_or_whole(&us_core, VITAL_SIGNS, &observation).await > 50);
+    }
+    let patient = parsed(us_core_patient(&[
+        race_extension("Asian"),
+        json!({"url": "http://example.org/other", "valueString": "other"}),
+        race_extension("White"),
+    ]));
+    assert!(refused_or_whole(&us_core, US_CORE_PATIENT, &patient).await > 50);
+
+    // A pattern and a fixed value that some values match and some do not, each
+    // reported with the text it expected.
+    const URL: &str = "http://example.org/StructureDefinition/patterned";
+    let patterned = Fixed::new([structure_definition(
+        URL,
+        "Patient",
+        &json!([
+            {"id": "Patient", "path": "Patient", "min": 0, "max": "*"},
+            {"id": "Patient.name", "path": "Patient.name", "min": 0, "max": "*",
+             "type": [{"code": "HumanName"}],
+             "patternHumanName": {"given": ["Ann", "Bea"], "family": "Smith"}},
+            {"id": "Patient.gender", "path": "Patient.gender", "min": 0, "max": "1",
+             "type": [{"code": "code"}], "fixedCode": "female"},
+            {"id": "Patient.maritalStatus", "path": "Patient.maritalStatus", "min": 0, "max": "1",
+             "type": [{"code": "CodeableConcept"}],
+             "patternCodeableConcept": {"coding": [{"code": "M"}, {"system": "urn:s", "code": "S"}]}}
+        ]),
+    )]);
+    let patient = parsed(json!({
+        "resourceType": "Patient",
+        "gender": "male",
+        "name": [
+            {"family": "Smith", "given": ["Bea", "Cy", "Ann"]},
+            {"family": "Smith", "given": ["Ann"]},
+            {"family": "Jones", "given": ["Ann", "Bea"]}
+        ],
+        "maritalStatus": {"coding": [{"system": "urn:s", "code": "S"}, {"code": "U"}, {"code": "M"}]}
+    }));
+    let whole = within(&patterned, URL, &patient, u64::MAX).await.unwrap();
+    assert_eq!(whole.as_array().unwrap().len(), 3, "{whole}");
+    assert!(refused_or_whole(&patterned, URL, &patient).await > 50);
+}
+
+/// A Patient profile whose names are sliced by themselves, one slice for each of `fixed`,
+/// and a Patient with `names`.
+fn names_sliced_by_value(url: &str, fixed: &[Value], names: &[Value]) -> (Arc<Fixed>, Resource) {
+    let mut elements = vec![
+        json!({"id": "Patient", "path": "Patient", "min": 0, "max": "*"}),
+        json!({"id": "Patient.name", "path": "Patient.name", "min": 0, "max": "*",
+               "type": [{"code": "HumanName"}],
+               "slicing": {"discriminator": [{"type": "value", "path": "$this"}], "rules": "open"}}),
+    ];
+    for (slice, fixed) in fixed.iter().enumerate() {
+        elements.push(
+            json!({"id": format!("Patient.name:s{slice}"), "path": "Patient.name",
+               "sliceName": format!("s{slice}"), "min": 0, "max": "*",
+               "type": [{"code": "HumanName"}], "fixedHumanName": fixed}),
+        );
+    }
+    let patient = FHIRRelease::R4
+        .parse_any_type_value(json!({"resourceType": "Patient", "name": names}))
+        .unwrap();
+    (
+        Fixed::new([structure_definition(
+            url,
+            "Patient",
+            &Value::Array(elements),
+        )]),
+        patient,
+    )
+}
+
+/// What a comparison reads has a cost, where it reads much to answer little: the
+/// lengths of two lists, and text that is the same for long.
+#[tokio::test]
+async fn what_a_comparison_reads_has_a_cost() {
+    const URL: &str = "http://example.org/StructureDefinition/named";
+    let given = |count: usize| json!({"given": vec!["a"; count]});
+    let text = |last: char| json!({"text": format!("{}{last}", "a".repeat(64_000))});
+
+    for (fixed, names) in [
+        // Lists of different lengths differ once both are counted.
+        (vec![given(400); 5], vec![given(399); 20]),
+        // Texts as long that differ at their end.
+        (vec![text('b'); 5], vec![text('c'); 20]),
+    ] {
+        let (resolver, patient) = names_sliced_by_value(URL, &fixed, &names);
+        let whole = within(&resolver, URL, &patient, u64::MAX).await.unwrap();
+        assert_eq!(whole, json!([]));
+        // A hundred comparisons, of 800 list entries or text costing 1,000 each.
+        assert_eq!(within(&resolver, URL, &patient, 20_000).await, None);
+        assert_eq!(
+            within(&resolver, URL, &patient, 1_000_000).await,
+            Some(whole)
+        );
+    }
+
+    // A pattern reads its text as a fixed value does.
+    const PATTERNED: &str = "http://example.org/StructureDefinition/patterned-names";
+    let long = "a".repeat(64_000);
+    let resolver = Fixed::new([structure_definition(
+        PATTERNED,
+        "Patient",
+        &json!([
+            {"id": "Patient", "path": "Patient", "min": 0, "max": "*"},
+            {"id": "Patient.name", "path": "Patient.name", "min": 0, "max": "*",
+             "type": [{"code": "HumanName"}], "patternHumanName": {"text": format!("{long}b")}}
+        ]),
+    )]);
+    let patient: Resource = FHIRRelease::R4
+        .parse_any_type_value(
+            json!({"resourceType": "Patient", "name": vec![json!({"text": format!("{long}b")}); 100]}),
+        )
+        .unwrap();
+    assert_eq!(within(&resolver, PATTERNED, &patient, 20_000).await, None);
+    assert_eq!(
+        within(&resolver, PATTERNED, &patient, 1_000_000).await,
+        Some(json!([]))
+    );
+}
+
+/// What is passed over on the way to an answer has a cost: the types of an element
+/// before the one a value has, and the values a discriminator's path goes through.
+#[tokio::test]
+async fn what_is_passed_over_has_a_cost() {
+    // A hundred names, each of the last of 301 types.
+    const TYPED: &str = "http://example.org/StructureDefinition/typed";
+    let mut types = vec![json!({"code": "string"}); 300];
+    types.push(json!({"code": "HumanName"}));
+    let resolver = Fixed::new([structure_definition(
+        TYPED,
+        "Patient",
+        &json!([
+            {"id": "Patient", "path": "Patient", "min": 0, "max": "*"},
+            {"id": "Patient.name", "path": "Patient.name", "min": 0, "max": "*", "type": types}
+        ]),
+    )]);
+    let patient: Resource = FHIRRelease::R4
+        .parse_any_type_value(
+            json!({"resourceType": "Patient", "name": vec![json!({"family": "Smith"}); 100]}),
+        )
+        .unwrap();
+    assert_eq!(within(&resolver, TYPED, &patient, 10_000).await, None);
+    assert_eq!(
+        within(&resolver, TYPED, &patient, 1_000_000).await,
+        Some(json!([]))
+    );
+
+    // Five slices tried on twenty categories of two hundred codings each, none with the
+    // code the slices are told apart by.
+    const SLICED: &str = "http://example.org/StructureDefinition/categorised";
+    let mut elements = vec![
+        json!({"id": "Observation", "path": "Observation", "min": 0, "max": "*"}),
+        json!({"id": "Observation.category", "path": "Observation.category", "min": 0, "max": "*",
+               "type": [{"code": "CodeableConcept"}],
+               "slicing": {"discriminator": [{"type": "value", "path": "coding.code"}], "rules": "open"}}),
+    ];
+    for slice in 0..5 {
+        let id = format!("Observation.category:s{slice}");
+        elements.push(
+            json!({"id": id, "path": "Observation.category", "sliceName": format!("s{slice}"),
+               "min": 0, "max": "*", "type": [{"code": "CodeableConcept"}]}),
+        );
+        elements.push(
+            json!({"id": format!("{id}.coding"), "path": "Observation.category.coding",
+               "min": 0, "max": "*", "type": [{"code": "Coding"}]}),
+        );
+        elements.push(
+            json!({"id": format!("{id}.coding.code"), "path": "Observation.category.coding.code",
+               "min": 0, "max": "1", "type": [{"code": "code"}], "fixedCode": format!("c{slice}")}),
+        );
+    }
+    let resolver = Fixed::new([structure_definition(
+        SLICED,
+        "Observation",
+        &Value::Array(elements),
+    )]);
+    let category = json!({"coding": vec![json!({"display": "other"}); 200]});
+    let observation: Resource = FHIRRelease::R4
+        .parse_any_type_value(json!({
+            "resourceType": "Observation",
+            "status": "final",
+            "code": {"text": "x"},
+            "category": vec![category; 20]
+        }))
+        .unwrap();
+    assert_eq!(within(&resolver, SLICED, &observation, 10_000).await, None);
+    assert_eq!(
+        within(&resolver, SLICED, &observation, 1_000_000).await,
+        Some(json!([]))
+    );
 }

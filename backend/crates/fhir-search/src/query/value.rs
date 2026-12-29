@@ -93,19 +93,28 @@ pub enum UriValues<'a> {
     Below(Cow<'a, [String]>),
 }
 
+/// The most stored URIs one `:above` value matches. A backend copies each of
+/// them, and each is as long as the value up to one of its `/`.
+pub const MAX_URI_ANCESTORS: usize = 32;
+
+/// [`uri_ancestors`], one at a time.
+fn ancestors(uri: &str) -> impl Iterator<Item = &str> {
+    // A `urn:` has no hierarchy: none of its `/` is read.
+    let hierarchy = if uri.starts_with("urn:") { "" } else { uri };
+    let prefixes = hierarchy.match_indices('/').filter_map(move |(i, _)| {
+        // Skip the empty segments of `scheme://`.
+        let prefix = &uri[..i];
+        (!prefix.is_empty() && !prefix.ends_with([':', '/'])).then_some(prefix)
+    });
+    std::iter::once(uri).chain(prefixes)
+}
+
 /// The stored URIs `:above` matches: `uri` itself and each `/`-delimited
-/// prefix of it. OIDs and other `urn:` URIs have no hierarchy.
+/// prefix of it, at most [`MAX_URI_ANCESTORS`] of a value that parsed. OIDs
+/// and other `urn:` URIs have no hierarchy.
 #[must_use]
 pub fn uri_ancestors(uri: &str) -> Vec<&str> {
-    let mut ancestors = vec![uri];
-    if !uri.starts_with("urn:") {
-        ancestors.extend(uri.match_indices('/').filter_map(|(i, _)| {
-            // Skip the empty segments of `scheme://`.
-            let prefix = &uri[..i];
-            (!prefix.is_empty() && !prefix.ends_with([':', '/'])).then_some(prefix)
-        }));
-    }
-    ancestors
+    ancestors(uri).collect()
 }
 
 /// A reference parameter's values, by modifier.
@@ -400,7 +409,16 @@ impl<'a> UriValues<'a> {
     fn parse(modifier: Option<&str>, parameter: &'a Parameter) -> Result<Self, QueryBuildError> {
         Ok(match modifier {
             None => UriValues::Uris(parameter.values()),
-            Some("above") => UriValues::Above(parameter.values()),
+            Some("above") => {
+                let values = parameter.values();
+                if values
+                    .iter()
+                    .any(|value| ancestors(value).nth(MAX_URI_ANCESTORS).is_some())
+                {
+                    return Err(QueryBuildError::TooManyUriSegments(MAX_URI_ANCESTORS));
+                }
+                UriValues::Above(values)
+            }
             Some("below") => UriValues::Below(parameter.values()),
             Some(other) => return Err(invalid_modifier(other)),
         })
@@ -658,6 +676,33 @@ mod tests {
     }
 
     use super::*;
+
+    /// `http://a.org` followed by `segments - 1` more segments.
+    fn uri_of(segments: usize) -> String {
+        format!("http://a.org{}", "/s".repeat(segments - 1))
+    }
+
+    #[test]
+    fn an_above_value_has_at_most_max_uri_ancestors_segments() {
+        let uri = SearchParamType::uri();
+        let (most, one_more) = (uri_of(MAX_URI_ANCESTORS), uri_of(MAX_URI_ANCESTORS + 1));
+        assert_eq!(uri_ancestors(&most).len(), MAX_URI_ANCESTORS);
+
+        assert!(matches!(
+            parse(&uri, "above", &["http://a.org/fhir/V/1", &most]),
+            Ok(Values::Uri(UriValues::Above(_)))
+        ));
+        assert!(matches!(
+            parse(&uri, "above", &["http://a.org/fhir/V/1", &one_more]),
+            Err(QueryBuildError::TooManyUriSegments(MAX_URI_ANCESTORS))
+        ));
+
+        // Only `:above` reads a value's segments, and a `urn:` has none.
+        let urn = format!("urn:x:{}", "s/".repeat(MAX_URI_ANCESTORS + 1));
+        assert!(parse(&uri, "above", &[&urn]).is_ok());
+        assert!(parse(&uri, "below", &[&one_more]).is_ok());
+        assert!(parse(&uri, "", &[&one_more]).is_ok());
+    }
 
     fn parse(
         type_: &BoundCode<SearchParamType>,
