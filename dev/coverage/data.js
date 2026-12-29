@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798565296690,
+  "lastUpdate": 1798570696255,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6180,6 +6180,36 @@ window.BENCHMARK_DATA = {
             "value": 58.5,
             "unit": "%",
             "extra": "53297 of 91181 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "659d76ca80d52af0617092592240e56c6fcaf3dc",
+          "message": "Profiling budgets (#1818)",
+          "timestamp": "2026-12-29T12:42:36-06:00",
+          "tree_id": "b6452ff7095ff23f9c4db9b1f78390aae38cebc9",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/659d76ca80d52af0617092592240e56c6fcaf3dc"
+        },
+        "date": 1798570695414,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.5,
+            "unit": "%",
+            "extra": "53448 of 91314 lines"
           }
         ]
       }
