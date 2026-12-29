@@ -7,6 +7,7 @@ import Heading from "@theme/Heading";
 
 import DataFlowDiagram from "@site/src/components/DataFlowDiagram";
 import AgentSession from "@site/src/components/home/AgentSession";
+import ClosingRibbon from "@site/src/components/home/ClosingRibbon";
 import ConformanceGrid from "@site/src/components/home/ConformanceGrid";
 import HeroRibbon from "@site/src/components/home/HeroRibbon";
 import ProductGrid from "@site/src/components/home/ProductGrid";
@@ -623,9 +624,10 @@ function FinalCta() {
     <section className="pb-20 pt-8 md:pb-28 md:pt-10">
       <Container>
         <div
-          className="rounded-3xl border border-slate-200 bg-white px-6 py-14 text-center sm:px-10 md:py-20"
+          className="relative isolate overflow-hidden rounded-3xl border border-slate-200 bg-white px-6 py-14 text-center sm:px-10 md:py-20"
           data-reveal=""
         >
+          <ClosingRibbon />
           <Heading
             as="h2"
             className="mx-auto max-w-[44rem] text-[2rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink-950 text-balance md:text-[2.75rem]"
