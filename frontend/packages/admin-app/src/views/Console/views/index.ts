@@ -7,6 +7,7 @@
  */
 import "./AccessPolicyV2";
 import "./AccessPolicyV3";
+import "./ClientApplication";
 import "./CodeSystem";
 import "./OperationDefinition";
 import "./StructureDefinition";

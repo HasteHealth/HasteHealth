@@ -345,6 +345,7 @@ export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
           readOnly,
           saved: true,
           onChange: setDraft,
+          onStored: setSaved,
           ...host,
         },
         generic,

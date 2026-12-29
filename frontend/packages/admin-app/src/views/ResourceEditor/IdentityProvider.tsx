@@ -14,6 +14,12 @@ import ResourceEditorComponent, {
 } from "../../components/ResourceEditor";
 import { getClient } from "../../db/client";
 import { getFHIRVersion, operations } from "../../db/fhirVersion";
+import {
+  ReplaceSecret,
+  SecretSection,
+  SecretSetOn,
+} from "../../components/SecretPanel";
+import { secretSetAt } from "../../components/secretSetAt";
 
 interface IdentityProviderEditorProps extends AdditionalContent {
   resource: IdentityProvider | undefined;
@@ -84,6 +90,60 @@ function RegistrationInformation({ id }: Readonly<{ id: id }>) {
   );
 }
 
+function ClientSecret({
+  id,
+  resource,
+  onChange,
+}: Readonly<
+  Pick<IdentityProviderEditorProps, "id" | "resource" | "onChange">
+>) {
+  const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
+  const stored = resource?.oidc?.client?._secret;
+
+  /** Sets the secret alone, by a patch: edits not yet saved stay unsaved. */
+  const replace = async (secret: string) => {
+    const saved = (await client.patch({}, fhirVersion, "IdentityProvider", id, [
+      { op: "add", path: "/oidc/client/secret", value: secret },
+    ])) as IdentityProvider;
+    onChange((editing) => {
+      const provider = editing as IdentityProvider | undefined;
+      return provider?.oidc?.client
+        ? {
+            ...provider,
+            oidc: {
+              ...provider.oidc,
+              client: {
+                ...provider.oidc.client,
+                secret: undefined,
+                _secret: saved.oidc?.client?._secret,
+              },
+            },
+          }
+        : editing;
+    });
+  };
+
+  return (
+    <SecretSection
+      title="Client secret"
+      description="The secret this server signs in to the identity provider with. It is stored encrypted and is never shown: a new one can only replace it."
+    >
+      <SecretSetOn element={stored} />
+      {id === "new" || !resource?.oidc?.client ? (
+        <p className="text-sm text-ink-muted">
+          Save the identity provider with its client ID to set the secret here.
+        </p>
+      ) : (
+        <ReplaceSecret
+          isSet={secretSetAt(stored) !== undefined}
+          replace={replace}
+        />
+      )}
+    </SecretSection>
+  );
+}
+
 export default function IdentityProviderView({
   id,
   resourceType,
@@ -105,6 +165,13 @@ export default function IdentityProviderView({
           id: "endpoints",
           title: "Registration Information",
           content: <RegistrationInformation id={id} />,
+        },
+        {
+          id: "secret",
+          title: "Secret",
+          content: (
+            <ClientSecret id={id} resource={resource} onChange={onChange} />
+          ),
         },
       ]}
     />
