@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798532591662,
+  "lastUpdate": 1798565296690,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6150,6 +6150,36 @@ window.BENCHMARK_DATA = {
             "value": 58.4,
             "unit": "%",
             "extra": "53295 of 91181 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e0460105301a947e2cbd75caf835be79ad899459",
+          "message": "Sonar fix and MCP conf alt (#1817)",
+          "timestamp": "2026-12-29T11:14:47-06:00",
+          "tree_id": "7857f2ba11b38f475365074caf781d18243169d2",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/e0460105301a947e2cbd75caf835be79ad899459"
+        },
+        "date": 1798565295060,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.5,
+            "unit": "%",
+            "extra": "53297 of 91181 lines"
           }
         ]
       }
