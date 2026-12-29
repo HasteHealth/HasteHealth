@@ -551,7 +551,7 @@ pub async fn federated_callback<
     )
     .await?;
 
-    let idp_session_info = get_idp_session_info(&session, &identity_provider).await?;
+    let idp_session_info = get_idp_session_info(&session, &tenant, &identity_provider).await?;
 
     let client_id = identity_provider
         .oidc
