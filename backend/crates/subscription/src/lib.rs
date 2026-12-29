@@ -2,8 +2,9 @@
 //!
 //! Everything a tier permits lives in the [`TIERS`] table below: the request
 //! budget the rate limiter enforces, the resource caps the tenant tier limits
-//! middleware enforces, whether a tenant may set its own name and logo, and the
-//! commercial facts (price, SLA, support response) the pricing page publishes.
+//! middleware enforces, what its package installs may take, whether a tenant
+//! may set its own name and logo, and the commercial facts (price, SLA,
+//! support response) the pricing page publishes.
 //!
 //! Nothing else in the workspace should hardcode a per-tier number. The server's
 //! `subscription_limits` modules read this table, and
@@ -116,6 +117,35 @@ impl RequestBudget {
     }
 }
 
+/// What a tier's package installs (`ImplementationGuide/$install`) may take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallBudget {
+    /// A tenant starts one install every `interval_seconds`, of at most
+    /// `max_packages` packages, dependencies included, that unpack to at most
+    /// `max_bytes` together. The server's own limits on an install apply as
+    /// well, and metered installs run apart from the rest, so they never hold a
+    /// place an unmetered install could use.
+    Metered {
+        interval_seconds: u64,
+        max_packages: usize,
+        max_bytes: u64,
+    },
+    /// Only the server's own limits on an install apply.
+    Unmetered,
+}
+
+/// The packages an install of US Core 8.0.0 fetches, the ones it depends on
+/// included. A metered tier's budget is at least this and
+/// [`US_CORE_INSTALL_BYTES`], so the guide an evaluation starts with installs
+/// in one request. Of US Core 6.1.0 to 8.0.0, CARIN Blue Button 2.2.0, IPS
+/// 2.0.0, mCODE 4.0.0 and AU Core 1.0.0, the most any takes is 8 packages and
+/// 82 MiB.
+pub const US_CORE_INSTALL_PACKAGES: usize = 5;
+
+/// What those packages unpack to together: 76 MiB.
+pub const US_CORE_INSTALL_BYTES: u64 = 76 * 1024 * 1024;
+
 /// Everything one subscription tier allows, and how it is sold.
 #[derive(Clone, Debug, Serialize)]
 pub struct TierLimits {
@@ -139,6 +169,8 @@ pub struct TierLimits {
     pub subscriptions: ResourceLimit,
     /// External identity providers the tenant may configure.
     pub identity_providers: ResourceLimit,
+    /// What the tenant's package installs may take.
+    pub package_installs: InstallBudget,
     /// Whether the tenant may set its own display name and logo.
     pub tenant_customization: bool,
 
@@ -185,6 +217,15 @@ pub const TIERS: &[TierLimits] = &[
         operation_definitions: ResourceLimit::Count(0),
         subscriptions: ResourceLimit::Count(0),
         identity_providers: ResourceLimit::Count(0),
+        // Room for any one of the guides named at `US_CORE_INSTALL_PACKAGES`
+        // with what it depends on, in half the bytes the server allows an
+        // install by default. An install holds about four times what it
+        // unpacks while it runs.
+        package_installs: InstallBudget::Metered {
+            interval_seconds: 120,
+            max_packages: 10,
+            max_bytes: 100 * 1024 * 1024,
+        },
         tenant_customization: false,
 
         display_name: "Developer",
@@ -207,6 +248,7 @@ pub const TIERS: &[TierLimits] = &[
         operation_definitions: ResourceLimit::Unlimited,
         subscriptions: ResourceLimit::Unlimited,
         identity_providers: ResourceLimit::Unlimited,
+        package_installs: InstallBudget::Unmetered,
         tenant_customization: true,
 
         display_name: "Production",
@@ -229,6 +271,7 @@ pub const TIERS: &[TierLimits] = &[
         operation_definitions: ResourceLimit::Unlimited,
         subscriptions: ResourceLimit::Unlimited,
         identity_providers: ResourceLimit::Unlimited,
+        package_installs: InstallBudget::Unmetered,
         tenant_customization: true,
 
         display_name: "Scale",
@@ -252,6 +295,7 @@ pub const TIERS: &[TierLimits] = &[
         operation_definitions: ResourceLimit::Unlimited,
         subscriptions: ResourceLimit::Unlimited,
         identity_providers: ResourceLimit::Unlimited,
+        package_installs: InstallBudget::Unmetered,
         tenant_customization: true,
 
         display_name: "Self-Hosted",
@@ -343,6 +387,24 @@ mod tests {
         assert!(!free.tenant_customization);
     }
 
+    /// The tier anyone can sign up to takes its installs in turn and in a
+    /// budget, and that budget still installs US Core.
+    #[test]
+    fn free_tier_installs_us_core_within_its_budget() {
+        let InstallBudget::Metered {
+            interval_seconds,
+            max_packages,
+            max_bytes,
+        } = limits_for(&SubscriptionTier::Free).package_installs
+        else {
+            panic!("Developer installs are not metered");
+        };
+
+        assert!(interval_seconds > 0);
+        assert!(max_packages >= US_CORE_INSTALL_PACKAGES);
+        assert!(max_bytes >= US_CORE_INSTALL_BYTES);
+    }
+
     /// A paid tier must not be more restrictive than the free one, in either
     /// budget or resource caps.
     #[test]
@@ -371,6 +433,12 @@ mod tests {
             assert!(
                 paid.tenant_customization,
                 "{} cannot customize its tenant",
+                paid.display_name
+            );
+            assert_eq!(
+                paid.package_installs,
+                InstallBudget::Unmetered,
+                "{} meters its package installs",
                 paid.display_name
             );
         }

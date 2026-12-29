@@ -32,6 +32,13 @@
       "identity_providers": {
         "count": 0
       },
+      "package_installs": {
+        "metered": {
+          "interval_seconds": 120,
+          "max_packages": 10,
+          "max_bytes": 104857600
+        }
+      },
       "tenant_customization": false,
       "display_name": "Developer",
       "price": "$0",
@@ -43,6 +50,7 @@
       "self_serve": true,
       "request_budget_label": "500,000 points / 15 minutes",
       "total_resources_label": "250,000",
+      "package_installs_label": "1 every 2 minutes, up to 10 packages and 100 MiB",
       "budget_examples": {
         "reads_per_window": 500000,
         "writes_per_window": 20000,
@@ -60,6 +68,7 @@
       "operation_definitions": "unlimited",
       "subscriptions": "unlimited",
       "identity_providers": "unlimited",
+      "package_installs": "unmetered",
       "tenant_customization": true,
       "display_name": "Production",
       "price": "$1,500",
@@ -71,6 +80,7 @@
       "self_serve": false,
       "request_budget_label": "10,000,000 points / 15 minutes",
       "total_resources_label": "Unlimited",
+      "package_installs_label": "Unmetered",
       "budget_examples": {
         "reads_per_window": 10000000,
         "writes_per_window": 400000,
@@ -88,6 +98,7 @@
       "operation_definitions": "unlimited",
       "subscriptions": "unlimited",
       "identity_providers": "unlimited",
+      "package_installs": "unmetered",
       "tenant_customization": true,
       "display_name": "Scale",
       "price": "From $6,000",
@@ -99,6 +110,7 @@
       "self_serve": false,
       "request_budget_label": "50,000,000 points / 15 minutes",
       "total_resources_label": "Unlimited",
+      "package_installs_label": "Unmetered",
       "budget_examples": {
         "reads_per_window": 50000000,
         "writes_per_window": 2000000,
@@ -114,6 +126,7 @@
       "operation_definitions": "unlimited",
       "subscriptions": "unlimited",
       "identity_providers": "unlimited",
+      "package_installs": "unmetered",
       "tenant_customization": true,
       "display_name": "Self-Hosted",
       "price": "Free",
@@ -125,6 +138,7 @@
       "self_serve": false,
       "request_budget_label": "Unmetered",
       "total_resources_label": "Unlimited",
+      "package_installs_label": "Unmetered",
       "budget_examples": {
         "reads_per_window": null,
         "writes_per_window": null,
