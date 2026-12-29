@@ -1,4 +1,6 @@
-use crate::config::{SecretProviderConfig, ServerConfig};
+use crate::config::{
+    AwsKmsKeyConfig, LocalKeyConfig, PlatformKey, SecretProviderConfig, ServerConfig,
+};
 use crate::document_storage;
 use crate::fhir_client::{
     CompiledPolicies, FHIRServerClient, ServerClientConfig, ServerPolicyCache,
@@ -6,7 +8,10 @@ use crate::fhir_client::{
 use crate::tenant_keys::TenantKeys;
 use crate::tenant_secrets::TenantSecrets;
 use haste_document_storage::DocumentStorage;
-use haste_encryption::{KeyWrapper, key_wrapper::local::LocalKeyWrapper};
+use haste_encryption::{
+    KeyWrapper,
+    key_wrapper::{aws_kms::AwsKmsKeyWrapper, local::LocalKeyWrapper},
+};
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
@@ -170,30 +175,40 @@ pub fn secret_provider(
 
 /// Encryption under each tenant's own key, the keys kept in `repo`.
 ///
-/// Tenant keys are wrapped by the key `security.aes_key` names. Without one
-/// the server runs, and whatever needs a tenant key fails. A key one of
-/// `security.retired_aes_keys` wrapped is still unwrapped.
+/// Tenant keys are wrapped by the platform key the settings name
+/// (`security.platform_key`).
+/// Without one the server runs, and whatever needs a tenant key fails. A key
+/// that a retired platform key wrapped is still unwrapped.
 #[must_use]
 pub fn tenant_keys<Repo: TenantKeyProvider + Send + Sync + 'static>(
     config: &ServerConfig,
     secret_provider: &Arc<dyn haste_encryption::SecretsProvider + Send + Sync>,
     repo: Arc<Repo>,
 ) -> Arc<TenantKeys<Repo>> {
-    let key_wrapper = config.security.aes_key.clone().map(|secret_name| {
-        Arc::new(LocalKeyWrapper::new(secret_provider.clone(), secret_name)) as Arc<dyn KeyWrapper>
-    });
-    let retired = config
-        .security
-        .retired_aes_keys
-        .iter()
-        .map(|secret_name| {
-            Arc::new(LocalKeyWrapper::new(
-                secret_provider.clone(),
-                secret_name.clone(),
-            )) as Arc<dyn KeyWrapper>
-        })
-        .collect();
-    Arc::new(TenantKeys::new(repo, key_wrapper).with_retired_wrappers(retired))
+    let wrapper = |platform_key: PlatformKey| -> Arc<dyn KeyWrapper> {
+        match platform_key {
+            PlatformKey::Local(LocalKeyConfig { name }) => {
+                Arc::new(LocalKeyWrapper::new(secret_provider.clone(), name))
+            }
+            // A tenant key is wrapped for its tenant: KMS gets the tenant's
+            // id as the encryption context `tenant`.
+            PlatformKey::AwsKms(AwsKmsKeyConfig { key_id }) => {
+                Arc::new(AwsKmsKeyWrapper::new(key_id, "tenant"))
+            }
+        }
+    };
+    let security = &config.security;
+
+    Arc::new(
+        TenantKeys::new(repo, security.platform_key.clone().map(wrapper)).with_retired_wrappers(
+            security
+                .retired_platform_keys
+                .iter()
+                .cloned()
+                .map(wrapper)
+                .collect(),
+        ),
+    )
 }
 
 /// The services of the HTTP server. Owns the search index's shape: this is the
