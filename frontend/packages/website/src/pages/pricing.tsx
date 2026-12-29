@@ -377,6 +377,10 @@ const comparisonRows: ComparisonRow[] = [
     value: (tier) => (isUnlimited(tier.identity_providers) ? "Yes" : "—"),
   },
   {
+    label: "Implementation guide installs",
+    value: (tier) => tier.package_installs_label,
+  },
+  {
     label: "Tenant name and logo",
     value: (tier) => (tier.tenant_customization ? "Yes" : "—"),
   },

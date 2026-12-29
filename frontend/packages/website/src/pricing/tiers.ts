@@ -23,6 +23,20 @@ export type ResourceLimit = { count: number } | "unlimited";
 /** A tier's request allowance for the rate limit window. */
 export type RequestBudget = { points: number } | "unmetered";
 
+/**
+ * What a tier's package installs may take: one each interval for a tenant,
+ * within a count of packages and of the bytes they unpack to.
+ */
+export type InstallBudget =
+  | {
+      metered: {
+        interval_seconds: number;
+        max_packages: number;
+        max_bytes: number;
+      };
+    }
+  | "unmetered";
+
 /** What one request of each kind costs against the budget. */
 export type OperationPoints = {
   read: number;
@@ -49,6 +63,7 @@ export type Tier = {
   operation_definitions: ResourceLimit;
   subscriptions: ResourceLimit;
   identity_providers: ResourceLimit;
+  package_installs: InstallBudget;
   tenant_customization: boolean;
 
   // How the tier is sold.
@@ -64,6 +79,7 @@ export type Tier = {
   // Rendered and derived by the exporter.
   request_budget_label: string;
   total_resources_label: string;
+  package_installs_label: string;
   budget_examples: BudgetExamples;
 };
 
