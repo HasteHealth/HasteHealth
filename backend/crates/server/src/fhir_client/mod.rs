@@ -5,6 +5,7 @@ use crate::{
         middleware::{Handler, Output, Pipeline},
         utilities::request_to_resource_type,
     },
+    tenant_keys::TenantKeys,
 };
 use derivative::Derivative;
 use haste_access_control::request_reflection::Channel;
@@ -57,6 +58,7 @@ use middleware::{
     patch_as_update::PatchAsUpdate,
     rate_limit::RateLimit,
     release_definitions::ReleaseDefinitions,
+    secret_elements::SecretElements,
     storage::Storage,
     tenant_tier_limits::TenantTierLimits,
     transaction::Transaction,
@@ -97,6 +99,16 @@ pub enum StorageError {
         diagnostic = "The resource's type '{arg0}' does not match the requested type '{arg1}'."
     )]
     TypeMismatch(String, String),
+}
+
+#[derive(OperationOutcomeError, Debug)]
+pub enum ClientConfigError {
+    /// A part every client needs was not given to the builder.
+    #[fatal(
+        code = "exception",
+        diagnostic = "A FHIR client was built without its '{arg0}'."
+    )]
+    Missing(&'static str),
 }
 
 #[derive(Derivative)]
@@ -325,6 +337,9 @@ pub struct ClientState<B: Backend> {
     policy_cache: Arc<ServerPolicyCache<B::Repo, B::Search>>,
     /// What the de-identification policies in use compile to, shared likewise.
     compiled_policies: Arc<CompiledPolicies>,
+    /// Encryption under each tenant's own key, shared likewise. It keeps the
+    /// repository it was built with, also inside a transaction.
+    tenant_keys: Arc<TenantKeys<B::Repo>>,
 }
 
 impl<B: Backend> ClientState<B> {
@@ -340,7 +355,28 @@ impl<B: Backend> ClientState<B> {
             binary_storage: self.binary_storage.clone(),
             policy_cache: self.policy_cache.clone(),
             compiled_policies: self.compiled_policies.clone(),
+            tenant_keys: self.tenant_keys.clone(),
         }
+    }
+}
+
+impl<B: Backend> ClientState<B> {
+    /// What a client like this one is built from: give it another `repo` for
+    /// a client that reads and writes through that one, and shares the rest.
+    pub(crate) fn client_config(
+        &self,
+    ) -> ServerClientConfigBuilder<B::Repo, B::Search, B::Terminology> {
+        ServerClientConfig::builder()
+            .repo(self.repo.clone())
+            .audit_repo(self.audit_repo.clone())
+            .search(self.search.clone())
+            .terminology(self.terminology.clone())
+            .config(self.config.clone())
+            .deno_pool(self.deno_pool.clone())
+            .binary_storage(self.binary_storage.clone())
+            .policy_cache(self.policy_cache.clone())
+            .compiled_policies(self.compiled_policies.clone())
+            .tenant_keys(self.tenant_keys.clone())
     }
 }
 
@@ -526,6 +562,7 @@ pub struct ServerClientConfig<
     pub binary_storage: Option<Arc<dyn DocumentStorage>>,
     pub policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
     pub compiled_policies: Arc<CompiledPolicies>,
+    pub tenant_keys: Arc<TenantKeys<Repo>>,
 }
 
 impl<
@@ -534,37 +571,140 @@ impl<
     Terminology: FHIRTerminology + Send + Sync + 'static,
 > ServerClientConfig<Repo, Search, Terminology>
 {
-    pub fn new(
-        repo: Arc<Repo>,
-        search: Arc<Search>,
-        terminology: Arc<Terminology>,
-        config: Arc<ServerConfig>,
-        deno_pool: Arc<DenoPool>,
-        policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
-        compiled_policies: Arc<CompiledPolicies>,
-    ) -> Self {
-        ServerClientConfig {
-            repo,
+    /// A builder with no part set.
+    #[must_use]
+    pub fn builder() -> ServerClientConfigBuilder<Repo, Search, Terminology> {
+        ServerClientConfigBuilder {
+            repo: None,
+            search: None,
+            terminology: None,
+            config: None,
+            deno_pool: None,
+            policy_cache: None,
+            compiled_policies: None,
+            tenant_keys: None,
             audit_repo: None,
-            search,
-            terminology,
-            config,
-            deno_pool,
             binary_storage: None,
-            policy_cache,
-            compiled_policies,
         }
     }
+}
 
-    pub fn with_audit_repo(mut self, audit_repo: Option<Arc<Repo>>) -> Self {
-        self.audit_repo = audit_repo;
+/// Builds a [`ServerClientConfig`] part by part. Every client needs each part
+/// but `audit_repo` and `binary_storage`: [`build`](Self::build) fails without
+/// one.
+pub struct ServerClientConfigBuilder<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+> {
+    repo: Option<Arc<Repo>>,
+    search: Option<Arc<Search>>,
+    terminology: Option<Arc<Terminology>>,
+    config: Option<Arc<ServerConfig>>,
+    deno_pool: Option<Arc<DenoPool>>,
+    policy_cache: Option<Arc<ServerPolicyCache<Repo, Search>>>,
+    compiled_policies: Option<Arc<CompiledPolicies>>,
+    tenant_keys: Option<Arc<TenantKeys<Repo>>>,
+    audit_repo: Option<Arc<Repo>>,
+    binary_storage: Option<Arc<dyn DocumentStorage>>,
+}
+
+/// A part every client needs, or the error that names the one not given.
+fn required<Part>(part: Option<Part>, name: &'static str) -> Result<Part, ClientConfigError> {
+    part.ok_or(ClientConfigError::Missing(name))
+}
+
+impl<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+> ServerClientConfigBuilder<Repo, Search, Terminology>
+{
+    /// What the client reads and writes through: the pool, or a transaction.
+    #[must_use]
+    pub fn repo(mut self, repo: Arc<Repo>) -> Self {
+        self.repo = Some(repo);
         self
     }
 
     #[must_use]
-    pub fn with_binary_storage(mut self, binary_storage: Option<Arc<dyn DocumentStorage>>) -> Self {
+    pub fn search(mut self, search: Arc<Search>) -> Self {
+        self.search = Some(search);
+        self
+    }
+
+    #[must_use]
+    pub fn terminology(mut self, terminology: Arc<Terminology>) -> Self {
+        self.terminology = Some(terminology);
+        self
+    }
+
+    #[must_use]
+    pub fn config(mut self, config: Arc<ServerConfig>) -> Self {
+        self.config = Some(config);
+        self
+    }
+
+    /// The server's pool, shared by every client derived from the first.
+    #[must_use]
+    pub fn deno_pool(mut self, deno_pool: Arc<DenoPool>) -> Self {
+        self.deno_pool = Some(deno_pool);
+        self
+    }
+
+    /// The server's access policy cache, shared likewise.
+    #[must_use]
+    pub fn policy_cache(mut self, policy_cache: Arc<ServerPolicyCache<Repo, Search>>) -> Self {
+        self.policy_cache = Some(policy_cache);
+        self
+    }
+
+    /// The server's compiled de-identification policies, shared likewise.
+    #[must_use]
+    pub fn compiled_policies(mut self, compiled_policies: Arc<CompiledPolicies>) -> Self {
+        self.compiled_policies = Some(compiled_policies);
+        self
+    }
+
+    /// The server's tenant keys, shared likewise.
+    #[must_use]
+    pub fn tenant_keys(mut self, tenant_keys: Arc<TenantKeys<Repo>>) -> Self {
+        self.tenant_keys = Some(tenant_keys);
+        self
+    }
+
+    /// Where audit events are written; `None`, the default, writes none.
+    #[must_use]
+    pub fn audit_repo(mut self, audit_repo: Option<Arc<Repo>>) -> Self {
+        self.audit_repo = audit_repo;
+        self
+    }
+
+    /// Document storage for large `Binary.data`; `None`, the default, is off.
+    #[must_use]
+    pub fn binary_storage(mut self, binary_storage: Option<Arc<dyn DocumentStorage>>) -> Self {
         self.binary_storage = binary_storage;
         self
+    }
+
+    /// # Errors
+    ///
+    /// Fails when a part every client needs was not given.
+    pub fn build(
+        self,
+    ) -> Result<ServerClientConfig<Repo, Search, Terminology>, OperationOutcomeError> {
+        Ok(ServerClientConfig {
+            repo: required(self.repo, "repo")?,
+            audit_repo: self.audit_repo,
+            search: required(self.search, "search")?,
+            terminology: required(self.terminology, "terminology")?,
+            config: required(self.config, "config")?,
+            deno_pool: required(self.deno_pool, "deno_pool")?,
+            binary_storage: self.binary_storage,
+            policy_cache: required(self.policy_cache, "policy_cache")?,
+            compiled_policies: required(self.compiled_policies, "compiled_policies")?,
+            tenant_keys: required(self.tenant_keys, "tenant_keys")?,
+        })
     }
 }
 
@@ -664,6 +804,7 @@ impl<
                 binary_storage: config.binary_storage,
                 policy_cache: config.policy_cache,
                 compiled_policies: config.compiled_policies,
+                tenant_keys: config.tenant_keys,
             },
             pipeline: Pipeline::new(
                 vec![
@@ -674,6 +815,10 @@ impl<
                     Box::new(SmartScopeAccess),
                     Box::new(AccessControl),
                     Box::new(Validation),
+                    // Last, so a response is masked before any layer above
+                    // sees it, and a write's secret is stored as it is
+                    // written: in every lane, and per entry of a bundle.
+                    Box::new(SecretElements),
                 ],
                 router,
             ),
@@ -1055,6 +1200,21 @@ impl<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_search::config::SearchEngineBackend;
+    use haste_fhir_terminology::client::FHIRCanonicalTerminology;
+    use haste_repository::pg::PGConnection;
+
+    /// A missing part is found when the client is built, not when a request
+    /// first needs it.
+    #[test]
+    fn a_config_without_a_part_every_client_needs_is_not_built() {
+        let built =
+            ServerClientConfig::<PGConnection, SearchEngineBackend, FHIRCanonicalTerminology>::builder()
+                .build();
+
+        let error = built.err().expect("built without a repository");
+        assert!(format!("{error:?}").contains("'repo'"), "{error:?}");
+    }
 
     fn read(resource_type: AnyResourceType) -> FHIRRequest {
         FHIRRequest::Read(FHIRReadRequest {

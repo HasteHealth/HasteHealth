@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AnyOf, IndexOutcome, IndexResource, SearchEngine, SearchOptions, SearchReturn,
     elastic_search::{
-        ElasticSearchEngine, create_es_client,
+        ElasticSearchEngine, IndexSettings, RefreshPolicy, create_es_client,
         search_parameter_resolver::{ElasticIndexSearch, ElasticSearchParameterResolver},
     },
     memory::SearchParametersIndex,
@@ -35,6 +35,18 @@ use crate::{
 pub enum SearchConfig {
     Elasticsearch(ElasticsearchConfig),
     Postgres(PostgresSearchConfig),
+}
+
+impl SearchConfig {
+    /// Which consumer's `feed_cursors` rows hold this backend's indexing
+    /// progress.
+    #[must_use]
+    pub const fn lock_kind(&self) -> SearchIndexBackend {
+        match self {
+            SearchConfig::Elasticsearch(_) => SearchIndexBackend::Elasticsearch,
+            SearchConfig::Postgres(_) => SearchIndexBackend::Postgres,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -57,6 +69,19 @@ pub struct ElasticsearchConfig {
     /// default: removed parameters are logged, never deleted.
     #[serde(default)]
     pub prune_removed_search_parameters: bool,
+    /// When a bulk request of the indexing worker answers: `none` as soon as
+    /// its documents are written, to be searchable at the index's next
+    /// refresh; `wait_until` once that refresh has made them searchable;
+    /// `immediate` after a refresh of its own. A project's cursor moves past
+    /// a resource when the request that wrote it has answered.
+    #[serde(default)]
+    pub refresh_policy: RefreshPolicy,
+    /// The index's `refresh_interval`, as Elasticsearch writes a time
+    /// (`200ms`, `1s`): how often it makes what was written searchable.
+    /// `migrate search` sets it. Unset, the index keeps the one it has,
+    /// which is Elasticsearch's own for an index never given one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_interval: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -74,6 +99,8 @@ impl Default for ElasticsearchConfig {
             ca_certificate: None,
             insecure_skip_tls_verify: false,
             prune_removed_search_parameters: false,
+            refresh_policy: RefreshPolicy::default(),
+            refresh_interval: None,
         }
     }
 }
@@ -257,7 +284,12 @@ pub async fn create_search_engine(
                 )),
                 Arc::new(FPEngine::new()),
                 client,
-                migrations && es_config.prune_removed_search_parameters,
+                IndexSettings {
+                    prune_removed_search_parameters: migrations
+                        && es_config.prune_removed_search_parameters,
+                    refresh_policy: es_config.refresh_policy,
+                    refresh_interval: es_config.refresh_interval.clone(),
+                },
             );
 
             Ok(Arc::new(SearchEngineBackend::Elasticsearch(engine)))

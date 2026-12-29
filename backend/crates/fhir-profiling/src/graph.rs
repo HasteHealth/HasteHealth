@@ -142,6 +142,14 @@ impl<T: Clone> ResourceCache<T> {
     }
 }
 
+#[cfg(test)]
+impl<T> ResourceCache<T> {
+    fn holds(&self, resource: &Arc<Resource>) -> bool {
+        let cache = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        cache.contains_key(&key(resource))
+    }
+}
+
 fn key(resource: &Arc<Resource>) -> usize {
     Arc::as_ptr(resource) as usize
 }
@@ -164,23 +172,33 @@ struct ValueSetEntry {
 static VALUE_SETS: LazyLock<ResourceCache<Arc<ValueSetEntry>>> = LazyLock::new(ResourceCache::new);
 static GRAPHS: LazyLock<ResourceCache<Arc<ProfileGraph>>> = LazyLock::new(ResourceCache::new);
 
+/// `resource` compiled, or why it cannot be.
+fn compile_resource(resource: &Resource) -> Compiled {
+    match resource.as_structure_definition() {
+        Some(sd) => compile(sd).map(Arc::new).map_err(|error| match error {
+            CompileError::NoRootElement => Link::NoRootElement,
+        }),
+        None => Err(Link::NotStructureDefinition),
+    }
+}
+
 /// The compiled form of `resource`, or why it has none.
 fn compiled(resource: &Arc<Resource>) -> Compiled {
     if let Some(compiled) = COMPILED.get(resource, always) {
         return compiled;
     }
-    let compiled = match resource.as_structure_definition() {
-        Some(sd) => compile(sd).map(Arc::new).map_err(|error| match error {
-            CompileError::NoRootElement => Link::NoRootElement,
-        }),
-        None => Err(Link::NotStructureDefinition),
-    };
+    let compiled = compile_resource(resource);
     COMPILED.insert(resource, compiled.clone(), always);
     compiled
 }
 
 /// The graph for `root`, from the cache when the resolver still serves every
 /// resource it was built from.
+///
+/// A root that is not `kept` is one no resolver serves (a draft, a resource
+/// read for this validation alone): it is never given again, so its compiled
+/// form and its graph are built for this validation and dropped with it. Kept,
+/// each would stay in the cache until the next sweep.
 ///
 /// # Errors
 ///
@@ -189,11 +207,17 @@ fn compiled(resource: &Arc<Resource>) -> Compiled {
 pub(crate) async fn graph_for(
     resolver: &impl CanonicalResolver,
     root: &Arc<Resource>,
+    kept: bool,
 ) -> Result<Arc<ProfileGraph>, OperationOutcomeError> {
+    if !kept {
+        return Ok(Arc::new(
+            assemble(resolver, root, compile_resource(root)).await?,
+        ));
+    }
     if let Some(graph) = GRAPHS.get(root, |graph| graph.is_current()) {
         return Ok(graph);
     }
-    let graph = Arc::new(assemble(resolver, root).await?);
+    let graph = Arc::new(assemble(resolver, root, compiled(root)).await?);
     GRAPHS.insert(root, graph.clone(), |graph| graph.is_current());
     Ok(graph)
 }
@@ -205,10 +229,11 @@ const MAX_GRAPH_CANONICALS: usize = 512;
 async fn assemble(
     resolver: &impl CanonicalResolver,
     root: &Arc<Resource>,
+    root_compiled: Compiled,
 ) -> Result<ProfileGraph, OperationOutcomeError> {
     let mut sources = vec![Arc::downgrade(root)];
     let mut profiles = vec![GraphProfile {
-        compiled: compiled(root).map_err(|link| link.error())?,
+        compiled: root_compiled.map_err(|link| link.error())?,
         links: Vec::new(),
         matchers: Vec::new(),
     }];
@@ -461,4 +486,58 @@ async fn binding_codes(
         None if slice_min == 0 => BindingCodes::Codes(Arc::new(ValueSetCodes::default())),
         None => BindingCodes::Unresolvable(url.to_string()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::FHIRRelease;
+    use serde_json::json;
+
+    /// A project with no profiles of its own.
+    struct Nothing;
+
+    impl CanonicalResolver for Nothing {
+        fn resolve(
+            &self,
+            _resource_type: AnyResourceType,
+            _canonical_url: &str,
+        ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send
+        {
+            std::future::ready(Ok(None))
+        }
+    }
+
+    fn profile() -> Arc<Resource> {
+        let profile = json!({
+            "resourceType": "StructureDefinition",
+            "url": "http://example.org/StructureDefinition/draft",
+            "name": "Draft",
+            "status": "draft",
+            "kind": "resource",
+            "abstract": false,
+            "type": "Patient",
+            "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+            "derivation": "constraint",
+            "snapshot": {
+                "element": [{"id": "Patient", "path": "Patient", "min": 0, "max": "*"}]
+            }
+        });
+        Arc::new(FHIRRelease::R4.parse_any_type_value(profile).unwrap())
+    }
+
+    #[tokio::test]
+    async fn a_profile_validated_once_leaves_nothing_cached() {
+        let served = profile();
+        graph_for(&Nothing, &served, true).await.unwrap();
+        assert!(COMPILED.holds(&served));
+        assert!(GRAPHS.holds(&served));
+
+        // A draft is in its own allocation every time it is given.
+        let draft = profile();
+        let graph = graph_for(&Nothing, &draft, false).await.unwrap();
+        assert_eq!(graph.profiles.len(), 1);
+        assert!(!COMPILED.holds(&draft));
+        assert!(!GRAPHS.holds(&draft));
+    }
 }

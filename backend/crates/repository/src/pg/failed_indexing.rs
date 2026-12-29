@@ -35,6 +35,10 @@ where
     Ok(entries)
 }
 
+/// The most failures one statement records: each binds six parameters, and
+/// Postgres takes 65,535 a statement.
+const FAILURES_A_STATEMENT: usize = u16::MAX as usize / 6;
+
 impl FailedIndexingProvider for PGConnection {
     async fn record_failures(
         &self,
@@ -49,33 +53,35 @@ impl FailedIndexingProvider for PGConnection {
                 let mut tx = tx.lock().await;
                 let conn = (&mut (*tx)).acquire().await.map_err(StoreError::from)?;
 
-                let mut query_builder: QueryBuilder<Postgres> = QueryBuilder::new(
-                    "INSERT INTO failed_search_indexing \
-                     (tenant, project, version_id, resource_type, fhir_method, error_message) ",
-                );
+                for failures in failures.chunks(FAILURES_A_STATEMENT) {
+                    let mut query_builder: QueryBuilder<Postgres> = QueryBuilder::new(
+                        "INSERT INTO failed_search_indexing \
+                         (tenant, project, version_id, resource_type, fhir_method, error_message) ",
+                    );
 
-                query_builder.push_values(failures, |mut b, failure| {
-                    b.push_bind(failure.tenant.as_ref())
-                        .push_bind(failure.project.as_ref())
-                        .push_bind(failure.version_id.as_ref())
-                        .push_bind(&failure.resource_type)
-                        .push_bind(failure.fhir_method.clone())
-                        .push_bind(&failure.error_message);
-                });
+                    query_builder.push_values(failures, |mut b, failure| {
+                        b.push_bind(failure.tenant.as_ref())
+                            .push_bind(failure.project.as_ref())
+                            .push_bind(failure.version_id.as_ref())
+                            .push_bind(&failure.resource_type)
+                            .push_bind(failure.fhir_method.clone())
+                            .push_bind(&failure.error_message);
+                    });
 
-                query_builder.push(
-                    r" ON CONFLICT (tenant, project, version_id) DO UPDATE SET
-                      attempt_count = failed_search_indexing.attempt_count + 1,
-                      last_failed_at = now(),
-                      error_message = EXCLUDED.error_message,
-                      resolved_at = NULL",
-                );
+                    query_builder.push(
+                        r" ON CONFLICT (tenant, project, version_id) DO UPDATE SET
+                          attempt_count = failed_search_indexing.attempt_count + 1,
+                          last_failed_at = now(),
+                          error_message = EXCLUDED.error_message,
+                          resolved_at = NULL",
+                    );
 
-                query_builder
-                    .build()
-                    .execute(conn)
-                    .await
-                    .map_err(StoreError::from)?;
+                    query_builder
+                        .build()
+                        .execute(&mut *conn)
+                        .await
+                        .map_err(StoreError::from)?;
+                }
 
                 Ok(())
             }

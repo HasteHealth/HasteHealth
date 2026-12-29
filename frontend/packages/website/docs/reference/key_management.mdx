@@ -1,0 +1,109 @@
+---
+sidebar_position: 4
+title: Key Management
+description: The keys a Haste Health server holds, what each one protects, who can use it, when to rotate it and what to do after a suspected leak.
+tags:
+    - security
+    - encryption
+    - key rotation
+    - deployment
+---
+
+# Key Management
+
+A Haste Health server stores two kinds of secret on behalf of a tenant, and neither is kept in a resource:
+
+- **Secrets the server must be able to read back**: the client secret it presents to an [identity provider](/docs/auth/authentication/federated_login), and the shared secret of a user's authenticator app (MFA). These are encrypted.
+- **Secrets the server only has to recognise**: the secret of a [`ClientApplication`](/docs/auth/authentication/client_registration#client-secrets), and user passwords. These are stored as Argon2id hashes. There is no key to manage for them, and nothing can turn a hash back into the secret.
+
+This page is about the keys behind the first kind.
+
+## The key hierarchy
+
+```mermaid
+flowchart TD
+    P["Platform key<br/>one per installation"]
+    T1["Tenant key<br/>tenant A, version 2 (active)"]
+    T0["Tenant key<br/>tenant A, version 1 (retired)"]
+    T2["Tenant key<br/>tenant B, version 1 (active)"]
+    S1["Tenant A's secrets<br/>identity provider client secrets, MFA secrets"]
+    S2["Tenant B's secrets"]
+    P -- wraps --> T1
+    P -- wraps --> T0
+    P -- wraps --> T2
+    T1 -- encrypts --> S1
+    T2 -- encrypts --> S2
+```
+
+| Key | What it is | Where it is kept | What it protects |
+| --- | --- | --- | --- |
+| **Platform key** | One per installation. Either a 256-bit key the server reads from its secret provider, or a key in AWS KMS that never leaves it; [`security.platform_key`](/docs/reference/configuration#securityplatform_key--the-platform-key-by-its-kind) says which. | Outside the database: in the secret provider, or in KMS. | Every tenant key. It encrypts ("wraps") them and nothing else. |
+| **Tenant key** | A 256-bit AES-GCM key per tenant, created the first time the tenant stores a secret. It has versions: one is active and encrypts, retired ones only decrypt. | In the repository database, wrapped by the platform key and bound to its tenant's id. Unwrapped only in a server's memory, for five minutes at a time. | That tenant's secrets. |
+| **A tenant's secret** | An identity provider's client secret, or an MFA secret. | In the repository database, encrypted under the tenant's active key and bound to its tenant, its kind and the resource or credential it belongs to. | — |
+
+Two consequences of the bindings: a wrapped tenant key copied to another tenant's row does not unwrap, and an encrypted secret copied to another tenant, or to another identity provider of the same tenant, does not decrypt.
+
+No key and no secret in this table is returned by any API. A read of an `IdentityProvider` or a `ClientApplication` shows only that a secret is set, and when.
+
+The keys that sign access tokens are separate: they are files in [`certification_dir`](/docs/reference/configuration#top-level) and are not part of this hierarchy.
+
+## Who can use each key
+
+| | Can use it | Cannot |
+| --- | --- | --- |
+| **Platform key, read from the secret provider** | The processes configured with it: the server, the worker and `haste-health admin` commands. And so anyone who can read that secret, or the environment of those processes. | Anyone with the database alone. |
+| **Platform key in AWS KMS** | The AWS roles given `kms:Encrypt` and `kms:Decrypt` on the key, which should be the role those processes run as and no other. Each use is recorded by AWS with the tenant's id. Nobody can export it. | Anyone with the database alone. An operator of the server who is not given that role. |
+| **Tenant key** | A server process, while it holds the key unwrapped (five minutes after it last needed to unwrap it). | The tenant's own administrators and users, and other tenants. Anyone with the database alone: there it is only ever wrapped. |
+| **A tenant's secret** | The server, when it signs a user in through the identity provider or checks an MFA code. | Every API caller, whatever their access policy. |
+
+What this means for a copy of the database (a backup, a replica, a leaked dump): without the platform key it holds wrapped keys, ciphertext and hashes. With the platform key it holds every tenant's secrets. Keep the platform key and the database, and their backups, in different places with different people able to read them. Keeping the platform key [in KMS](/docs/reference/configuration#keeping-the-platform-key-in-aws-kms) is the stronger form of that, and is optional.
+
+## When to rotate
+
+Nothing rotates on its own: the schedule is yours. A reasonable one:
+
+| What | How often | How |
+| --- | --- | --- |
+| **Tenant keys** | Every 90 days | Run `haste-health admin keys rotate --all --older-than-days 90` on a schedule, daily or weekly. It gives a new key to each tenant whose key has reached that age and moves the tenant's secrets to it. See [Rotating a tenant's key](/docs/reference/configuration#rotating-a-tenants-key). |
+| **Platform key, local** | Yearly, and whenever someone who could read it no longer should | Add a key under a new name, name it in `security.platform_key` with the old one listed in `security.retired_platform_keys`, then `haste-health admin keys rewrap`. No secret is touched. See [Changing the platform key](/docs/reference/configuration#changing-the-platform-key). |
+| **Platform key in AWS KMS** | Yearly | Turn on the KMS key's automatic rotation. The server needs no change. |
+| **Client application secrets** | When whoever holds one changes, and on your own policy | [`$rotate-secret`](/docs/auth/authentication/client_registration#having-the-server-generate-a-secret), or an update that sends a new `secret`. The date a secret was set is shown on the client. |
+| **Identity provider client secrets** | On the provider's schedule | Issue a new secret at the provider, then update the `IdentityProvider` with it. |
+
+`haste-health admin keys status` lists every tenant key version with the dates it was created and retired, the platform key that wraps it and the number of secrets under it, which is also how to check that a rotation finished.
+
+Rotation changes which key protects a secret. It does not change the secret: a client secret or an identity provider's secret is the same value before and after. And it does not reach copies made earlier: a backup taken before a rotation is still read with the keys of its day, which is why retired tenant key versions, and a replaced platform key for as long as such backups are kept, stay available.
+
+## After a suspected leak
+
+Start from what may have been seen.
+
+### A client application's secret
+
+Replace it: [`$rotate-secret`](/docs/auth/authentication/client_registration#having-the-server-generate-a-secret) on the client, or an update with a new `secret`. The old secret is refused at the token endpoint at once, and as Basic authentication on the FHIR API within five minutes. Access tokens already issued with it stay valid until they expire. If the client should stop altogether, delete it.
+
+### An identity provider's client secret
+
+Replace it at the identity provider first, which is what makes the leaked value useless, then update the `IdentityProvider` with the new one. Rotating keys here does nothing for a value that has already been read.
+
+### A copy of the database
+
+Without the platform key, the copy gives up no encrypted secret. Client application secrets and passwords are in it as hashes, which protect a long random secret well and a short or guessable one less well: replace client secrets that were chosen by a person, and consider a password reset. Review who could have had the platform key at the same time; if anyone, treat it as the next case.
+
+### The platform key
+
+Whoever has the platform key and a copy of the database can read every tenant's secrets in that copy.
+
+1. Change the platform key and rewrap: [Changing the platform key](/docs/reference/configuration#changing-the-platform-key). Then take the old key out of `security.retired_platform_keys` and remove it from the secret provider, so no current data depends on it.
+2. Rotate every tenant's key: `haste-health admin keys rotate --all`.
+3. If a copy of the database may also have been taken, the secrets themselves are exposed and new keys do not help: replace each identity provider's client secret at its provider, and have users remove their authenticator app and add it again on their MFA methods page.
+
+With the platform key in KMS the key itself cannot leak; what can leak is a credential allowed to use it. Revoke that credential, then read the key's `Decrypt` events in CloudTrail: each names the tenant in its encryption context, so the tenants whose keys were unwrapped by an unexpected caller are known. Continue from step 2 for those tenants.
+
+### A tenant key
+
+A tenant key can only have been read from a server's memory. Rotate that tenant's key (`haste-health admin keys rotate --tenant <id>`), and if a copy of the database may also have been taken, replace that tenant's secrets as in step 3 above.
+
+### Afterwards
+
+Run `haste-health admin keys status` and check that every tenant has a key version newer than the incident, that the retired versions hold no secrets, and that nothing is still wrapped by a platform key you replaced.

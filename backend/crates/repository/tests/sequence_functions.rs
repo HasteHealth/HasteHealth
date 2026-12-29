@@ -16,7 +16,10 @@ use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{
     fhir::FHIRRepository,
     pg::PGConnection,
-    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow, sequence_of},
+    sequence::{
+        ReadLimit, ResourcePollingValue, ResourceSequential, SLOTS, SequenceRow, UndecodedRow,
+        sequence_of,
+    },
     types::FHIRMethod,
 };
 use sqlx::PgPool;
@@ -482,6 +485,91 @@ async fn both_read_on_a_transaction(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
+/// A read of the sequence stops at whichever of its limits it meets first.
+/// A row is read while the rows before it are below the byte limit: the
+/// first row whatever its size, and the row that reaches the limit. The
+/// read says how many bytes it holds, and another project's rows count for
+/// nothing.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_read_stops_at_its_rows_or_its_bytes(pool: PgPool) -> sqlx::Result<()> {
+    projects(&pool).await?;
+    for n in 0..6 {
+        let (id, version) = (format!("o{n}"), format!("v{n}"));
+        write(
+            &pool,
+            "one",
+            FHIRMethod::Create,
+            "Organization",
+            &id,
+            &version,
+        )
+        .await?;
+        write(
+            &pool,
+            "two",
+            FHIRMethod::Create,
+            "Organization",
+            &id,
+            &version,
+        )
+        .await?;
+    }
+    let sizes: Vec<i32> = sqlx::query_scalar(
+        "SELECT pg_column_size(resource) FROM resources
+         WHERE tenant = $1 AND project = 'one' ORDER BY sequence",
+    )
+    .bind(TENANT)
+    .fetch_all(&pool)
+    .await?;
+    let sizes: Vec<u64> = sizes
+        .into_iter()
+        .map(i32::unsigned_abs)
+        .map(u64::from)
+        .collect();
+    let repo = PGConnection::pool(pool.clone());
+    let (tenant, project) = (tenant(), project("one"));
+    let read = async |most: ReadLimit| {
+        let chunk = repo
+            .get_sequence(&tenant, &project, None, 0, i64::MAX, most)
+            .await
+            .unwrap();
+        (versions(&chunk.rows).join(" "), chunk.bytes)
+    };
+
+    let all: u64 = sizes.iter().sum();
+    assert_eq!(
+        read(ReadLimit::rows(100)).await,
+        ("v0 v1 v2 v3 v4 v5".to_owned(), all)
+    );
+    assert_eq!(
+        read(ReadLimit::rows(2)).await,
+        ("v0 v1".to_owned(), sizes[0] + sizes[1])
+    );
+
+    // The first row alone, though it is larger than the limit.
+    let bytes = |bytes| ReadLimit { rows: 100, bytes };
+    assert_eq!(read(bytes(1)).await, ("v0".to_owned(), sizes[0]));
+    assert_eq!(read(bytes(sizes[0])).await, ("v0".to_owned(), sizes[0]));
+    // One byte short of three rows: the third is read, and no fourth.
+    let three = sizes[0] + sizes[1] + sizes[2];
+    assert_eq!(read(bytes(three - 1)).await, ("v0 v1 v2".to_owned(), three));
+    assert_eq!(read(bytes(three)).await, ("v0 v1 v2".to_owned(), three));
+    assert_eq!(
+        read(bytes(three + 1)).await,
+        ("v0 v1 v2 v3".to_owned(), three + sizes[3])
+    );
+    // Whichever is met first.
+    assert_eq!(
+        read(ReadLimit {
+            rows: 2,
+            bytes: three,
+        })
+        .await,
+        ("v0 v1".to_owned(), sizes[0] + sizes[1])
+    );
+    Ok(())
+}
+
 /// A row whose body is not a resource of its type, and one whose type no
 /// release has, are returned in their places as rows that did not decode,
 /// with what identifies them. The rows around them are read as ever.
@@ -509,9 +597,10 @@ async fn a_row_that_does_not_decode_is_returned_in_its_place(pool: PgPool) -> sq
     let (tenant, project) = (tenant(), project("one"));
 
     let rows = repo
-        .get_sequence(&tenant, &project, 0, i64::MAX, None)
+        .get_sequence(&tenant, &project, None, 0, i64::MAX, ReadLimit::rows(100))
         .await
-        .unwrap();
+        .unwrap()
+        .rows;
     assert_eq!(
         rows.iter().map(sequence_of).collect::<Vec<_>>(),
         [first, body, unknown, last]
@@ -609,8 +698,139 @@ async fn a_row_of_a_version_the_server_lacks_fails_the_read(pool: PgPool) -> sql
     let repo = PGConnection::pool(pool);
 
     let read = repo
-        .get_sequence(&tenant(), &project("one"), 0, i64::MAX, None)
+        .get_sequence(
+            &tenant(),
+            &project("one"),
+            None,
+            0,
+            i64::MAX,
+            ReadLimit::rows(100),
+        )
         .await;
     assert!(read.is_err());
+    Ok(())
+}
+
+/// A read of a slot returns that slot's rows and no other's, in sequence
+/// order and within the bounds given: the slots of a project hold every one
+/// of its rows once, and every version of a resource is in one slot.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_slot_is_read_alone_and_in_order(pool: PgPool) -> sqlx::Result<()> {
+    projects(&pool).await?;
+    let mut sequences = Vec::new();
+    for version in 0..3 {
+        for n in 0..40 {
+            let (resource_type, deletes) = match n % 3 {
+                0 => ("Organization", false),
+                1 => ("Patient", false),
+                _ => ("Patient", true),
+            };
+            let method = || {
+                if deletes {
+                    FHIRMethod::Delete
+                } else {
+                    FHIRMethod::Update
+                }
+            };
+            let (id, version) = (format!("r{n}"), format!("r{n}-v{version}"));
+            sequences.push(write(&pool, "one", method(), resource_type, &id, &version).await?);
+            write(&pool, "two", method(), resource_type, &id, &version).await?;
+        }
+    }
+    let repo = PGConnection::pool(pool.clone());
+    let (tenant, project) = (tenant(), project("one"));
+    let (first, last) = (sequences[0], sequences[sequences.len() - 1]);
+
+    let mut read = Vec::new();
+    let mut slot_of = std::collections::HashMap::new();
+    for slot in 0..SLOTS {
+        let rows = repo
+            .get_sequence(
+                &tenant,
+                &project,
+                Some(slot),
+                0,
+                i64::MAX,
+                ReadLimit::rows(1000),
+            )
+            .await
+            .unwrap()
+            .rows;
+        assert!(rows.is_sorted_by_key(sequence_of), "slot {slot} in order");
+        for row in &rows {
+            let row = decoded(row);
+            assert_eq!(row.project.as_ref(), "one");
+            let resource = (
+                row.resource_type.as_ref().to_owned(),
+                row.id.as_ref().to_owned(),
+            );
+            assert_eq!(
+                *slot_of.entry(resource).or_insert(slot),
+                slot,
+                "every version of a resource is in one slot"
+            );
+            read.push(row.sequence);
+        }
+
+        // Above the first row up to the one before the last, two at a time.
+        let bounded = repo
+            .get_sequence(
+                &tenant,
+                &project,
+                Some(slot),
+                first.cast_unsigned(),
+                last - 1,
+                ReadLimit::rows(2),
+            )
+            .await
+            .unwrap()
+            .rows;
+        let expected: Vec<i64> = rows
+            .iter()
+            .map(sequence_of)
+            .filter(|sequence| (first + 1..last).contains(sequence))
+            .take(2)
+            .collect();
+        assert_eq!(
+            bounded.iter().map(sequence_of).collect::<Vec<_>>(),
+            expected,
+            "slot {slot} within bounds"
+        );
+    }
+    read.sort_unstable();
+    assert_eq!(read, sequences, "every row of the project in one slot");
+    assert!(
+        slot_of
+            .values()
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            > 8,
+        "the resources spread over the slots"
+    );
+    Ok(())
+}
+
+/// A resource's slot is the low four bits of the first byte of the SHA-256
+/// of `<type>/<id>` as UTF-8. Cursors and an index hold it, so it must
+/// never come out as another number: these are the values it had when the
+/// index was first built.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_resources_slot_never_changes(pool: PgPool) -> sqlx::Result<()> {
+    let slots = [
+        ("Patient", "abc", 9),
+        ("Observation", "abc", 10),
+        ("Patient", r"a\b", 4),
+        ("Patient", "é", 12),
+        ("Patient", "7f3a9c1e-2b4d-4e6f-8a1b-3c5d7e9f0a2b", 12),
+    ];
+    for (resource_type, id, slot) in slots {
+        let read: i32 = sqlx::query_scalar("SELECT resource_slot($1, $2)")
+            .bind(resource_type)
+            .bind(id)
+            .fetch_one(&pool)
+            .await?;
+        assert_eq!(read, slot, "{resource_type}/{id}");
+        assert!((0..i32::from(SLOTS)).contains(&read));
+    }
     Ok(())
 }

@@ -17,15 +17,15 @@ use haste_jwt::TenantId;
 use haste_migrations::repository::{Context, migrate, migrator};
 use haste_repository::{pg::PGConnection, tenant_secret::TenantSecretKind::MfaTotp};
 use haste_server::{
-    config::{SecurityConfig, ServerConfig},
+    config::{LocalKeyConfig, PlatformKey, SecurityConfig, ServerConfig},
     services,
     tenant_secrets::TenantSecrets,
 };
 use sqlx::PgPool;
 
-/// The key name `security.aes_key` holds: the key that encrypted MFA secrets
+/// The local key `security.platform_key` names: the key that encrypted MFA secrets
 /// in the credentials' rows, and that wraps the tenant keys now.
-const AES_KEY: &str = "PLATFORM_KEY";
+const PLATFORM_KEY: &str = "PLATFORM_KEY";
 
 /// Keys by name, in memory.
 struct StaticSecrets;
@@ -47,12 +47,17 @@ impl SecretsProvider for StaticSecrets {
     }
 }
 
-/// What `admin migrate repo` gives the steps, with `security.aes_key` set to
-/// `aes_key` and the keys read from [`StaticSecrets`].
-fn context(pool: &PgPool, aes_key: Option<&str>) -> Context {
+/// What `admin migrate repo` gives the steps, with `security.platform_key`
+/// set to the local key `platform_key` and the keys read from
+/// [`StaticSecrets`].
+fn context(pool: &PgPool, platform_key: Option<&str>) -> Context {
     let config = Arc::new(ServerConfig {
         security: SecurityConfig {
-            aes_key: aes_key.map(str::to_string),
+            platform_key: platform_key.map(|name| {
+                PlatformKey::Local(LocalKeyConfig {
+                    name: name.to_string(),
+                })
+            }),
             ..SecurityConfig::default()
         },
         ..ServerConfig::default()
@@ -159,7 +164,7 @@ async fn create_credential_with_own_secret(
     .bind(tenant_id)
     .bind(encrypted.ciphertext)
     .bind(encrypted.nonce)
-    .bind(AES_KEY)
+    .bind(PLATFORM_KEY)
     .fetch_one(pool)
     .await
     .unwrap()
@@ -167,10 +172,10 @@ async fn create_credential_with_own_secret(
 
 /// The secret the store holds for the credential, as the server reads it.
 async fn stored_secret(pool: &PgPool, tenant_id: &str, id: &str) -> Option<Vec<u8>> {
-    let context = context(pool, Some(AES_KEY));
+    let context = context(pool, Some(PLATFORM_KEY));
     let repo = PGConnection::pool(pool.clone());
     TenantSecrets::new(&context.tenant_keys, &repo)
-        .get(&tenant(tenant_id), MfaTotp, id)
+        .get(&tenant(tenant_id), MfaTotp, id, None)
         .await
         .unwrap()
         .map(|secret| secret.expose_bytes().to_vec())
@@ -203,11 +208,11 @@ async fn the_secrets_are_copied_and_their_columns_dropped(pool: PgPool) {
         ("acme", b"acme-two"),
         ("globex", b"globex-one"),
     ] {
-        let id = create_credential_with_own_secret(&pool, tenant_id, secret, AES_KEY).await;
+        let id = create_credential_with_own_secret(&pool, tenant_id, secret, PLATFORM_KEY).await;
         before.push((tenant_id, id, secret));
     }
 
-    migrate(&pool, &context(&pool, Some(AES_KEY)))
+    migrate(&pool, &context(&pool, Some(PLATFORM_KEY)))
         .await
         .unwrap();
 
@@ -230,7 +235,7 @@ async fn the_secrets_are_copied_and_their_columns_dropped(pool: PgPool) {
     assert_eq!(keys, [("acme".to_string(), 1), ("globex".to_string(), 1)]);
 
     // Nothing is left to run, and the credentials are as they were.
-    migrate(&pool, &context(&pool, Some(AES_KEY)))
+    migrate(&pool, &context(&pool, Some(PLATFORM_KEY)))
         .await
         .unwrap();
     let credentials: i64 = sqlx::query_scalar("SELECT count(*) FROM user_mfa_credential")
@@ -241,19 +246,20 @@ async fn the_secrets_are_copied_and_their_columns_dropped(pool: PgPool) {
     assert_eq!(stored_count(&pool).await, 3);
 }
 
-/// A secret that the key `security.aes_key` names does not decrypt, as when
+/// A secret that the local platform key does not decrypt, as when
 /// that key was replaced at some time, is left in its row, and the others are
 /// copied. The columns are not dropped while it is only there: that would be
 /// the end of it. Once its credential is deleted, they are.
 #[sqlx::test(migrations = false)]
 async fn a_secret_the_key_does_not_decrypt_keeps_the_columns(pool: PgPool) {
     migrate_to_before_the_copy(&pool).await;
-    let readable = create_credential_with_own_secret(&pool, "acme", b"old-secret", AES_KEY).await;
+    let readable =
+        create_credential_with_own_secret(&pool, "acme", b"old-secret", PLATFORM_KEY).await;
     let unreadable =
         create_credential_with_own_secret(&pool, "acme", b"lost-secret", "OTHER_PLATFORM_KEY")
             .await;
 
-    let error = migrate(&pool, &context(&pool, Some(AES_KEY)))
+    let error = migrate(&pool, &context(&pool, Some(PLATFORM_KEY)))
         .await
         .unwrap_err();
 
@@ -274,7 +280,7 @@ async fn a_secret_the_key_does_not_decrypt_keeps_the_columns(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    migrate(&pool, &context(&pool, Some(AES_KEY)))
+    migrate(&pool, &context(&pool, Some(PLATFORM_KEY)))
         .await
         .unwrap();
 
@@ -291,15 +297,16 @@ async fn a_secret_the_key_does_not_decrypt_keeps_the_columns(pool: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn a_secret_put_in_a_row_after_the_copies_keeps_the_columns(pool: PgPool) {
     migrate_to_before(&pool, drop_columns()).await;
-    let in_the_store = create_credential_with_own_secret(&pool, "acme", b"copied", AES_KEY).await;
-    let context = context(&pool, Some(AES_KEY));
+    let in_the_store =
+        create_credential_with_own_secret(&pool, "acme", b"copied", PLATFORM_KEY).await;
+    let context = context(&pool, Some(PLATFORM_KEY));
     let repo = PGConnection::pool(pool.clone());
     TenantSecrets::new(&context.tenant_keys, &repo)
-        .put(&tenant("acme"), MfaTotp, &in_the_store, b"copied")
+        .put(&tenant("acme"), MfaTotp, &in_the_store, b"copied", None)
         .await
         .unwrap();
-    create_credential_with_own_secret(&pool, "acme", b"late", AES_KEY).await;
-    create_credential_with_own_secret(&pool, "globex", b"late", AES_KEY).await;
+    create_credential_with_own_secret(&pool, "acme", b"late", PLATFORM_KEY).await;
+    create_credential_with_own_secret(&pool, "globex", b"late", PLATFORM_KEY).await;
 
     let error = migrate(&pool, &context).await.unwrap_err();
 
@@ -314,15 +321,18 @@ async fn a_secret_put_in_a_row_after_the_copies_keeps_the_columns(pool: PgPool) 
 #[sqlx::test(migrations = false)]
 async fn without_the_key_the_migration_is_left_to_run_again(pool: PgPool) {
     migrate_to_before_the_copy(&pool).await;
-    let id = create_credential_with_own_secret(&pool, "acme", b"old-secret", AES_KEY).await;
+    let id = create_credential_with_own_secret(&pool, "acme", b"old-secret", PLATFORM_KEY).await;
 
     let error = migrate(&pool, &context(&pool, None)).await.unwrap_err();
 
-    assert!(error.to_string().contains("security.aes_key"), "{error}");
+    assert!(
+        error.to_string().contains("security.platform_key"),
+        "{error}"
+    );
     assert!(!is_applied(&pool, copy()).await);
     assert_eq!(stored_count(&pool).await, 0);
 
-    migrate(&pool, &context(&pool, Some(AES_KEY)))
+    migrate(&pool, &context(&pool, Some(PLATFORM_KEY)))
         .await
         .unwrap();
 
@@ -339,8 +349,8 @@ async fn without_the_key_the_migration_is_left_to_run_again(pool: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn a_credential_deleted_as_the_copy_starts_leaves_no_secret(pool: PgPool) {
     migrate_to_before_the_copy(&pool).await;
-    let deleted = create_credential_with_own_secret(&pool, "acme", b"deleted", AES_KEY).await;
-    let kept = create_credential_with_own_secret(&pool, "acme", b"kept", AES_KEY).await;
+    let deleted = create_credential_with_own_secret(&pool, "acme", b"deleted", PLATFORM_KEY).await;
+    let kept = create_credential_with_own_secret(&pool, "acme", b"kept", PLATFORM_KEY).await;
     let mut deleting = pool.begin().await.unwrap();
     sqlx::query("DELETE FROM user_mfa_credential WHERE id = $1::uuid")
         .bind(&deleted)
@@ -348,7 +358,7 @@ async fn a_credential_deleted_as_the_copy_starts_leaves_no_secret(pool: PgPool) 
         .await
         .unwrap();
 
-    let context = context(&pool, Some(AES_KEY));
+    let context = context(&pool, Some(PLATFORM_KEY));
     let (migrated, ()) = tokio::join!(migrate(&pool, &context), async {
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         deleting.commit().await.unwrap();
@@ -370,22 +380,28 @@ async fn a_credential_deleted_as_the_copy_starts_leaves_no_secret(pool: PgPool) 
 async fn the_second_copy_copies_what_a_row_was_given_since_the_first(pool: PgPool) {
     migrate_to_before(&pool, copy_again()).await;
     let copied_before =
-        create_credential_with_own_secret(&pool, "acme", b"in-the-row", AES_KEY).await;
-    let context = context(&pool, Some(AES_KEY));
+        create_credential_with_own_secret(&pool, "acme", b"in-the-row", PLATFORM_KEY).await;
+    let context = context(&pool, Some(PLATFORM_KEY));
     let repo = PGConnection::pool(pool.clone());
     TenantSecrets::new(&context.tenant_keys, &repo)
-        .put(&tenant("acme"), MfaTotp, &copied_before, b"in-the-store")
+        .put(
+            &tenant("acme"),
+            MfaTotp,
+            &copied_before,
+            b"in-the-store",
+            None,
+        )
         .await
         .unwrap();
     let since = [
         (
             "acme",
-            create_credential_with_own_secret(&pool, "acme", b"acme-late", AES_KEY).await,
+            create_credential_with_own_secret(&pool, "acme", b"acme-late", PLATFORM_KEY).await,
             &b"acme-late"[..],
         ),
         (
             "globex",
-            create_credential_with_own_secret(&pool, "globex", b"globex-late", AES_KEY).await,
+            create_credential_with_own_secret(&pool, "globex", b"globex-late", PLATFORM_KEY).await,
             b"globex-late",
         ),
     ];
@@ -413,15 +429,18 @@ async fn the_second_copy_copies_what_a_row_was_given_since_the_first(pool: PgPoo
 #[sqlx::test(migrations = false)]
 async fn without_the_key_the_second_copy_is_left_to_run_again(pool: PgPool) {
     migrate_to_before(&pool, copy_again()).await;
-    let id = create_credential_with_own_secret(&pool, "acme", b"late-secret", AES_KEY).await;
+    let id = create_credential_with_own_secret(&pool, "acme", b"late-secret", PLATFORM_KEY).await;
 
     let error = migrate(&pool, &context(&pool, None)).await.unwrap_err();
 
-    assert!(error.to_string().contains("security.aes_key"), "{error}");
+    assert!(
+        error.to_string().contains("security.platform_key"),
+        "{error}"
+    );
     assert!(!is_applied(&pool, copy_again()).await);
     assert_eq!(stored_count(&pool).await, 0);
 
-    migrate(&pool, &context(&pool, Some(AES_KEY)))
+    migrate(&pool, &context(&pool, Some(PLATFORM_KEY)))
         .await
         .unwrap();
 
@@ -434,7 +453,7 @@ async fn without_the_key_the_second_copy_is_left_to_run_again(pool: PgPool) {
 
 /// A new database has nothing to copy: all of the repository's migrations
 /// run, once, without the key. The context is the one `admin migrate repo`
-/// builds, for a configuration that sets no `security.aes_key`.
+/// builds, for a configuration that sets no `security.platform_key`.
 #[sqlx::test(migrations = false)]
 async fn a_new_database_migrates_without_the_key(pool: PgPool) {
     let context = Context::new(Arc::new(ServerConfig::default()), &pool).unwrap();

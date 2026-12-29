@@ -38,7 +38,7 @@ import {
 import * as ComplexTypes from "../complex";
 import * as Primitives from "../primitives";
 import { getElementDefinition } from "./helpers";
-import { MetaProps } from "./types";
+import { MetaProps, SecretAction } from "./types";
 import { OID } from "../primitives/oid";
 import { UUID } from "../primitives/uuid";
 
@@ -300,6 +300,27 @@ const BaseTypeComponents: Record<string, TypeComponent> = {
   // Todo [ MoneyQuantity, SimpleQuantity] trial [SampleData, Signature ]
   // MetadataTypes review and Special Purpose Data types review.
 };
+
+/** The host's action beside each secret field of the form it is given to. */
+export const SecretActionContext = React.createContext<
+  SecretAction | undefined
+>(undefined);
+
+/** The editor of an element marked as a secret, whatever its type. */
+export const SecretComponent = withFieldShell((props) => {
+  const action = React.useContext(SecretActionContext);
+
+  return (
+    <Primitives.FHIRSecretEditable
+      {...deriveSharedProps<string>(props)}
+      element={props.valueElement}
+      action={action?.({
+        path: getElementDefinition(props.sd, props.elementIndex).element.path,
+        element: props.valueElement,
+      })}
+    />
+  );
+});
 
 export const TypeComponents = Object.fromEntries(
   Object.entries(BaseTypeComponents).map(([name, component]) => [
