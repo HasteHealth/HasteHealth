@@ -126,7 +126,9 @@ async fn run<B: Backend>(
         let resource: &dyn MetaValue = &input.resource;
         // The profile was read, or given, for this call alone: nothing is kept
         // of it, where a profile the resolver serves is compiled once.
-        let validation = FHIRProfileCTX::new(resolver, Arc::new(profile), resource)?.once();
+        let validation = FHIRProfileCTX::new(resolver, Arc::new(profile), resource)?
+            .once()
+            .with_limits(context.state.config.validation.limits());
         validate_profile(Arc::new(validation)).await?.issue
     };
 
