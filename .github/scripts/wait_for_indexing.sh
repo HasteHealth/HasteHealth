@@ -37,8 +37,11 @@ refresh_search_index() {
   fi
 }
 
+# A split project is indexed through its slots' cursors, each left at or above
+# the project's last row once its slot is indexed. Its own cursor stays where
+# the split found it.
 behind_query="SELECT count(*) FROM feed_cursors c
-  WHERE c.consumer = :'backend'
+  WHERE c.consumer = :'backend' AND NOT c.split
   AND c.position <
     COALESCE((SELECT max(r.sequence) FROM resources r
       WHERE r.tenant = c.tenant AND r.project = c.project), 0)"

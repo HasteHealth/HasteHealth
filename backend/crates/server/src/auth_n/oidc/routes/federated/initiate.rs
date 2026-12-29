@@ -8,7 +8,6 @@ use crate::{
         },
     },
     extract::path_tenant::{Project, ProjectIdentifier, TenantIdentifier},
-    fhir_client::{FHIRServerClient, ServerCTX},
     services::ServerState,
 };
 use axum::{
@@ -16,7 +15,6 @@ use axum::{
     response::Redirect,
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
-use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_model::{
     shared::generated::resources::{
@@ -27,8 +25,7 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
-use haste_rate_limit::RateLimit;
+use haste_jwt::{ProjectId, ResourceId, TenantId};
 use haste_repository::{
     Repository, types::authorization_code::PKCECodeChallengeMethod, utilities::generate_id,
 };
@@ -62,27 +59,20 @@ pub fn validate_identity_provider_in_project(
     ))
 }
 
-pub async fn get_idp<
-    Repo: Repository + Send + Sync,
-    Search: SearchEngine + Send + Sync,
-    Terminology: FHIRTerminology + Send + Sync,
->(
+/// The identity provider as it is stored, read from the repository: with the
+/// marker that names its client secret, which the callback sends to the
+/// provider.
+pub async fn get_idp<Repo: Repository + Send + Sync>(
     tenant: &TenantId,
-    fhir_client: Arc<FHIRServerClient<Repo, Search, Terminology>>,
-    rate_limit: Arc<dyn RateLimit>,
+    repo: &Repo,
     identity_provider_id: String,
 ) -> Result<IdentityProvider, OperationOutcomeError> {
-    let identity_provider = fhir_client
-        .read(
-            Arc::new(ServerCTX::system(
-                tenant.clone(),
-                ProjectId::System,
-                SupportedFHIRVersions::SYSTEM_PROJECT,
-                fhir_client.clone(),
-                rate_limit.clone(),
-            )),
-            AnyResourceType::IdentityProvider,
-            identity_provider_id,
+    let identity_provider = repo
+        .read_latest(
+            tenant,
+            &ProjectId::System,
+            &AnyResourceType::IdentityProvider,
+            &ResourceId::new(identity_provider_id),
         )
         .await?
         .and_then(|resource| IdentityProvider::try_from(resource).ok())
@@ -302,13 +292,7 @@ pub async fn federated_initiate<
 ) -> Result<Redirect, OperationOutcomeError> {
     let api_uri = &state.config.api_uri;
     validate_identity_provider_in_project(&identity_provider_id, &project_resource)?;
-    let identity_provider = get_idp(
-        &tenant,
-        state.fhir_client.clone(),
-        state.rate_limit.clone(),
-        identity_provider_id,
-    )
-    .await?;
+    let identity_provider = get_idp(&tenant, state.repo.as_ref(), identity_provider_id).await?;
 
     let federated_authorization_url = create_federated_authorization_url(
         &mut current_session,

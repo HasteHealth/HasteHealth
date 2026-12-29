@@ -4,7 +4,9 @@
 //! Postgres index to how it remembers a delete.
 //!
 //! The Postgres tests require a reachable Postgres instance
-//! (`DATABASE_URL`): `sqlx::test` creates and drops a database for each.
+//! (`DATABASE_URL`): `sqlx::test` creates and drops a database for each,
+//! which the test migrates ([`migrated`]). The scenarios share one: each
+//! indexes a project of its own.
 //! The Elasticsearch tests are ignored unless asked for (`-- --ignored`),
 //! and then read `HASTE_TEST_ELASTICSEARCH_URL`: a cluster to throw away,
 //! since they write to the index a server of that cluster searches, each
@@ -21,11 +23,11 @@ use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
-use sqlx::PgPool;
+use sqlx::{PgPool, migrate::Migrator};
 
 use crate::{
     IndexResource, SearchEngine, SearchReturn,
-    elastic_search::{ElasticSearchEngine, create_es_client, index_name},
+    elastic_search::{ElasticSearchEngine, IndexSettings, create_es_client, index_name},
     memory::SystemParameters,
     pg_search::PgSearchEngine,
 };
@@ -40,6 +42,30 @@ struct Index<Engine> {
     refreshed_through: Option<Arc<Elasticsearch>>,
     tenant: TenantId,
     project: ProjectId,
+}
+
+/// The search migrations, which a test here applies itself and does not
+/// leave to `sqlx::test`: see [`migrated`].
+static MIGRATIONS: Migrator = sqlx::migrate!("../migrations/sql/search");
+
+/// `pool`, once the search migrations are applied to its database: to one
+/// database at a time, whichever tests ask.
+///
+/// A migration of every search table takes about 5,700 locks until it
+/// commits, and the lock table of a server left as it is installed
+/// (`max_locks_per_transaction` 64) holds three such migrations. Four tests
+/// that begin together, as many as run at once on a machine of four cores,
+/// all failed with "out of shared memory" (53200).
+async fn migrated(pool: PgPool) -> PgPool {
+    /// Tests run on runtimes of their own; this is held across them.
+    static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    let _held = ONE_AT_A_TIME.lock().await;
+    MIGRATIONS
+        .run(&pool)
+        .await
+        .expect("the search migrations are applied");
+    pool
 }
 
 /// The Postgres index in `pool`.
@@ -74,7 +100,7 @@ async fn elasticsearch() -> Index<ElasticSearchEngine<SystemParameters>> {
         Arc::new(SystemParameters),
         Arc::new(FPEngine::new()),
         client.clone(),
-        false,
+        IndexSettings::default(),
     );
     CREATED
         .get_or_init(|| async {
@@ -305,19 +331,30 @@ async fn a_resource_created_again_after_its_delete_is_indexed<Engine: SearchEngi
     assert_eq!(index.found("Ivy").await, found(&[("a", 30)]));
 }
 
-/// Each scenario as a test against the Postgres index and as one against
-/// Elasticsearch.
+/// The scenarios as one test against the Postgres index, and each as a test
+/// against Elasticsearch.
+///
+/// Against Postgres they share a database, migrated once, as against
+/// Elasticsearch they share an index: a scenario indexes a project of its
+/// own. Every one of them runs, and the test names the ones that failed.
 macro_rules! against_each_store {
     ($($scenario:ident,)*) => {
         mod postgres {
             use sqlx::PgPool;
 
-            $(
-                #[sqlx::test(migrations = "../migrations/sql/search")]
-                async fn $scenario(pool: PgPool) {
-                    super::$scenario(&super::postgres(pool)).await;
-                }
-            )*
+            #[sqlx::test(migrations = false)]
+            async fn each_scenario(pool: PgPool) {
+                let pool = super::migrated(pool).await;
+                let mut failed = Vec::new();
+                $(
+                    let index = super::postgres(pool.clone());
+                    let scenario = tokio::spawn(async move { super::$scenario(&index).await });
+                    if scenario.await.is_err() {
+                        failed.push(stringify!($scenario));
+                    }
+                )*
+                assert!(failed.is_empty(), "failed against Postgres: {failed:?}");
+            }
         }
 
         mod elasticsearch {
@@ -362,8 +399,9 @@ async fn anchor_rows(pool: &PgPool, index: &Index<PgSearchEngine<SystemParameter
 /// whichever way the search reads the anchor: by nothing but the type, by
 /// id, for the lack of a value, across types, for a total, or as the target
 /// of a chain. Nothing else is kept of the resource.
-#[sqlx::test(migrations = "../migrations/sql/search")]
+#[sqlx::test(migrations = false)]
 async fn postgres_leaves_a_deleted_resource_out_of_every_search(pool: PgPool) {
+    let pool = migrated(pool).await;
     let index = postgres(pool.clone());
     let observation = serde_json::json!({
         "resourceType": "Observation",
@@ -435,8 +473,9 @@ async fn postgres_leaves_a_deleted_resource_out_of_every_search(pool: PgPool) {
 /// Postgres remembers a delete until it is told to forget the ones that
 /// old. Until then a late version is refused; after, the row is gone and
 /// nothing is left to refuse one by, which is what `remembered_for` bounds.
-#[sqlx::test(migrations = "../migrations/sql/search")]
+#[sqlx::test(migrations = false)]
 async fn postgres_forgets_a_delete_once_it_is_old(pool: PgPool) {
+    let pool = migrated(pool).await;
     let index = postgres(pool.clone());
     index
         .indexed(vec![
@@ -468,10 +507,11 @@ async fn postgres_forgets_a_delete_once_it_is_old(pool: PgPool) {
 /// Forgetting leaves a remembered delete whose resource a writer is creating
 /// again, and does not wait for the writer: it holds no row while it waits
 /// for another, so it cannot deadlock with a batch that writes several.
-#[sqlx::test(migrations = "../migrations/sql/search")]
+#[sqlx::test(migrations = false)]
 async fn postgres_forgets_no_delete_whose_resource_is_being_created_again(
     pool: PgPool,
 ) -> sqlx::Result<()> {
+    let pool = migrated(pool).await;
     let index = postgres(pool.clone());
     index
         .indexed(vec![index.delete("again", 20), index.delete("gone", 21)])
@@ -515,8 +555,9 @@ async fn postgres_forgets_no_delete_whose_resource_is_being_created_again(
 /// resource the index did not hold and has not committed. A delete that
 /// found no row and went on would leave the resource indexed for good once
 /// the writer commits.
-#[sqlx::test(migrations = "../migrations/sql/search")]
+#[sqlx::test(migrations = false)]
 async fn postgres_orders_a_delete_after_a_write_still_under_way(pool: PgPool) -> sqlx::Result<()> {
+    let pool = migrated(pool).await;
     let index = Arc::new(postgres(pool.clone()));
     let mut writer = pool.begin().await?;
     sqlx::query(
@@ -551,8 +592,9 @@ async fn postgres_orders_a_delete_after_a_write_still_under_way(pool: PgPool) ->
 /// others also hold parts of, in no order between them: the index ends with
 /// each resource at its latest row, and no writer fails for another (their
 /// batches lock rows in one order, so none deadlocks).
-#[sqlx::test(migrations = "../migrations/sql/search")]
+#[sqlx::test(migrations = false)]
 async fn postgres_writers_of_one_project_at_once_end_at_each_resources_latest_row(pool: PgPool) {
+    let pool = migrated(pool).await;
     const RESOURCES: i64 = 40;
     const ROWS_EACH: i64 = 6;
     const WRITERS: usize = 8;

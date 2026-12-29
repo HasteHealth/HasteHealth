@@ -8,7 +8,7 @@ license = { workspace = true }
 homepage = { workspace = true }
 
 [features]
-aws = []
+aws = ["dep:aws-config", "dep:aws-sdk-kms", "dep:tokio"]
 gcp = []
 
 [dependencies]
@@ -20,3 +20,23 @@ haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*"
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "getrandom"] }
 base64 = { workspace = true, features = ["alloc"] }
 tracing = { workspace = true }
+
+# The AWS KMS key wrapper (feature `aws`). Credentials come from the default
+# chain without SSO, which no server signs in with.
+aws-config = { version = "1.15.0", default-features = false, features = [
+    "behavior-version-latest",
+    "credentials-process",
+    "default-https-client",
+    "rt-tokio",
+], optional = true }
+aws-sdk-kms = { version = "1.139.0", default-features = false, features = [
+    "behavior-version-latest",
+    "default-https-client",
+    "rt-tokio",
+], optional = true }
+tokio = { workspace = true, features = ["sync"], optional = true }
+
+[dev-dependencies]
+aws-sdk-kms = { version = "1.139.0", default-features = false, features = ["test-util"] }
+aws-smithy-mocks = "0.3.0"
+tokio = { workspace = true, features = ["macros", "rt"] }

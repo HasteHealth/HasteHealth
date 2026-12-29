@@ -144,6 +144,12 @@
             {
                 "id": "ClientApplication.secret",
                 "path": "ClientApplication.secret",
+                "extension": [
+                    {
+                        "url": "https://haste.health/fhir/StructureDefinition/secret-value",
+                        "valueBoolean": true
+                    }
+                ],
                 "short": "This value is used by confidential clients to authenticate to the token endpoint, as described in OAuth 2.0 [RFC6749], Section 2.3.1.",
                 "definition": "For client credentials (or other confidential authentication methods), the client secret.",
                 "type": [

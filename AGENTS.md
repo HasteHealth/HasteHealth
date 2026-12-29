@@ -242,6 +242,12 @@ in an issue, a comment, a pull request or a file in the repository.
   resource, and any other value read through `parse_as` or `parse_value_as` (an `Extension`, a
   `BoundCode<FHIRVersion>`, the server's `StoredInvocation`). The one exception is a serializer no
   other crate uses (the converter's template values).
+- The secret of a `ClientApplication` or an `IdentityProvider` is not stored in the resource, which
+  holds only a marker that one is set. The server keeps a client's as a hash (`client_secret_hash`)
+  and a provider's encrypted under its tenant's key (`tenant_secret`); the `SecretElements`
+  middleware takes the value out of a write before storage. Backend code reaches the element
+  through `haste_repository::secret_elements` and never names the field (`.secret`) itself:
+  `.github/scripts/secret_elements.sh`, run in CI, fails on it.
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use

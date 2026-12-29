@@ -22,7 +22,7 @@ use haste_fhir_search::{
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::{
-    sequence::{ResourceSequential, SequenceRow},
+    sequence::{ReadLimit, ResourceSequential, SequenceChunk, SequenceRow},
     types::FHIRMethod,
 };
 
@@ -95,11 +95,12 @@ impl ResourceSequential for NoParameters {
         &self,
         _tenant_id: &TenantId,
         _project_id: &ProjectId,
+        _slot: Option<i16>,
         _sequence_id: u64,
         _safe_sequence: i64,
-        _count: Option<u64>,
-    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
-        Ok(Vec::new())
+        _most: ReadLimit,
+    ) -> Result<SequenceChunk, OperationOutcomeError> {
+        Ok(SequenceChunk::default())
     }
 
     async fn latest_versions_of_type_as_of(

@@ -239,6 +239,12 @@
             {
                 "id": "IdentityProvider.oidc.client.secret",
                 "path": "IdentityProvider.oidc.client.secret",
+                "extension": [
+                    {
+                        "url": "https://haste.health/fhir/StructureDefinition/secret-value",
+                        "valueBoolean": true
+                    }
+                ],
                 "definition": "Registered clients secret.",
                 "short": "Registered clients secret.",
                 "type": [

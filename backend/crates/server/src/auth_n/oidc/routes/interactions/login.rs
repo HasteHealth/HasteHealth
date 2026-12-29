@@ -2,6 +2,7 @@ use crate::auth_n::constant_time;
 use crate::auth_n::error::AuthError;
 use crate::{
     auth_n::{
+        attempts,
         mfa::routes::totp_verification::totp_verification_route,
         oidc::{
             extract::client_app::OIDCClientApplication, routes::authorize::redirect_authorize_uri,
@@ -19,6 +20,7 @@ use axum::{
     extract::{OriginalUri, State},
     response::{IntoResponse, Redirect, Response},
 };
+use axum_client_ip::ClientIp;
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{
@@ -156,10 +158,37 @@ pub async fn login_post<
     Cached(current_session): Cached<Session>,
     OIDCClientApplication(client_app): OIDCClientApplication,
     CSRFToken(csrf_token): CSRFToken,
+    ip: Result<ClientIp, axum_client_ip::Rejection>,
     Form(login_data): Form<LoginForm>,
 ) -> Result<Response, OperationOutcomeError> {
     if !constant_time::str_eq(&login_data.csrf_token, &csrf_token) {
         return Err(AuthError::InvalidCsrfToken.into());
+    }
+
+    let form = async |error: String| {
+        let idps =
+            resolve_identity_providers(&state, context.tenant.clone(), &project_resource).await?;
+        Ok::<_, OperationOutcomeError>(pages::login::login_form_html(
+            &context,
+            &project_resource,
+            &csrf_token,
+            idps.as_ref(),
+            &client_app,
+            &uri.to_string(),
+            Some(vec![error]),
+        ))
+    };
+
+    // Wrong passwords are counted for the address and for the client, so a
+    // new session does not start the count over.
+    let limits = attempts::Limits::password(
+        &context.tenant,
+        &login_data.email,
+        ip.ok().map(|ClientIp(ip)| ip),
+    );
+    if let Err(retry_after) = limits.spend(state.rate_limit.as_ref()).await? {
+        let error = attempts::refusal("failed sign-in attempts", retry_after);
+        return Ok(attempts::refused(retry_after, form(error).await?));
     }
 
     let login_result = state
@@ -175,6 +204,8 @@ pub async fn login_post<
 
     match login_result {
         LoginResult::Success { user } => {
+            limits.give_back(state.rate_limit.as_ref()).await;
+
             let authorization_redirect = redirect_authorize_uri(&uri, "/interactions/login");
             session::user::rotate_session_id(&current_session).await?;
             session::user::set_initial_authorization_state(
@@ -195,20 +226,8 @@ pub async fn login_post<
 
             Ok(authorization_redirect.into_response())
         }
-        LoginResult::Failure => {
-            let idps =
-                resolve_identity_providers(&state, context.tenant.clone(), &project_resource)
-                    .await?;
-            Ok(pages::login::login_form_html(
-                &context,
-                &project_resource,
-                &csrf_token,
-                idps.as_ref(),
-                &client_app,
-                &uri.to_string(),
-                Some(vec!["Invalid credentials. Please try again.".to_string()]),
-            )
-            .into_response())
-        }
+        LoginResult::Failure => Ok(form("Invalid credentials. Please try again.".to_string())
+            .await?
+            .into_response()),
     }
 }
