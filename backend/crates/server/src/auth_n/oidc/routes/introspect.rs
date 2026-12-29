@@ -105,7 +105,15 @@ async fn authenticate_caller<
     })?;
 
     require_client_secret(&client_app)?;
-    verify_client_credentials(&client_app, Some(client_id), body.client_secret.as_deref())
+    verify_client_credentials(
+        state.repo.as_ref(),
+        tenant,
+        project,
+        &client_app,
+        Some(client_id),
+        body.client_secret.as_deref(),
+    )
+    .await
 }
 
 /// Describes `token`. It is active when the project's FHIR API would accept

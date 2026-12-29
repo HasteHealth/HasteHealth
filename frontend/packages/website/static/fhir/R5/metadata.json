@@ -5869,6 +5869,11 @@
           ],
           "operation": [
             {
+              "name": "rotate-secret",
+              "definition": "https://haste.health/OperationDefinition/rotate-secret",
+              "documentation": "Give a client application a new secret. The server generates the secret, stores only its hash and returns the secret once: it cannot be read again. The secret the client had stops working. The caller must be allowed to update the client application."
+            },
+            {
               "name": "launch",
               "definition": "https://haste.health/OperationDefinition/smart-launch",
               "documentation": "Starts a SMART App Launch EHR launch of this client application for a patient, and optionally one of the patient's encounters. Only a signed-in user can start a launch, and the same user must then authorize the app. Open the returned url to start the app."

@@ -25,9 +25,9 @@ use haste_repository::{
 use sqlx::PgPool;
 use std::sync::Arc;
 
-/// The secret name `security.aes_key` holds: the key that wraps the tenant
+/// The local key `security.platform_key` names: the key that wraps the tenant
 /// keys.
-const AES_KEY: &str = "PLATFORM_KEY";
+const PLATFORM_KEY: &str = "PLATFORM_KEY";
 
 fn tenant(id: &str) -> TenantId {
     TenantId::new(id.to_string()).unwrap()
@@ -42,12 +42,12 @@ struct Server {
 }
 
 impl Server {
-    /// A server configured with `security.aes_key`.
+    /// A server configured with a local `security.platform_key`.
     async fn new(pool: PgPool) -> sqlx::Result<Self> {
-        Self::with_aes_key(pool, Some(AES_KEY)).await
+        Self::with_platform_key(pool, Some(PLATFORM_KEY)).await
     }
 
-    async fn with_aes_key(pool: PgPool, aes_key: Option<&str>) -> sqlx::Result<Self> {
+    async fn with_platform_key(pool: PgPool, platform_key: Option<&str>) -> sqlx::Result<Self> {
         sqlx::query("INSERT INTO tenants (id) VALUES ('acme'), ('globex') ON CONFLICT DO NOTHING")
             .execute(&pool)
             .await?;
@@ -64,7 +64,7 @@ impl Server {
         let repo = Arc::new(PGConnection::pool(pool.clone()));
         Ok(Self {
             pool,
-            tenant_keys: TenantKeys::new(repo.clone(), aes_key.map(wrapper)),
+            tenant_keys: TenantKeys::new(repo.clone(), platform_key.map(wrapper)),
             repo,
         })
     }
@@ -119,7 +119,7 @@ impl Server {
     /// The secret the store holds for the credential.
     async fn stored_secret(&self, tenant_id: &str, id: &str) -> Option<Vec<u8>> {
         self.secrets()
-            .get(&tenant(tenant_id), MfaTotp, id)
+            .get(&tenant(tenant_id), MfaTotp, id, None)
             .await
             .unwrap()
             .map(|secret| secret.expose_bytes().to_vec())
@@ -196,7 +196,7 @@ async fn each_credential_has_its_own_secret(pool: PgPool) -> sqlx::Result<()> {
 /// when the secret cannot be stored.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_credential_is_not_created_without_its_secret(pool: PgPool) -> sqlx::Result<()> {
-    let server = Server::with_aes_key(pool, None).await?;
+    let server = Server::with_platform_key(pool, None).await?;
 
     assert!(
         server

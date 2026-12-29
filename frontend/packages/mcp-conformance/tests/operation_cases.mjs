@@ -153,6 +153,32 @@ export const OPERATION_CASES = {
     await fails("fhir_op_registration_info", {});
   },
 
+  // Instance level on ClientApplication. out secret 1..1 string: "It is not
+  // stored and is not returned again."
+  async fhir_op_rotate_secret({ ok, fails, create }) {
+    const { id } = await create({
+      resourceType: "ClientApplication",
+      name: "conformance",
+      grantType: ["client_credentials"],
+      responseTypes: "token",
+    });
+    const rotate = async () =>
+      output(await ok("fhir_op_rotate_secret", { id }), "secret").valueString;
+
+    const secret = await rotate();
+    assert.ok(secret);
+    assert.notEqual(await rotate(), secret);
+    // A read shows that a secret is set, not the secret.
+    const client = await ok("fhir_r4_read", {
+      resourceType: "ClientApplication",
+      id,
+    });
+    assert.ok(client._secret);
+    assert.equal(client.secret, undefined);
+    await fails("fhir_op_rotate_secret", { id: randomUUID() });
+    await fails("fhir_op_rotate_secret", {});
+  },
+
   // Instance level on AccessPolicyV2 and AccessPolicyV3, so the call names the
   // type. in request 1..1 Bundle; out return 1..1 OperationOutcome.
   async fhir_op_evaluate_policy({ ok, fails, create }) {

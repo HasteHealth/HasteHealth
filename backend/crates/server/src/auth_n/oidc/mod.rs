@@ -1,7 +1,7 @@
 pub mod client_assertion;
 mod code_verification;
 pub mod error;
-mod extract;
+pub(crate) mod extract;
 pub mod hardcoded_clients;
 pub mod middleware;
 pub mod routes;

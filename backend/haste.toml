@@ -33,8 +33,13 @@ enabled = true
 
 [security]
 publicize_fhir_metadata = true
-aes_key = "AES_KEY"
 certification_key = "CERTIFICATE_KEY"
+
+# The key that wraps each tenant's key: here a local one, read from the secret
+# AES_KEY (HASTE_SECRET_AES_KEY).
+[security.platform_key]
+type = "local"
+name = "AES_KEY"
 
 [security.mfa]
 max_credentials_per_user = 1

@@ -16,7 +16,7 @@ use haste_repository::{
     fhir::FHIRRepository,
     pg::PGConnection,
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, types::time::OffsetDateTime};
 
 fn tenant(id: &str) -> TenantId {
     TenantId::new(id.to_string()).unwrap()
@@ -33,6 +33,13 @@ fn hash(of: &str) -> String {
 }
 
 /// A project of `tenant`, which is created with it when it is new.
+/// A time to the microsecond, as the table keeps it: `micros` past
+/// 2025-12-15T12:00:00Z.
+fn at(micros: i64) -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp_nanos((1_765_800_000_000_000 + i128::from(micros)) * 1000)
+        .unwrap()
+}
+
 async fn create_project(pool: &PgPool, tenant: &str, project: &str) -> sqlx::Result<()> {
     sqlx::query("INSERT INTO tenants (id) VALUES ($1) ON CONFLICT DO NOTHING")
         .bind(tenant)
@@ -73,21 +80,22 @@ async fn a_client_starts_without_a_hash(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// A stored hash is read back with the time the put said it was set.
+/// A stored hash is read back with the time it was set, to the microsecond.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_stored_hash_is_read_back(pool: PgPool) -> sqlx::Result<()> {
     create_project(&pool, "acme", "clinic").await?;
     let repo = PGConnection::pool(pool);
+    let set_at = at(123_456);
 
-    let set_at = repo
-        .put_client_secret_hash(
-            &tenant("acme"),
-            &project("clinic"),
-            "client-1",
-            &hash("one"),
-        )
-        .await
-        .unwrap();
+    repo.put_client_secret_hash(
+        &tenant("acme"),
+        &project("clinic"),
+        "client-1",
+        &hash("one"),
+        set_at,
+    )
+    .await
+    .unwrap();
 
     assert_eq!(
         repo.client_secret_hash(&tenant("acme"), &project("clinic"), "client-1")
@@ -101,37 +109,27 @@ async fn a_stored_hash_is_read_back(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// A second put replaces the hash, and records when.
+/// A second put replaces the hash and the time it was set.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_put_replaces_the_hash(pool: PgPool) -> sqlx::Result<()> {
     create_project(&pool, "acme", "clinic").await?;
     let repo = PGConnection::pool(pool.clone());
     let (acme, clinic) = (tenant("acme"), project("clinic"));
-    repo.put_client_secret_hash(&acme, &clinic, "client-1", &hash("first"))
-        .await
-        .unwrap();
-    sqlx::query("UPDATE client_secret_hash SET set_at = now() - interval '1 day'")
-        .execute(&pool)
-        .await?;
-    let first = repo
-        .client_secret_hash(&acme, &clinic, "client-1")
-        .await
-        .unwrap()
-        .unwrap();
-
-    let set_at = repo
-        .put_client_secret_hash(&acme, &clinic, "client-1", &hash("second"))
+    repo.put_client_secret_hash(&acme, &clinic, "client-1", &hash("first"), at(1))
         .await
         .unwrap();
 
-    assert!(set_at > first.set_at);
+    repo.put_client_secret_hash(&acme, &clinic, "client-1", &hash("second"), at(2))
+        .await
+        .unwrap();
+
     assert_eq!(
         repo.client_secret_hash(&acme, &clinic, "client-1")
             .await
             .unwrap(),
         Some(ClientSecretHash {
             hash: hash("second"),
-            set_at
+            set_at: at(2)
         })
     );
     assert_eq!(hash_count(&pool, "acme").await?, 1);
@@ -157,6 +155,7 @@ async fn hashes_are_kept_apart_by_tenant_project_and_client(pool: PgPool) -> sql
             &project(project_id),
             client,
             &hash(&format!("{tenant_id}-{project_id}-{client}")),
+            at(0),
         )
         .await
         .unwrap();
@@ -200,7 +199,8 @@ async fn only_an_argon2id_hash_is_stored(pool: PgPool) -> sqlx::Result<()> {
                 &tenant("acme"),
                 &project("clinic"),
                 "client-1",
-                not_a_hash
+                not_a_hash,
+                at(0)
             )
             .await
             .is_err(),
@@ -228,16 +228,23 @@ async fn a_hash_needs_its_project(pool: PgPool) -> sqlx::Result<()> {
     let repo = PGConnection::pool(pool.clone());
 
     assert!(
-        repo.put_client_secret_hash(&tenant("acme"), &project("lab"), "client-1", &hash("x"))
-            .await
-            .is_err()
+        repo.put_client_secret_hash(
+            &tenant("acme"),
+            &project("lab"),
+            "client-1",
+            &hash("x"),
+            at(0)
+        )
+        .await
+        .is_err()
     );
     assert!(
         repo.put_client_secret_hash(
             &tenant("globex"),
             &project("clinic"),
             "client-1",
-            &hash("x")
+            &hash("x"),
+            at(0)
         )
         .await
         .is_err()
@@ -258,6 +265,7 @@ async fn deleting_a_project_or_a_tenant_deletes_its_hashes(pool: PgPool) -> sqlx
             &project(project_id),
             "client-1",
             &hash("x"),
+            at(0),
         )
         .await
         .unwrap();
@@ -286,13 +294,13 @@ async fn a_transaction_commits_or_rolls_back_its_hashes(pool: PgPool) -> sqlx::R
     create_project(&pool, "acme", "clinic").await?;
     let repo = PGConnection::pool(pool.clone());
     let (acme, clinic) = (tenant("acme"), project("clinic"));
-    repo.put_client_secret_hash(&acme, &clinic, "kept", &hash("before"))
+    repo.put_client_secret_hash(&acme, &clinic, "kept", &hash("before"), at(0))
         .await
         .unwrap();
 
     let transaction = repo.transaction(false).await.unwrap();
     transaction
-        .put_client_secret_hash(&acme, &clinic, "new", &hash("new"))
+        .put_client_secret_hash(&acme, &clinic, "new", &hash("new"), at(0))
         .await
         .unwrap();
     assert!(
@@ -332,8 +340,9 @@ async fn a_transaction_commits_or_rolls_back_its_hashes(pool: PgPool) -> sqlx::R
     );
 
     let transaction = repo.transaction(false).await.unwrap();
-    let set_at = transaction
-        .put_client_secret_hash(&acme, &clinic, "new", &hash("new"))
+    let set_at = at(7);
+    transaction
+        .put_client_secret_hash(&acme, &clinic, "new", &hash("new"), set_at)
         .await
         .unwrap();
     transaction.commit().await.unwrap();

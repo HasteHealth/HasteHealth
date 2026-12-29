@@ -1,5 +1,6 @@
 pub mod attempts;
 pub mod certificates;
+pub mod client_secret;
 pub mod constant_time;
 mod email;
 pub mod error;
@@ -8,5 +9,6 @@ pub mod invitations;
 pub mod mfa;
 pub mod middleware;
 pub mod oidc;
+pub mod provider_secret;
 pub mod session;
 pub mod tenant;

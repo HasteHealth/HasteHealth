@@ -45,7 +45,7 @@ pub struct Operations<B: Backend> {
 impl<B: Backend> Operations<B> {
     /// `deno_pool` should be a pool shared across all routes/clients derived
     /// from the same server rather than a freshly-constructed one -- see
-    /// [`crate::fhir_client::ServerClientConfig::new`].
+    /// [`crate::fhir_client::ServerClientConfigBuilder::deno_pool`].
     pub fn new(deno_pool: Arc<DenoPool>) -> Self {
         let builtins: Vec<BuiltinOperation<B>> = vec![
             Box::new(custom_operations::view_definition_run()),
@@ -57,6 +57,7 @@ impl<B: Backend> Operations<B> {
             Box::new(custom_operations::delete_refresh_token_op()),
             Box::new(custom_operations::endpoint_metadata_op()),
             Box::new(custom_operations::idp_registration_info_op()),
+            Box::new(custom_operations::rotate_secret_op()),
             Box::new(custom_operations::evaluate_policy_op()),
             Box::new(custom_operations::validate_resource_op()),
             Box::new(custom_operations::r4::valueset_validate_code_op()),

@@ -11,6 +11,8 @@ import { FHIRIntegerEditable } from "./integer";
 import { FHIRMarkdownEditable } from "./markdown";
 import { FHIROIDEditable } from "./oid";
 import { FHIRPositiveIntegerEditable } from "./positiveinteger";
+import { FHIRSecretEditable } from "./secret";
+import { secretSetAt } from "./secretSetAt";
 import { FHIRStringEditable } from "./string";
 import { FHIRTimeEditable } from "./time";
 import { FHIRUnsignedIntegerEditable } from "./unsignedinteger";
@@ -32,10 +34,12 @@ export {
   FHIRMarkdownEditable,
   FHIROIDEditable,
   FHIRPositiveIntegerEditable,
+  FHIRSecretEditable,
   FHIRStringEditable,
   FHIRTimeEditable,
   FHIRUnsignedIntegerEditable,
   FHIRUriEditable,
   FHIRUrlEditable,
   FHIRUUIDEditable,
+  secretSetAt,
 };

@@ -3,7 +3,8 @@
 //! (`tenant_secret`), encrypted under the key of the credential's tenant.
 //!
 //! Before the secret store, a credential's secret was in its row, encrypted
-//! with the key `security.aes_key` names, so that key is what reads it here.
+//! with the local platform key, so that key is what reads it here: the local
+//! key `security.platform_key` names, or else the first retired one.
 //! The row keeps its copy, which a server from before the secret store goes
 //! on reading. A secret that key does not decrypt is logged and left in its
 //! row: nothing else can read it either. Nothing is asked of the key when
@@ -15,7 +16,10 @@ use haste_encryption::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
 use haste_repository::tenant_secret::TenantSecretKind;
-use haste_server::tenant_secrets;
+use haste_server::{
+    config::{LocalKeyConfig, PlatformKey},
+    tenant_secrets,
+};
 use sqlx::PgConnection;
 
 use super::Context;
@@ -24,7 +28,7 @@ use crate::{StepFuture, failed};
 const KIND: TenantSecretKind = TenantSecretKind::MfaTotp;
 
 const COPY_FAILED: &str = "Failed to copy MFA secrets to the secret store";
-const KEY_NOT_AVAILABLE: &str = "MFA secrets are to be copied to the secret store, and the key `security.aes_key` names, which decrypts them, is not available";
+const KEY_NOT_AVAILABLE: &str = "MFA secrets are to be copied to the secret store, and the local platform key (`security.platform_key`), which decrypts them, is not available";
 
 /// A credential whose secret is in its own row only.
 #[derive(sqlx::FromRow)]
@@ -89,7 +93,7 @@ async fn copy_secrets(
             tracing::warn!(
                 tenant = %credential.tenant,
                 credential = %credential.id,
-                "The key `security.aes_key` names does not decrypt an MFA secret. It stays in its credential's row."
+                "The local platform key does not decrypt an MFA secret. It stays in its credential's row."
             );
             continue;
         };
@@ -123,10 +127,22 @@ async fn copy_secrets(
     Ok(())
 }
 
-/// The key `security.aes_key` names, which encrypted the secrets in the rows.
+/// The local platform key, which encrypted the secrets in the rows.
 async fn old_key(context: &Context) -> Result<AesGcmEncryptor, OperationOutcomeError> {
-    let Some(name) = context.config.security.aes_key.as_deref() else {
-        return Err(failed(KEY_NOT_AVAILABLE, "`security.aes_key` is not set"));
+    let security = &context.config.security;
+    let Some(name) = security
+        .platform_key
+        .iter()
+        .chain(&security.retired_platform_keys)
+        .find_map(|key| match key {
+            PlatformKey::Local(LocalKeyConfig { name }) => Some(name.as_str()),
+            PlatformKey::AwsKms(_) => None,
+        })
+    else {
+        return Err(failed(
+            KEY_NOT_AVAILABLE,
+            "the settings name no local platform key",
+        ));
     };
     let key = context
         .secret_provider

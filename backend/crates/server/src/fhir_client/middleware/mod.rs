@@ -35,6 +35,7 @@ pub mod patch_as_update;
 pub mod rate_limit;
 pub mod release_definitions;
 pub mod search_includes;
+pub mod secret_elements;
 pub mod storage;
 pub mod tenant_tier_limits;
 pub mod transaction;
