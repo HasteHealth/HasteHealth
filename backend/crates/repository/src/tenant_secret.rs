@@ -32,6 +32,15 @@ impl TenantSecretKind {
             TenantSecretKind::IdpClientSecret => "idp_client_secret",
         }
     }
+
+    /// The kind the `kind` column stores as `stored`, or `None` when it is
+    /// none of them.
+    #[must_use]
+    pub fn parse(stored: &str) -> Option<Self> {
+        [TenantSecretKind::MfaTotp, TenantSecretKind::IdpClientSecret]
+            .into_iter()
+            .find(|kind| kind.as_str() == stored)
+    }
 }
 
 /// A secret as stored: encrypted under version `key_version` of its tenant's

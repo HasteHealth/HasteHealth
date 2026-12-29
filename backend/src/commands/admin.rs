@@ -38,6 +38,8 @@ use haste_server::{
     tenants::{create_tenant, create_user},
 };
 use haste_worker::search_indexing;
+
+use super::admin_keys::{self, KeysCommands};
 use std::sync::Arc;
 
 /// Subscription tier to assign a newly created tenant.
@@ -126,6 +128,12 @@ pub(crate) enum AdminCommands {
     Migrate {
         #[command(subcommand)]
         command: MigrationCommands,
+    },
+
+    /// Manage the keys that encrypt tenants' secrets.
+    Keys {
+        #[command(subcommand)]
+        command: KeysCommands,
     },
 
     /// Maintain the document storage that holds large Binary content.
@@ -648,6 +656,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
             } => sweep_document_storage(&config, *older_than_hours, *dry_run).await,
         },
         AdminCommands::Index { command } => split_or_merge(&config, command).await,
+        AdminCommands::Keys { command } => admin_keys::run(&config, command).await,
     }
 }
 
