@@ -21,7 +21,7 @@ export const NotSet: Story = {
   },
 };
 
-export const Set: Story = {
+export const IsSet: Story = {
   args: {
     element: {
       extension: [
