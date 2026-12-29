@@ -938,7 +938,7 @@ Manage the keys that encrypt tenants' secrets
 ###### **Subcommands:**
 
 * `rotate` — Give a tenant a new encryption key and move its secrets to it. The replaced key is retired and kept: it still reads earlier backups
-* `rewrap` — Wrap every tenant key under the platform key the settings name (`security.aws_kms_key`, or else `security.aes_key`). Run it after changing the platform key, with the key it replaced still in the settings as a retired one. No secret is touched
+* `rewrap` — Wrap every tenant key under the platform key the settings name (`security.platform_key`, or else `security.aes_key`). Run it after changing the platform key, with the key it replaced still in the settings as a retired one. No secret is touched
 * `status` — List each tenant's key versions, with their dates, the platform key that wraps each and how many secrets each encrypts
 
 
@@ -965,7 +965,7 @@ A running server can store secrets under the retired key for five more minutes, 
 
 ## `haste-health admin keys rewrap`
 
-Wrap every tenant key under the platform key the settings name (`security.aws_kms_key`, or else `security.aes_key`). Run it after changing the platform key, with the key it replaced still in the settings as a retired one. No secret is touched
+Wrap every tenant key under the platform key the settings name (`security.platform_key`, or else `security.aes_key`). Run it after changing the platform key, with the key it replaced still in the settings as a retired one. No secret is touched
 
 **Usage:** `haste-health admin keys rewrap`
 

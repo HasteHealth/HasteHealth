@@ -47,7 +47,7 @@ pub(crate) enum KeysCommands {
         no_wait: bool,
     },
     /// Wrap every tenant key under the platform key the settings name
-    /// (`security.aws_kms_key`, or else `security.aes_key`). Run it after
+    /// (`security.platform_key`, or else `security.aes_key`). Run it after
     /// changing the platform key, with the key it replaced still in the
     /// settings as a retired one. No secret is touched.
     Rewrap,

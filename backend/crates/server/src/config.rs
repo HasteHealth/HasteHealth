@@ -348,61 +348,75 @@ pub struct SecurityConfig {
     /// ones `aes_key` replaced, until `admin keys rewrap` has moved every
     /// tenant key off them.
     pub retired_aes_keys: Vec<String>,
-    /// An AWS KMS key (its ARN) as the platform key. When set, it wraps the
-    /// tenant keys instead of `aes_key`, which then only unwraps what it
-    /// wrapped.
-    pub aws_kms_key: Option<String>,
-    /// The AWS KMS keys that no longer wrap and still unwrap, as
-    /// `retired_aes_keys` are for `aes_key`.
-    pub retired_aws_kms_keys: Vec<String>,
+    /// The platform key, said with its kind: a key in AWS KMS, or a local
+    /// key. When set, it wraps the tenant keys instead of `aes_key`, which
+    /// then only unwraps what it wrapped.
+    pub platform_key: Option<PlatformKey>,
+    /// The platform keys that no longer wrap and still unwrap, each with its
+    /// kind, as `retired_aes_keys` are for local keys.
+    pub retired_platform_keys: Vec<PlatformKey>,
     pub certification_key: Option<String>,
 }
 
-/// A key that wraps tenant keys, as the settings name it. The name is what
-/// each wrapped tenant key is stored with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A key that wraps tenant keys, with what its kind needs to be used.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum PlatformKey {
-    /// A key the secrets provider holds under this name.
-    Local(String),
-    /// A key in AWS KMS: its ARN, id or alias.
-    AwsKms(String),
+    /// A key the secrets provider (`security.encryption`) holds.
+    Local(LocalKeyConfig),
+    /// A symmetric key in AWS KMS, which it never leaves.
+    AwsKms(AwsKmsKeyConfig),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct LocalKeyConfig {
+    /// The name the secrets provider holds the key under.
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct AwsKmsKeyConfig {
+    /// The key, as KMS takes it: its ARN. The region is read from it.
+    pub key_id: String,
 }
 
 impl PlatformKey {
+    fn local(name: &str) -> Self {
+        PlatformKey::Local(LocalKeyConfig {
+            name: name.to_owned(),
+        })
+    }
+
+    /// What each tenant key this key wraps is stored with.
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            PlatformKey::Local(name) | PlatformKey::AwsKms(name) => name,
+            PlatformKey::Local(LocalKeyConfig { name }) => name,
+            PlatformKey::AwsKms(AwsKmsKeyConfig { key_id }) => key_id,
         }
     }
 }
 
 impl SecurityConfig {
-    /// The platform key that wraps tenant keys: the KMS key when one is set,
-    /// otherwise the local key. `None` when neither is.
+    /// The platform key that wraps tenant keys: `platform_key` when set,
+    /// otherwise the local key `aes_key` names. `None` when neither is.
     #[must_use]
     pub fn platform_key(&self) -> Option<PlatformKey> {
-        self.aws_kms_key
+        self.platform_key
             .clone()
-            .map(PlatformKey::AwsKms)
-            .or_else(|| self.aes_key.clone().map(PlatformKey::Local))
+            .or_else(|| self.aes_key.as_deref().map(PlatformKey::local))
     }
 
     /// The platform keys that only unwrap what they wrapped: the retired
-    /// ones, and the local key while a KMS key wraps in its place.
+    /// ones, and `aes_key` while `platform_key` wraps in its place.
     pub fn retired_platform_keys(&self) -> impl Iterator<Item = PlatformKey> + '_ {
-        self.aws_kms_key
+        self.platform_key
             .iter()
             .flat_map(|_| &self.aes_key)
             .chain(&self.retired_aes_keys)
-            .cloned()
-            .map(PlatformKey::Local)
-            .chain(
-                self.retired_aws_kms_keys
-                    .iter()
-                    .cloned()
-                    .map(PlatformKey::AwsKms),
-            )
+            .map(String::as_str)
+            .map(PlatformKey::local)
+            .chain(self.retired_platform_keys.iter().cloned())
     }
 }
 
@@ -602,8 +616,8 @@ impl Default for SecurityConfig {
             encryption: SecretProviderConfig::default(),
             aes_key: None,
             retired_aes_keys: Vec::new(),
-            aws_kms_key: None,
-            retired_aws_kms_keys: Vec::new(),
+            platform_key: None,
+            retired_platform_keys: Vec::new(),
             certification_key: None,
         }
     }
@@ -656,15 +670,19 @@ mod tests {
     }
 
     fn local(name: &str) -> PlatformKey {
-        PlatformKey::Local(name.to_string())
+        PlatformKey::Local(LocalKeyConfig {
+            name: name.to_string(),
+        })
     }
 
-    fn aws_kms(name: &str) -> PlatformKey {
-        PlatformKey::AwsKms(name.to_string())
+    fn aws_kms(key_id: &str) -> PlatformKey {
+        PlatformKey::AwsKms(AwsKmsKeyConfig {
+            key_id: key_id.to_string(),
+        })
     }
 
     #[test]
-    fn the_local_key_wraps_unless_a_kms_key_is_set() {
+    fn the_local_key_wraps_unless_a_platform_key_is_set() {
         let none = security(|_| {});
         assert_eq!(none.platform_key(), None);
         assert_eq!(none.retired_platform_keys().count(), 0);
@@ -680,15 +698,15 @@ mod tests {
         );
     }
 
-    /// With a KMS key set, the local key stops wrapping and still unwraps,
-    /// without being listed as retired.
+    /// With a platform key set, the local key stops wrapping and still
+    /// unwraps, without being listed as retired.
     #[test]
-    fn a_kms_key_wraps_in_place_of_the_local_key() {
+    fn a_platform_key_wraps_in_place_of_the_local_key() {
         let moved = security(|security| {
             security.aes_key = Some("AES_KEY_2".to_string());
             security.retired_aes_keys = vec!["AES_KEY".to_string()];
-            security.aws_kms_key = Some("arn:aws:kms:eu-west-1:1:key/new".to_string());
-            security.retired_aws_kms_keys = vec!["arn:aws:kms:eu-west-1:1:key/old".to_string()];
+            security.platform_key = Some(aws_kms("arn:aws:kms:eu-west-1:1:key/new"));
+            security.retired_platform_keys = vec![aws_kms("arn:aws:kms:eu-west-1:1:key/old")];
         });
         assert_eq!(
             moved.platform_key(),
@@ -703,16 +721,59 @@ mod tests {
             ]
         );
 
-        // Back to a local key: the KMS key is listed as retired.
-        let back = security(|security| {
-            security.aes_key = Some("AES_KEY_3".to_string());
-            security.retired_aws_kms_keys = vec!["arn:aws:kms:eu-west-1:1:key/new".to_string()];
-        });
-        assert_eq!(back.platform_key(), Some(local("AES_KEY_3")));
+        // Back to a local key: the KMS key is listed as retired, whichever
+        // setting names the local key.
+        for back in [
+            security(|security| {
+                security.aes_key = Some("AES_KEY_3".to_string());
+                security.retired_platform_keys = vec![aws_kms("arn:aws:kms:eu-west-1:1:key/new")];
+            }),
+            security(|security| {
+                security.platform_key = Some(local("AES_KEY_3"));
+                security.retired_platform_keys = vec![aws_kms("arn:aws:kms:eu-west-1:1:key/new")];
+            }),
+        ] {
+            assert_eq!(back.platform_key(), Some(local("AES_KEY_3")));
+            assert_eq!(
+                back.retired_platform_keys().collect::<Vec<_>>(),
+                [aws_kms("arn:aws:kms:eu-west-1:1:key/new")]
+            );
+        }
+    }
+
+    /// A platform key is a table with its kind as `type`.
+    #[test]
+    fn a_platform_key_is_read_by_its_type() {
+        let security: SecurityConfig = serde_json::from_value(serde_json::json!({
+            "aes_key": "AES_KEY",
+            "platform_key": { "type": "aws_kms", "key_id": "arn:aws:kms:eu-west-1:1:key/new" },
+            "retired_platform_keys": [
+                { "type": "local", "name": "AES_KEY_0" },
+                { "type": "aws_kms", "key_id": "arn:aws:kms:eu-west-1:1:key/old" },
+            ],
+        }))
+        .unwrap();
+
         assert_eq!(
-            back.retired_platform_keys().collect::<Vec<_>>(),
-            [aws_kms("arn:aws:kms:eu-west-1:1:key/new")]
+            security.platform_key(),
+            Some(aws_kms("arn:aws:kms:eu-west-1:1:key/new"))
         );
+        assert_eq!(
+            security.retired_platform_keys().collect::<Vec<_>>(),
+            [
+                local("AES_KEY"),
+                local("AES_KEY_0"),
+                aws_kms("arn:aws:kms:eu-west-1:1:key/old"),
+            ]
+        );
+
+        for unreadable in [
+            serde_json::json!({ "platform_key": { "type": "gcp_kms", "key_id": "k" } }),
+            serde_json::json!({ "platform_key": { "type": "aws_kms" } }),
+            serde_json::json!({ "platform_key": { "key_id": "k" } }),
+        ] {
+            assert!(serde_json::from_value::<SecurityConfig>(unreadable).is_err());
+        }
     }
 
     #[test]

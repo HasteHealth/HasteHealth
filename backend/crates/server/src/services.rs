@@ -1,4 +1,6 @@
-use crate::config::{PlatformKey, SecretProviderConfig, ServerConfig};
+use crate::config::{
+    AwsKmsKeyConfig, LocalKeyConfig, PlatformKey, SecretProviderConfig, ServerConfig,
+};
 use crate::document_storage;
 use crate::fhir_client::{
     CompiledPolicies, FHIRServerClient, ServerClientConfig, ServerPolicyCache,
@@ -173,8 +175,8 @@ pub fn secret_provider(
 
 /// Encryption under each tenant's own key, the keys kept in `repo`.
 ///
-/// Tenant keys are wrapped by the platform key the settings name: the AWS KMS
-/// key `security.aws_kms_key`, or else the local key `security.aes_key`.
+/// Tenant keys are wrapped by the platform key the settings name:
+/// `security.platform_key`, or else the local key `security.aes_key`.
 /// Without one the server runs, and whatever needs a tenant key fails. A key
 /// that a retired platform key wrapped is still unwrapped.
 #[must_use]
@@ -185,12 +187,14 @@ pub fn tenant_keys<Repo: TenantKeyProvider + Send + Sync + 'static>(
 ) -> Arc<TenantKeys<Repo>> {
     let wrapper = |platform_key: PlatformKey| -> Arc<dyn KeyWrapper> {
         match platform_key {
-            PlatformKey::Local(secret_name) => {
-                Arc::new(LocalKeyWrapper::new(secret_provider.clone(), secret_name))
+            PlatformKey::Local(LocalKeyConfig { name }) => {
+                Arc::new(LocalKeyWrapper::new(secret_provider.clone(), name))
             }
             // A tenant key is wrapped for its tenant: KMS gets the tenant's
             // id as the encryption context `tenant`.
-            PlatformKey::AwsKms(key_id) => Arc::new(AwsKmsKeyWrapper::new(key_id, "tenant")),
+            PlatformKey::AwsKms(AwsKmsKeyConfig { key_id }) => {
+                Arc::new(AwsKmsKeyWrapper::new(key_id, "tenant"))
+            }
         }
     };
     let security = &config.security;
