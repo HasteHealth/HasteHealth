@@ -23,6 +23,7 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 
 use crate::{
+    budget::{Budget, EXPRESSION_COST},
     compile::{DiscriminatorKind, DiscriminatorPath, Node},
     graph::BindingCodes,
     validators::{fixed_value::is_equal, pattern::validate_pattern},
@@ -31,36 +32,25 @@ use crate::{
 static FP_ENGINE: LazyLock<haste_fhirpath::FPEngine> = LazyLock::new(haste_fhirpath::FPEngine::new);
 
 /// Whether `value` belongs to the slice whose discriminating element is
-/// `target`, judged by one discriminator.
+/// `target`, judged by one discriminator. Out of budget the answer means
+/// nothing ([`Budget::exhausted`]).
 pub(crate) fn matches_discriminator(
     kind: DiscriminatorKind,
     path: &DiscriminatorPath,
     target: &Node,
     binding: &BindingCodes,
     value: &dyn MetaValue,
+    budget: &Budget,
 ) -> Result<bool, OperationOutcomeError> {
+    let unsupported =
+        |message| after_path(path, value, budget, IssueType::not_supported(), message);
     match kind {
-        DiscriminatorKind::Exists => any_discriminator_value(path, value, |_| Ok(true)),
-        DiscriminatorKind::Value => matches_value(path, target, binding, value),
-        DiscriminatorKind::Type => matches_type(path, target, value),
-        DiscriminatorKind::Profile => after_path(
-            path,
-            value,
-            IssueType::not_supported(),
-            "Profile discriminator type is not supported",
-        ),
-        DiscriminatorKind::Null => after_path(
-            path,
-            value,
-            IssueType::not_supported(),
-            "Null discriminator type is not supported",
-        ),
-        DiscriminatorKind::Unknown => after_path(
-            path,
-            value,
-            IssueType::not_supported(),
-            "Unsupported discriminator type",
-        ),
+        DiscriminatorKind::Exists => any_discriminator_value(path, value, budget, |_| Ok(true)),
+        DiscriminatorKind::Value => matches_value(path, target, binding, value, budget),
+        DiscriminatorKind::Type => matches_type(path, target, value, budget),
+        DiscriminatorKind::Profile => unsupported("Profile discriminator type is not supported"),
+        DiscriminatorKind::Null => unsupported("Null discriminator type is not supported"),
+        DiscriminatorKind::Unknown => unsupported("Unsupported discriminator type"),
     }
 }
 
@@ -70,10 +60,11 @@ pub(crate) fn matches_discriminator(
 fn after_path(
     path: &DiscriminatorPath,
     value: &dyn MetaValue,
+    budget: &Budget,
     issue_type: BoundCode<IssueType>,
     message: &str,
 ) -> Result<bool, OperationOutcomeError> {
-    any_discriminator_value(path, value, |_| Ok(false))?;
+    any_discriminator_value(path, value, budget, |_| Ok(false))?;
     Err(OperationOutcomeError::error(
         issue_type,
         message.to_string(),
@@ -90,17 +81,23 @@ fn after_path(
 fn any_discriminator_value(
     path: &DiscriminatorPath,
     value: &dyn MetaValue,
+    budget: &Budget,
     mut test: impl FnMut(&dyn MetaValue) -> Result<bool, OperationOutcomeError>,
 ) -> Result<bool, OperationOutcomeError> {
     match path {
         DiscriminatorPath::This => test(value),
-        DiscriminatorPath::Members(segments) => any_member_value(value, segments, &mut test),
+        DiscriminatorPath::Members(segments) => {
+            any_member_value(value, segments, budget, &mut test)
+        }
         DiscriminatorPath::Expression(expression) => {
+            if !budget.spend(EXPRESSION_COST) {
+                return Ok(false);
+            }
             let evaluation = pin!(FP_ENGINE.evaluate(expression, vec![value]));
             match evaluation.poll(&mut Context::from_waker(Waker::noop())) {
                 Poll::Ready(Ok(context)) => {
                     for value in context.values() {
-                        if test(*value)? {
+                        if budget.spend(1) && test(*value)? {
                             return Ok(true);
                         }
                     }
@@ -124,6 +121,7 @@ fn any_discriminator_value(
 fn any_member_value<F>(
     value: &dyn MetaValue,
     segments: &[String],
+    budget: &Budget,
     test: &mut F,
 ) -> Result<bool, OperationOutcomeError>
 where
@@ -135,8 +133,12 @@ where
     let Some(field) = value.get_field(segment) else {
         return Ok(false);
     };
-    for item in items(field) {
-        if any_member_value(item, rest, test)? {
+    // The first is read with its member name, which the path's depth has paid for.
+    for (at, item) in items(field).enumerate() {
+        if at > 0 && !budget.spend(1) {
+            break;
+        }
+        if any_member_value(item, rest, budget, test)? {
             return Ok(true);
         }
     }
@@ -158,20 +160,23 @@ fn matches_type(
     path: &DiscriminatorPath,
     target: &Node,
     value: &dyn MetaValue,
+    budget: &Budget,
 ) -> Result<bool, OperationOutcomeError> {
     let Some(expected) = target.types.as_ref() else {
         return after_path(
             path,
             value,
+            budget,
             IssueType::invalid(),
             "Slice value element definition must have types for type discriminator",
         );
     };
-    any_discriminator_value(path, value, |value| {
+    any_discriminator_value(path, value, budget, |value| {
         let found = value.fhir_type();
-        Ok(expected
-            .iter()
-            .any(|type_| type_.code.as_deref() == Some(found)))
+        Ok(budget.spend(expected.len())
+            && expected
+                .iter()
+                .any(|type_| type_.code.as_deref() == Some(found)))
     })
 }
 
@@ -180,20 +185,31 @@ fn matches_value(
     target: &Node,
     binding: &BindingCodes,
     value: &dyn MetaValue,
+    budget: &Budget,
 ) -> Result<bool, OperationOutcomeError> {
     if let Some(fixed) = target.fixed.as_ref().map(FixedValue::value) {
-        return any_discriminator_value(path, value, |value| is_equal(value, fixed));
+        return any_discriminator_value(path, value, budget, |value| {
+            is_equal(value, fixed, budget)
+        });
     }
     if let Some(pattern) = target.pattern.as_ref().map(PatternValue::value) {
-        return any_discriminator_value(path, value, |value| validate_pattern(value, pattern));
+        return any_discriminator_value(path, value, budget, |value| {
+            validate_pattern(value, pattern, budget)
+        });
     }
     match binding {
         BindingCodes::Codes(codes) => {
-            any_discriminator_value(path, value, |value| Ok(codes.matches(value)))
+            any_discriminator_value(
+                path,
+                value,
+                budget,
+                |value| Ok(codes.matches(value, budget)),
+            )
         }
         BindingCodes::None | BindingCodes::Unresolvable(_) => after_path(
             path,
             value,
+            budget,
             IssueType::invalid(),
             "Slice value element definition must have a fixed value, a pattern or a binding for value discriminator",
         ),
@@ -222,41 +238,49 @@ struct ComposeRule {
 
 impl ComposeRule {
     /// `system` is `None` for a bare `code`, whose system the binding implies.
-    fn contains(&self, system: Option<&str>, code: &str) -> bool {
-        (system.is_none() || self.system.is_none() || system == self.system.as_deref())
+    fn contains(&self, system: Option<&str>, code: &str, budget: &Budget) -> bool {
+        budget.spend(1)
+            && (system.is_none() || self.system.is_none() || system == self.system.as_deref())
             && self.codes.as_ref().is_none_or(|codes| codes.contains(code))
             && self
                 .value_sets
                 .iter()
-                .all(|value_set| value_set.contains(system, code))
+                .all(|value_set| value_set.contains(system, code, budget))
     }
 }
 
 impl ValueSetCodes {
-    fn contains(&self, system: Option<&str>, code: &str) -> bool {
-        self.include.iter().any(|rule| rule.contains(system, code))
-            && !self.exclude.iter().any(|rule| rule.contains(system, code))
+    fn contains(&self, system: Option<&str>, code: &str, budget: &Budget) -> bool {
+        self.include
+            .iter()
+            .any(|rule| rule.contains(system, code, budget))
+            && !self
+                .exclude
+                .iter()
+                .any(|rule| rule.contains(system, code, budget))
     }
 
     /// A `Coding` matches on its system and code, a `CodeableConcept` when any
-    /// of its codings does, and a `code` or `string` on the code.
-    fn matches(&self, value: &dyn MetaValue) -> bool {
+    /// of its codings does, and a `code` or `string` on the code. Out of budget
+    /// the answer means nothing ([`Budget::exhausted`]).
+    fn matches(&self, value: &dyn MetaValue, budget: &Budget) -> bool {
         let coding_matches = |coding: &Coding| {
             let system = coding
                 .system
                 .as_ref()
                 .and_then(|system| system.value.as_deref());
             let code = coding.code.as_ref().and_then(|code| code.value.as_deref());
-            system
-                .zip(code)
-                .is_some_and(|(system, code)| self.contains(Some(system), code))
+            budget.spend(1)
+                && system
+                    .zip(code)
+                    .is_some_and(|(system, code)| self.contains(Some(system), code, budget))
         };
         match value.fhir_type() {
             "Coding" => downcast::<Coding>(value).is_some_and(coding_matches),
             "CodeableConcept" => downcast::<CodeableConcept>(value)
                 .and_then(|concept| concept.coding.as_ref())
                 .is_some_and(|codings| codings.iter().any(coding_matches)),
-            _ => downcast_string(value).is_ok_and(|code| self.contains(None, &code)),
+            _ => downcast_string(value).is_ok_and(|code| self.contains(None, &code, budget)),
         }
     }
 }

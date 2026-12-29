@@ -17,10 +17,10 @@ Constraint rules decide nothing. For a search, `v3::visible` reads them as the r
 There is no V2 engine. `v2::translate` makes the `AccessPolicyV3` that decides as a V2 policy did, when the policy is loaded:
 
 - `engine` `full-access` is one permit rule.
-- A `rule-engine` rule without `combineBehavior` is a decision rule of its `effect` with its `target` and `condition`; `any` is a rule whose nested rules combine `permit-overrides`; `all-of` is a rule that applies only when every child's target holds and permits only when every child permits. The policy's rules combine `deny-overrides`, so a rule that denies ends the policy, as it did in V2.
+- A `rule-engine` rule decides as it did in V2: it permits, denies or, where its target is false, decides nothing. A rule without `combineBehavior` permits or denies by its `effect` where its `target` and `condition` hold, and a permit rule denies where its target holds and its condition does not. `any` permits where one of its rules does and denies where every one does; `all-of` denies where one does and permits where every one does. The policy grants a request when one of its rules permits and none denies, so a rule that denies ends the policy, as it did in V2.
 - `attribute` entries become principal-scope attributes when their operation reads neither `%request` nor another attribute, and request-scope ones otherwise. `%user.id` reads `%principal.user`, and a search attribute's `%x.entry.resource` reads its resources, `%x`. An operation written in FHIRPath becomes x-fhir-query.
 
-Two decisions change, as V3 intends: a deny rule whose condition is false no longer permits (V2 read it as a permit), and a permit rule whose condition is false is not applicable rather than a deny. What V3 cannot express, a computed search-type resource type say, does not translate and is reported; the server then evaluates nothing for the policy. The translation has no manifest: the server builds it as for a stored V3 policy, which checks V3's limits too.
+One decision changes, as V3 intends: a deny rule whose condition is false no longer permits (V2 read it as a permit). What V3 cannot express, a computed search-type resource type say, does not translate and is reported; the server then evaluates nothing for the policy. The translation has no manifest: the server builds it as for a stored V3 policy, which checks V3's limits too.
 
 ## A principal's policies
 
