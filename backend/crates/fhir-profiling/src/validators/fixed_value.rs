@@ -1,22 +1,22 @@
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 
-use crate::{slicing::items, steps::Steps, validators::utilities};
+use crate::{budget::Budget, slicing::items, validators::utilities};
 
 /// Validates perfect match between fixed value and data.
-/// Effectively this is a deep equality check between v1 and v2. Out of `steps` the
-/// answer is `false` and means nothing ([`Steps::spent`]).
+/// Effectively this is a deep equality check between v1 and v2. Out of budget the
+/// answer is `false` and means nothing ([`Budget::exhausted`]).
 pub fn is_equal(
     v1: &dyn MetaValue,
     v2: &dyn MetaValue,
-    steps: &Steps,
+    budget: &Budget,
 ) -> Result<bool, OperationOutcomeError> {
-    if !steps.take(1) {
+    if !budget.spend(1) {
         return Ok(false);
     }
     if let Some(primitive) = utilities::primitive_conversion(v1)? {
         let other = utilities::primitive_conversion(v2)?;
-        return Ok(steps.take(primitive.text_steps()) && Some(primitive) == other);
+        return Ok(budget.spend(primitive.text_cost()) && Some(primitive) == other);
     }
     if v1.fhir_type() != v2.fhir_type() {
         return Ok(false);
@@ -31,11 +31,11 @@ pub fn is_equal(
             // Could be an array, so compare the values pairwise and confirm
             // the lengths agree.
             let (held, other) = (items(v1).count(), items(v2).count());
-            if !steps.take(held + other) || held != other {
+            if !budget.spend(held + other) || held != other {
                 return Ok(false);
             }
             for (v1_value, v2_value) in items(v1).zip(items(v2)) {
-                if !is_equal(v1_value, v2_value, steps)? {
+                if !is_equal(v1_value, v2_value, budget)? {
                     return Ok(false);
                 }
             }
@@ -59,7 +59,7 @@ mod tests {
     use super::*;
 
     fn equal(v1: &dyn MetaValue, v2: &dyn MetaValue) -> bool {
-        is_equal(v1, v2, &Steps::new(1_000)).unwrap()
+        is_equal(v1, v2, &Budget::new(1_000)).unwrap()
     }
 
     #[test]

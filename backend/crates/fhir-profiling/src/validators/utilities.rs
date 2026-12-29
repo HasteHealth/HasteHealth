@@ -11,7 +11,7 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 
-use crate::steps::{BYTES_A_STEP, Steps};
+use crate::budget::{Budget, TEXT_BYTES_PER_COST};
 
 /// 067  public static final String `FP_String` = <http://hl7.org/fhirpath/System.String>;
 /// 068  public static final String `FP_Boolean` = <http://hl7.org/fhirpath/System.Boolean>;
@@ -37,11 +37,11 @@ pub enum Primitive<'a> {
 }
 
 impl Primitive<'_> {
-    /// The steps comparing it with another takes beyond the first: text is compared
-    /// byte by byte.
-    pub fn text_steps(&self) -> usize {
+    /// What comparing it with another costs on top of the comparison itself: text is
+    /// compared byte by byte.
+    pub fn text_cost(&self) -> usize {
         match self {
-            Primitive::String(text) => text.len() / BYTES_A_STEP,
+            Primitive::String(text) => text.len() / TEXT_BYTES_PER_COST,
             Primitive::Boolean(_) | Primitive::Number(_) => 0,
         }
     }
@@ -121,7 +121,7 @@ pub fn primitive_conversion(
 pub fn check_bare_primitive_pattern(
     data_to_check: &dyn MetaValue,
     pattern: &dyn MetaValue,
-    steps: &Steps,
+    budget: &Budget,
 ) -> Result<bool, OperationOutcomeError> {
     match pattern.fhir_type() {
         "http://hl7.org/fhirpath/System.String" => {
@@ -130,7 +130,8 @@ pub fn check_bare_primitive_pattern(
                 return Ok(false);
             };
 
-            Ok(steps.take(pattern_string.len() / BYTES_A_STEP) && pattern_string == value_string)
+            Ok(budget.spend(pattern_string.len() / TEXT_BYTES_PER_COST)
+                && pattern_string == value_string)
         }
         "http://hl7.org/fhirpath/System.Boolean" => {
             let pattern_boolean = downcast_meta_value::<bool>(pattern)?;

@@ -193,17 +193,18 @@ impl Default for SqlOnFhirConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ValidationConfig {
-    /// Most steps the validation of one resource against one profile takes: a
-    /// value read against an element, a type, a slice or an entry of a pattern.
-    /// A validation that would take more is refused with `too-costly`.
-    pub max_steps: u64,
+    /// The most the validation of one resource against one profile may cost.
+    /// Cost is added for each value read against an element, a type, a slice or
+    /// an entry of a pattern. A validation that would cost more is refused with
+    /// `too-costly`.
+    pub max_cost: u64,
 }
 
 impl ValidationConfig {
     #[must_use]
     pub fn limits(&self) -> haste_fhir_profiling::ValidationLimits {
         haste_fhir_profiling::ValidationLimits {
-            max_steps: self.max_steps,
+            max_cost: self.max_cost,
         }
     }
 }
@@ -211,7 +212,7 @@ impl ValidationConfig {
 impl Default for ValidationConfig {
     fn default() -> Self {
         Self {
-            max_steps: haste_fhir_profiling::ValidationLimits::default().max_steps,
+            max_cost: haste_fhir_profiling::ValidationLimits::default().max_cost,
         }
     }
 }

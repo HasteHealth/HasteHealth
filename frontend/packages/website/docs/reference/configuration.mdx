@@ -326,7 +326,7 @@ Limits on validating a resource against a profile: on a write, each profile its 
 
 | Key | Env var | Default | Notes |
 | --- | --- | --- | --- |
-| `validation.max_steps` | `HASTE_VALIDATION.max_steps` | `10000000` | Most steps the validation of one resource against one profile takes: a value read against an element, a type, a slice or an entry of a pattern. A validation that would take more is refused with `422` (`too-costly`). The example resources of US Core and CARIN Blue Button take under 4,000 each. |
+| `validation.max_cost` | `HASTE_VALIDATION.max_cost` | `10000000` | The most the validation of one resource against one profile may cost. Cost is added for each value read against an element, a type, a slice or an entry of a pattern. A validation that would cost more is refused with `422` (`too-costly`). The example resources of US Core and CARIN Blue Button cost under 4,000 each. |
 
 ### `[terminology]`
 

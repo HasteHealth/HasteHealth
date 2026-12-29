@@ -16,26 +16,27 @@ use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 use haste_reflect::MetaValue;
 use std::sync::Arc;
 
+mod budget;
 mod compile;
 mod graph;
 mod slicing;
-mod steps;
 mod validate;
 mod validators;
 
 /// What one validation of a value against a profile may cost.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ValidationLimits {
-    /// Most steps the validation takes: a value read against an element, a type, a slice
-    /// or an entry of a pattern, 64 bytes of text compared, or a byte of an issue
-    /// reported. One that would take more is refused as `too-costly`.
-    pub max_steps: u64,
+    /// The most the validation may cost. Cost is added for each value read against an
+    /// element, a type, a slice or an entry of a pattern, for each 64 bytes of text
+    /// compared and for each byte of an issue reported. One that would cost more is
+    /// refused as `too-costly`.
+    pub max_cost: u64,
 }
 
 impl Default for ValidationLimits {
     fn default() -> Self {
         Self {
-            max_steps: steps::MAX_STEPS,
+            max_cost: budget::MAX_COST,
         }
     }
 }
@@ -152,7 +153,7 @@ pub async fn validate_profile(
     }
     let graph = graph::graph_for(ctx.resolver.as_ref(), &ctx.profile, ctx.kept).await?;
     Ok(Outcome {
-        issue: validate::validate(&graph, ctx.root, ctx.limits.max_steps)?,
+        issue: validate::validate(&graph, ctx.root, ctx.limits.max_cost)?,
     })
 }
 

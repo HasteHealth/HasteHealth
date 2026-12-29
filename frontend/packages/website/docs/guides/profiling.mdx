@@ -154,7 +154,7 @@ A failed validation returns an `OperationOutcome` describing every violation, wi
 }
 ```
 
-A profile can ask for far more work than a resource is long: every slice of an element is tried on every value of it, and every entry of a pattern is looked for among the values. A validation that would take more than [`validation.max_steps`](/docs/reference/configuration#validation) steps is refused with `422` and a `too-costly` issue rather than run to its end.
+A profile can ask for far more work than a resource is long: every slice of an element is tried on every value of it, and every entry of a pattern is looked for among the values. A validation that would cost more than [`validation.max_cost`](/docs/reference/configuration#validation) is refused with `422` and a `too-costly` issue rather than run to its end.
 
 **Related Documentation**:
 - **[View StructureDefinition schema →](/docs/reference/fhir/model/resources/StructureDefinition)**

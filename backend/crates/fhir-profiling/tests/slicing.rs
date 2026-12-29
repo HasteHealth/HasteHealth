@@ -553,10 +553,10 @@ async fn too_costly(resolver: Arc<Fixed>, url: &str, resource: &Resource) -> boo
 }
 
 /// Every value of a sliced element is tried on every slice it is not in, so the work is
-/// the product of two sizes: within a validation's steps it is done, and past them the
+/// the product of two sizes: within a validation's budget it is done, and past it the
 /// validation is refused.
 #[tokio::test]
-async fn slices_times_values_past_a_validations_steps_are_too_costly() {
+async fn slices_times_values_past_a_validations_budget_are_too_costly() {
     const URL: &str = "http://example.org/StructureDefinition/sliced-patient";
     let resolver = Fixed::new([sliced_by_url(URL, 10_000)]);
 
@@ -578,7 +578,7 @@ async fn slices_times_values_past_a_validations_steps_are_too_costly() {
 
 /// Each entry of a pattern's list is looked for among the value's.
 #[tokio::test]
-async fn pattern_entries_times_values_past_a_validations_steps_are_too_costly() {
+async fn pattern_entries_times_values_past_a_validations_budget_are_too_costly() {
     const URL: &str = "http://example.org/StructureDefinition/patterned-patient";
     let (profile, patient) = patterned_codings(URL, 200);
     let outcome = validate_profile_by_url(
@@ -601,7 +601,7 @@ async fn pattern_entries_times_values_past_a_validations_steps_are_too_costly() 
 /// An issue quotes the pattern its value does not match, so the issues of many values
 /// against a long pattern are many times the size of either.
 #[tokio::test]
-async fn issues_past_a_validations_steps_are_too_costly() {
+async fn issues_past_a_validations_budget_are_too_costly() {
     const URL: &str = "http://example.org/StructureDefinition/named-patient";
     let profile = |text: &str| {
         structure_definition(
@@ -635,16 +635,16 @@ async fn issues_past_a_validations_steps_are_too_costly() {
     assert!(too_costly(Fixed::new([profile(&long)]), URL, &patient(1_000)).await);
 }
 
-/// The issues of `resource` against the profile at `url`, in at most `max_steps` steps:
-/// `None` when that is too few.
+/// The issues of `resource` against the profile at `url`, at a cost of at most `max_cost`:
+/// `None` when that is too little.
 async fn within(
     resolver: &Arc<impl CanonicalResolver>,
     url: &str,
     resource: &Resource,
-    max_steps: u64,
+    max_cost: u64,
 ) -> Option<Value> {
     let arguments =
-        FHIRProfileArguments::new(resolver.clone()).with_limits(ValidationLimits { max_steps });
+        FHIRProfileArguments::new(resolver.clone()).with_limits(ValidationLimits { max_cost });
     match validate_profile_by_url(arguments, url, resource).await {
         Ok(outcome) => Some(serde_json::to_value(&outcome.issue).unwrap()),
         Err(error) => {
@@ -661,9 +661,9 @@ async fn within(
     }
 }
 
-/// Fails unless the validation is refused at every limit below the steps it takes and
-/// gives the same issues at every limit from there: a comparison cut short is never
-/// taken for its answer. Returns the steps it takes.
+/// Fails unless the validation is refused at every limit below the least that is enough
+/// and gives the same issues at every limit from there: a comparison cut short is never
+/// taken for its answer. Returns that limit.
 async fn refused_or_whole(
     resolver: &Arc<impl CanonicalResolver>,
     url: &str,
@@ -671,24 +671,24 @@ async fn refused_or_whole(
 ) -> u64 {
     let whole = within(resolver, url, resource, u64::MAX).await.unwrap();
     let mut needed = None;
-    for max_steps in 0..100_000 {
-        match (within(resolver, url, resource, max_steps).await, needed) {
+    for max_cost in 0..100_000 {
+        match (within(resolver, url, resource, max_cost).await, needed) {
             (None, None) => {}
             (Some(issues), _) => {
-                assert_eq!(issues, whole, "in {max_steps} steps");
-                needed.get_or_insert(max_steps);
-                if needed.is_some_and(|needed| max_steps > needed + 64) {
+                assert_eq!(issues, whole, "at a cost of {max_cost}");
+                needed.get_or_insert(max_cost);
+                if needed.is_some_and(|needed| max_cost > needed + 64) {
                     break;
                 }
             }
-            (None, Some(needed)) => panic!("{needed} steps were enough, {max_steps} are not"),
+            (None, Some(needed)) => panic!("a budget of {needed} was enough, {max_cost} is not"),
         }
     }
-    needed.expect("fewer than 100,000 steps")
+    needed.expect("a cost under 100,000")
 }
 
 #[tokio::test]
-async fn a_validation_out_of_steps_is_refused_whatever_it_had_found() {
+async fn a_validation_out_of_budget_is_refused_whatever_it_had_found() {
     let us_core = Arc::new(UsCore);
     let parsed =
         |resource: Value| -> Resource { FHIRRelease::R4.parse_any_type_value(resource).unwrap() };
@@ -771,10 +771,10 @@ fn names_sliced_by_value(url: &str, fixed: &[Value], names: &[Value]) -> (Arc<Fi
     )
 }
 
-/// What a comparison reads takes steps, where it reads much to answer little: the
+/// What a comparison reads has a cost, where it reads much to answer little: the
 /// lengths of two lists, and text that is the same for long.
 #[tokio::test]
-async fn what_a_comparison_reads_takes_steps() {
+async fn what_a_comparison_reads_has_a_cost() {
     const URL: &str = "http://example.org/StructureDefinition/named";
     let given = |count: usize| json!({"given": vec!["a"; count]});
     let text = |last: char| json!({"text": format!("{}{last}", "a".repeat(64_000))});
@@ -788,7 +788,7 @@ async fn what_a_comparison_reads_takes_steps() {
         let (resolver, patient) = names_sliced_by_value(URL, &fixed, &names);
         let whole = within(&resolver, URL, &patient, u64::MAX).await.unwrap();
         assert_eq!(whole, json!([]));
-        // A hundred comparisons, of 800 list entries or 1,000 steps of text each.
+        // A hundred comparisons, of 800 list entries or text costing 1,000 each.
         assert_eq!(within(&resolver, URL, &patient, 20_000).await, None);
         assert_eq!(
             within(&resolver, URL, &patient, 1_000_000).await,
@@ -820,10 +820,10 @@ async fn what_a_comparison_reads_takes_steps() {
     );
 }
 
-/// What is passed over on the way to an answer takes steps: the types of an element
+/// What is passed over on the way to an answer has a cost: the types of an element
 /// before the one a value has, and the values a discriminator's path goes through.
 #[tokio::test]
-async fn what_is_passed_over_takes_steps() {
+async fn what_is_passed_over_has_a_cost() {
     // A hundred names, each of the last of 301 types.
     const TYPED: &str = "http://example.org/StructureDefinition/typed";
     let mut types = vec![json!({"code": "string"}); 300];

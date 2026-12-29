@@ -17,10 +17,10 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 
 use crate::{
+    budget::{Budget, SLICE_COST},
     compile::{MaxCardinality, Node, NodeId, Slicing, SlicingError},
     graph::{BindingCodes, GraphProfile, Link, ProfileGraph, TargetError},
     slicing::{items, matches_discriminator},
-    steps::{SLICE_STEPS, Steps},
     validators::{fixed_value::is_equal, pattern::validate_pattern},
 };
 
@@ -38,20 +38,20 @@ struct State<'g> {
     /// as `(profile, value address)` pairs, so a profile that names itself, or
     /// a cycle of profiles, is applied to a value once.
     applied: Vec<(usize, usize)>,
-    steps: Steps,
+    budget: Budget,
 }
 
 impl State<'_> {
-    /// Takes `count` steps of the validation.
-    fn take(&self, count: usize) -> Result<(), OperationOutcomeError> {
-        if self.steps.take(count) {
+    /// Spends `cost` of the validation's budget.
+    fn spend(&self, cost: usize) -> Result<(), OperationOutcomeError> {
+        if self.budget.spend(cost) {
             Ok(())
         } else {
             Err(too_costly())
         }
     }
 
-    /// Adds an issue. Each byte of its text takes a step: an issue quotes its pattern or
+    /// Adds an issue. Each byte of its text costs one: an issue quotes its pattern or
     /// fixed value, of any size, for each value that does not match.
     fn report(
         &mut self,
@@ -60,14 +60,14 @@ impl State<'_> {
         code: BoundCode<IssueType>,
         diagnostic: String,
     ) -> Result<(), OperationOutcomeError> {
-        self.take(location.len() + diagnostic.len())?;
+        self.spend(location.len() + diagnostic.len())?;
         self.issues
             .push(issue(location, severity, code, diagnostic));
         Ok(())
     }
 }
 
-/// What a validation out of steps answers: 422, as the resource and its profile are
+/// What a validation out of budget answers: 422, as the resource and its profile are
 /// well formed but together past this server's limits.
 fn too_costly() -> OperationOutcomeError {
     let error = OperationOutcomeError::error(
@@ -79,29 +79,29 @@ fn too_costly() -> OperationOutcomeError {
     OperationOutcomeError::unprocessable(error.outcome().clone())
 }
 
-/// Validates `value` against the graph's root profile, in at most `steps` steps
-/// ([`crate::steps`]).
+/// Validates `value` against the graph's root profile, at a cost of at most `max_cost`
+/// ([`crate::budget`]).
 ///
 /// # Errors
 ///
 /// Returns an error when the profile cannot be evaluated: a nested profile
 /// that does not resolve, a discriminator that is not supported, an invalid
-/// cardinality. Returns `too-costly` (422) when the steps run out.
+/// cardinality. Returns `too-costly` (422) when the budget runs out.
 pub(crate) fn validate(
     graph: &ProfileGraph,
     value: &dyn MetaValue,
-    steps: u64,
+    max_cost: u64,
 ) -> Result<Vec<OperationOutcomeIssue>, OperationOutcomeError> {
     let mut state = State {
         location: Vec::with_capacity(16),
         issues: Vec::new(),
         applied: vec![(0, std::ptr::from_ref(value).addr())],
-        steps: Steps::new(steps),
+        budget: Budget::new(max_cost),
     };
     validate_node(graph, &mut state, 0, 0, Some(value))?;
-    // A comparison out of steps answers without having compared, and the walk goes on
-    // to its next step, where it ends. This ends one that had no next step.
-    if state.steps.spent() {
+    // A comparison out of budget answers without having compared, and the walk ends the
+    // next time it spends. This ends one that had nothing more to spend on.
+    if state.budget.exhausted() {
         return Err(too_costly());
     }
     Ok(state.issues)
@@ -160,7 +160,7 @@ fn validate_node<'g>(
 ) -> Result<(), OperationOutcomeError> {
     let definition = &graph.profiles[profile].compiled.nodes[node];
     let count = value.map_or(0, |value| items(value).count());
-    state.take(1 + count)?;
+    state.spend(1 + count)?;
     check_cardinality(state, definition, count)?;
     let Some(value) = value else {
         return Ok(());
@@ -238,7 +238,7 @@ fn validate_item<'g>(
     validate_types(graph, state, profile, definition, item)?;
 
     if let Some(pattern) = definition.pattern.as_ref().map(PatternValue::value)
-        && !validate_pattern(item, pattern, &state.steps)?
+        && !validate_pattern(item, pattern, &state.budget)?
     {
         state.report(
             location(&state.location),
@@ -249,7 +249,7 @@ fn validate_item<'g>(
     }
 
     if let Some(fixed) = definition.fixed.as_ref().map(FixedValue::value)
-        && !is_equal(item, fixed, &state.steps)?
+        && !is_equal(item, fixed, &state.budget)?
     {
         state.report(
             location(&state.location),
@@ -304,8 +304,8 @@ fn validate_types<'g>(
     let matching = types
         .iter()
         .position(|type_| conformant_to_type(type_.code.as_deref(), value_type));
-    // The first type is read with the value; each type passed over takes a step.
-    state.take(matching.unwrap_or(types.len()))?;
+    // The first type is read with the value; each type passed over costs one.
+    state.spend(matching.unwrap_or(types.len()))?;
     let Some(matching) = matching.map(|at| &types[at]) else {
         // Reported without a location, as it always has been.
         state.report(
@@ -320,7 +320,7 @@ fn validate_types<'g>(
         return Ok(());
     };
     for slot in &matching.profiles {
-        state.take(1)?;
+        state.spend(1)?;
         let nested = match &graph.profiles[profile].links[*slot] {
             Link::Profile(nested) => *nested,
             link => return Err(link.error()),
@@ -363,7 +363,7 @@ fn validate_slicing<'g>(
     };
 
     let discriminators = slicing.discriminators.as_ref().map_err(slicing_error)?;
-    state.take(slicing.slices.len() + candidates.len())?;
+    state.spend(slicing.slices.len() + candidates.len())?;
 
     // Each value goes to the first slice it matches, in slice order.
     let mut remaining = candidates;
@@ -401,14 +401,14 @@ fn validate_slicing<'g>(
                         ));
                     }
                     let target = &graph.profiles[target_profile].compiled.nodes[target_node];
-                    state.take(SLICE_STEPS + discriminator.path.depth())?;
+                    state.spend(SLICE_COST + discriminator.path.depth())?;
                     if !matches_discriminator(
                         discriminator.kind,
                         &discriminator.path,
                         target,
                         &matcher.binding,
                         candidate.1,
-                        &state.steps,
+                        &state.budget,
                     )? {
                         return Ok(false);
                     }
