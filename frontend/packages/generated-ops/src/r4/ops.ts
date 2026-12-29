@@ -1108,6 +1108,40 @@ export namespace HasteHealthListRefreshTokens {
     ],
   } as fhirTypes.OperationDefinition);
 }
+export namespace HasteHealthRotateSecret {
+  export type Input = Record<string, never>;
+  export type Output = { secret: fhirTypes.string };
+  export type IOp = IOperation<Input, Output>;
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
+    resourceType: "OperationDefinition",
+    id: "haste-health-rotate-secret",
+    url: "https://haste.health/OperationDefinition/rotate-secret",
+    version: "4.0.1",
+    name: "RotateClientSecret",
+    status: "draft",
+    kind: "operation",
+    publisher: "HasteHealth",
+    description:
+      "Give a client application a new secret. The server generates the secret, stores only its hash and returns the secret once: it cannot be read again. The secret the client had stops working. The caller must be allowed to update the client application.",
+    code: "rotate-secret",
+    system: false,
+    type: false,
+    instance: true,
+    affectsState: true,
+    resource: ["ClientApplication"],
+    parameter: [
+      {
+        name: "secret",
+        use: "out",
+        min: 1,
+        max: "1",
+        documentation:
+          "The new secret. It is not stored and is not returned again.",
+        type: "string",
+      },
+    ],
+  } as fhirTypes.OperationDefinition);
+}
 export namespace HasteHealthDeleteScope {
   export type Input = { client_id: fhirTypes.id };
   export type Output = fhirTypes.OperationOutcome;
@@ -1368,6 +1402,61 @@ export namespace HasteHealthTenantBranding {
         documentation:
           "Logo for the tenant as a PNG Binary, if one has been set.",
         type: "Binary",
+      },
+    ],
+  } as fhirTypes.OperationDefinition);
+}
+export namespace HasteHealthValidateResource {
+  export type Input = {
+    profile?: fhirTypes.StructureDefinition;
+    resource: fhirTypes.Resource;
+  };
+  export type Output = fhirTypes.OperationOutcome;
+  export type IOp = IOperation<Input, Output>;
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
+    resourceType: "OperationDefinition",
+    id: "haste-health-validate-resource",
+    url: "https://haste.health/OperationDefinition/validate-resource",
+    version: "4.0.1",
+    name: "ValidateResource",
+    status: "draft",
+    kind: "operation",
+    date: "2026-12-25T00:00:00+00:00",
+    publisher: "HasteHealth",
+    description:
+      "Validate a resource against a profile without storing either: a stored profile on its instance, or a draft StructureDefinition given as `profile` on the type. The answer is the one a write of the resource claiming the profile would get.",
+    code: "validate-resource",
+    system: false,
+    type: true,
+    instance: true,
+    resource: ["StructureDefinition"],
+    parameter: [
+      {
+        name: "profile",
+        use: "in",
+        min: 0,
+        max: "1",
+        documentation:
+          "A draft profile to validate against in place of a stored one, when the operation is invoked on the type: a StructureDefinition whose derivation is constraint, with its snapshot. It is not stored. The profiles and value sets it names are the project's.",
+        type: "StructureDefinition",
+      },
+      {
+        name: "resource",
+        use: "in",
+        min: 1,
+        max: "1",
+        documentation:
+          "The resource to validate. It is not stored, and need not name the profile in its meta.profile.",
+        type: "Resource",
+      },
+      {
+        name: "return",
+        use: "out",
+        min: 1,
+        max: "1",
+        documentation:
+          "What the profile finds wrong with the resource: one issue for each, naming the element of the profile in its diagnostics and the place in the resource in its location. A resource that conforms gets a single informational issue saying so.",
+        type: "OperationOutcome",
       },
     ],
   } as fhirTypes.OperationDefinition);

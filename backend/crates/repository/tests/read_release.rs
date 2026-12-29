@@ -18,7 +18,7 @@ use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::{
     fhir::{CachePolicy, FHIRRepository},
     pg::PGConnection,
-    sequence::ResourceSequential,
+    sequence::{ReadLimit, ResourceSequential},
 };
 use sqlx::PgPool;
 
@@ -170,11 +170,16 @@ async fn every_read_gives_a_resource_of_its_rows_release(pool: PgPool) -> sqlx::
     );
 
     let sequence = repo
-        .get_sequence(&tenant, &project, 0, i64::MAX, None)
+        .get_sequence(&tenant, &project, None, 0, i64::MAX, ReadLimit::rows(100))
         .await
-        .unwrap();
+        .unwrap()
+        .rows;
     assert_eq!(
-        read(sequence.into_iter().map(|row| row.resource.0)),
+        read(
+            sequence
+                .into_iter()
+                .map(|row| row.expect("the row decodes").resource.0)
+        ),
         [observation(), patient(), patient()]
     );
 

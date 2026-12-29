@@ -346,7 +346,6 @@ async fn directive_expressions<B: Backend>(
 
     let mut expressions: Vec<String> = system_parameters(ctx.fhir_version.release())
         .of_resource_type(resource_type)
-        .iter()
         .filter_map(reference_expression)
         .collect();
     // Parameters such as `patient` and `subject` share an expression.

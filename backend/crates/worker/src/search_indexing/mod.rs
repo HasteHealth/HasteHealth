@@ -1,31 +1,37 @@
 use crate::{
-    indexing_lock::{IndexLockProvider, postgres::ProjectLockIndex},
+    feed_cursor::{self, Lease, Leaseholder},
     traits::Worker,
 };
 use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
-use haste_fhir_search::{IndexResource, SearchEngine};
+use haste_fhir_search::project_parameters::ParametersByProject;
+use haste_fhir_search::{IndexOutcome, IndexResource, SearchEngine, extraction};
 use haste_fhirpath::FHIRPathError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use haste_repository::config::{RepoConfig, create_repo};
 use haste_repository::{
-    failed_indexing::{FailedIndexRecord, FailedIndexingProvider},
-    fhir::FHIRRepository,
+    failed_indexing::FailedIndexRecord,
     pg::PGConnection,
-    sequence::{ResourcePollingValue, ResourceSequential},
-    types::{SearchIndexBackend, SupportedFHIRVersions},
+    sequence::{ResourcePollingValue, ResourceSequential, UndecodedRow},
+    types::SearchIndexBackend,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::{Acquire, query_as};
 use std::{
-    sync::Arc,
+    collections::HashMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    },
     time::{Duration, Instant},
 };
 use tokio::{
-    sync::{Mutex, OwnedSemaphorePermit, Semaphore},
+    sync::{Mutex, Notify, OwnedSemaphorePermit, Semaphore, oneshot, watch},
     task::{JoinError, JoinHandle, JoinSet},
+    time::MissedTickBehavior,
 };
+
+mod run;
 
 #[derive(OperationOutcomeError, Debug)]
 pub enum IndexingWorkerError {
@@ -54,139 +60,405 @@ pub enum IndexingWorkerError {
     ResourceTypeError(#[from] ResourceTypeError),
 }
 
-struct ProjectReturn {
+/// How much a worker reads and writes at once.
+#[derive(Clone, Copy, Debug)]
+struct Limits {
+    /// The most rows one read of a project returns, and the most a lane
+    /// writes at once.
+    batch_size: u64,
+    /// The most cursors leased at once, each of them a run.
+    runs: usize,
+    /// The lanes of a run.
+    lanes: usize,
+    /// The most rows of a chunk that is small: one that goes to one lane
+    /// whole.
+    small_chunk_rows: usize,
+    /// The most writes to the search index in flight, over every run's
+    /// lanes.
+    writes: usize,
+    /// The most bytes the worker's runs hold between them, from their read
+    /// to the cursor's move past them ([`BytesInFlight`]). The runs that
+    /// are reading share it equally.
+    bytes_in_flight: u64,
+    /// How long a run that has caught up waits for more rows before it
+    /// gives its lease back. Zero: it does not wait.
+    linger: Duration,
+    /// How long a run reads on once every run slot is taken, before it
+    /// gives its lease back for the cursor claimed longest ago to take.
+    turn: Duration,
+    /// How many rows a project's run has still to read when it splits the
+    /// project into its slots. Unset: a run splits no project.
+    split_lag_rows: Option<u64>,
+    /// How long no slot of a project that a run split is claimed before a
+    /// worker merges it.
+    quiet_before_merge: Duration,
+}
+
+impl Limits {
+    /// The most rows of one write of a lane, and of a lane's queue.
+    fn lane_batch(&self) -> usize {
+        usize::try_from(self.batch_size)
+            .unwrap_or(usize::MAX)
+            .max(1)
+    }
+}
+
+/// The bytes a worker's runs hold between them: read and not yet
+/// acknowledged, or taken for a read being made. A read takes only what is
+/// left of [`Limits::bytes_in_flight`], so the worker holds no more than
+/// that and one row for each read being made: a read passes what it took by
+/// its last row, and a run that holds nothing reads a row whatever is left.
+#[derive(Default)]
+struct BytesInFlight {
+    held: AtomicU64,
+    /// Told whenever bytes are given back.
+    given_back: Notify,
+}
+
+impl BytesInFlight {
+    /// Takes `wanted` of what is left of `most`, or half of what is left if
+    /// that is less, and returns how much. With less than `wanted` left it
+    /// takes nothing, unless `whatever_is_left` will do: a read is then not
+    /// made for a few rows where a later one returns many.
+    ///
+    /// Half, because a read returns far less than a run may hold, and what
+    /// is taken for it is kept from the other runs until it returns: the
+    /// reads they make meanwhile then find half as much each, and not
+    /// nothing.
+    fn take(&self, most: u64, wanted: u64, whatever_is_left: bool) -> u64 {
+        let mut taken = 0;
+        let _ = self
+            .held
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |held| {
+                let left = most.saturating_sub(held);
+                taken = if whatever_is_left || left >= wanted {
+                    wanted.min(left.div_ceil(2))
+                } else {
+                    0
+                };
+                (taken > 0).then(|| held + taken)
+            });
+        taken
+    }
+
+    fn give_back(&self, bytes: u64) {
+        if bytes > 0 {
+            self.held.fetch_sub(bytes, Ordering::Relaxed);
+            self.given_back.notify_waiters();
+        }
+    }
+}
+
+/// What a worker indexes with, shared by its runs.
+struct Indexing<Engine> {
+    repo: Arc<PGConnection>,
+    engine: Arc<Engine>,
+    /// Each project's own `SearchParameter`s, as this process has read them
+    /// from the repository.
+    parameters: ParametersByProject,
+    holder: Leaseholder,
+    held_leases: Arc<HeldLeases>,
+    limits: Limits,
+    /// The watermark the runs read up to, as last read.
+    watermark: watch::Sender<i64>,
+    /// Told by a run that has read up to the watermark and found rows on
+    /// the way: more may have been written meanwhile.
+    watermark_wanted: Notify,
+    /// A permit for each run the worker may still start.
+    slots: Arc<Semaphore>,
+    /// Whether a cursor may be waiting for a slot: the last claim had none
+    /// free, or took every free one. Runs then give their leases back as
+    /// they catch up or their turn ends, and keep them otherwise.
+    slot_may_be_wanted: AtomicBool,
+    /// Tells the runs that are waiting for rows that a cursor may be
+    /// waiting for a slot, and that the worker is stopping: they give their
+    /// leases back.
+    slot_wanted: Notify,
+    /// A permit for each write to the search index that may still start.
+    write_permits: Semaphore,
+    /// How many runs are reading.
+    reading: AtomicUsize,
+    /// What the runs hold of [`Limits::bytes_in_flight`].
+    bytes_in_flight: Arc<BytesInFlight>,
+    stopping: AtomicBool,
+}
+
+impl<Engine> Indexing<Engine> {
+    fn new(
+        repo: Arc<PGConnection>,
+        engine: Arc<Engine>,
+        holder: Leaseholder,
+        limits: Limits,
+    ) -> Self {
+        let permits = |most: usize| most.clamp(1, Semaphore::MAX_PERMITS);
+        Indexing {
+            repo,
+            engine,
+            parameters: ParametersByProject::default(),
+            holder,
+            held_leases: Arc::default(),
+            limits,
+            watermark: watch::Sender::new(0),
+            watermark_wanted: Notify::new(),
+            slots: Arc::new(Semaphore::new(permits(limits.runs))),
+            slot_may_be_wanted: AtomicBool::new(false),
+            slot_wanted: Notify::new(),
+            write_permits: Semaphore::new(permits(limits.writes)),
+            reading: AtomicUsize::new(0),
+            bytes_in_flight: Arc::default(),
+            stopping: AtomicBool::new(false),
+        }
+    }
+
+    /// Has the runs read up to `safe_sequence`, if they do not already.
+    fn publish(&self, safe_sequence: i64) {
+        self.watermark.send_if_modified(|watermark| {
+            let moved = safe_sequence > *watermark;
+            if moved {
+                *watermark = safe_sequence;
+            }
+            moved
+        });
+    }
+
+    /// What one run may hold of [`Limits::bytes_in_flight`]: the runs that
+    /// are reading share it equally, so a project indexed alone reads as far
+    /// ahead as the worker allows, and one of many no further than it can
+    /// write in its turn.
+    fn share_of_bytes_in_flight(&self) -> u64 {
+        let reading = self.reading.load(Ordering::Relaxed).max(1);
+        self.limits.bytes_in_flight / reading as u64
+    }
+
+    fn slot_may_be_wanted(&self) -> bool {
+        self.slot_may_be_wanted.load(Ordering::Relaxed)
+    }
+
+    /// Whether a run started at `started` has had its turn: a cursor may be
+    /// waiting for its slot.
+    fn turn_is_over(&self, started: Instant) -> bool {
+        self.slot_may_be_wanted() && started.elapsed() >= self.limits.turn
+    }
+
+    fn is_stopping(&self) -> bool {
+        self.stopping.load(Ordering::Relaxed)
+    }
+}
+
+/// A lease the worker holds and is indexing a run under.
+struct HeldLease {
     tenant: TenantId,
     project: ProjectId,
-    /// What the project's resources are indexed as.
-    fhir_version: SupportedFHIRVersions,
+    /// Tells the run's task that the lease is lost.
+    lost: oneshot::Sender<()>,
+    /// When the lease runs out unless renewed, by this worker's clock: never
+    /// later than the database's `lease_expires_at`.
+    expires: Instant,
 }
 
-/// Reads projects in primary key order, `page_size` at a time, reading the
-/// next page only once the current one has been handed out. Each page starts
-/// after the last project of the one before rather than at an offset, so a
-/// project created or deleted meanwhile moves no other project across a page
-/// boundary.
-struct ProjectPages {
-    page_size: u64,
-    page: std::vec::IntoIter<ProjectReturn>,
-    after: Option<(TenantId, ProjectId)>,
-    read_all: bool,
-}
+/// The leases this worker holds, by epoch: one for each of its runs, which
+/// [`renew_leases`] keeps alive.
+#[derive(Default)]
+struct HeldLeases(std::sync::Mutex<HashMap<i64, HeldLease>>);
 
-impl ProjectPages {
-    fn new(page_size: u64) -> Self {
-        Self {
-            page_size,
-            page: Vec::new().into_iter(),
-            after: None,
-            read_all: false,
+impl HeldLeases {
+    fn leases(&self) -> std::sync::MutexGuard<'_, HashMap<i64, HeldLease>> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Has `lease` renewed from now on. The receiver resolves if the lease
+    /// is lost before it is [forgotten](Self::forget).
+    fn hold(&self, lease: &Lease, expires: Instant) -> oneshot::Receiver<()> {
+        let (lost, is_lost) = oneshot::channel();
+        self.leases().insert(
+            lease.epoch,
+            HeldLease {
+                tenant: lease.tenant.clone(),
+                project: lease.project.clone(),
+                lost,
+                expires,
+            },
+        );
+        is_lost
+    }
+
+    /// Stops renewing the lease and telling its task of a loss: its run is
+    /// ending it or is done with, or the lease is left to lapse.
+    fn forget(&self, epoch: i64) {
+        self.leases().remove(&epoch);
+    }
+
+    fn held(&self) -> Vec<(TenantId, ProjectId, i64)> {
+        self.leases()
+            .iter()
+            .map(|(epoch, held)| (held.tenant.clone(), held.project.clone(), *epoch))
+            .collect()
+    }
+
+    /// Records a renewal of `sent`: the leases in `renewed` now last until
+    /// `expires`, and each of the others is lost.
+    fn renewed(&self, sent: &[(TenantId, ProjectId, i64)], renewed: &[i64], expires: Instant) {
+        let mut leases = self.leases();
+        for (.., epoch) in sent {
+            if renewed.contains(epoch) {
+                if let Some(held) = leases.get_mut(epoch) {
+                    held.expires = expires;
+                }
+            } else if let Some(held) = leases.remove(epoch) {
+                let _ = held.lost.send(());
+            }
         }
     }
 
-    /// Returns the next project, or `None` once every project has been
-    /// returned.
-    async fn next(
-        &mut self,
-        repo: &PGConnection,
-    ) -> Result<Option<ProjectReturn>, OperationOutcomeError> {
-        loop {
-            if let Some(project) = self.page.next() {
-                return Ok(Some(project));
-            }
-            if self.read_all {
-                return Ok(None);
-            }
-            let after = self
-                .after
-                .as_ref()
-                .map(|(tenant, project)| (tenant, project));
-            let page = get_projects(repo, after, self.page_size.cast_signed()).await?;
-            // A short page is the last one. A full one may be followed by an empty one.
-            self.read_all = page.is_empty() || (page.len() as u64) < self.page_size;
-            if let Some(last) = page.last() {
-                self.after = Some((last.tenant.clone(), last.project.clone()));
-            }
-            self.page = page.into_iter();
+    /// Loses every lease that has run out by this worker's clock.
+    fn lose_expired(&self, now: Instant) {
+        self.leases()
+            .extract_if(|_, held| held.expires <= now)
+            .for_each(|(_, held)| {
+                let _ = held.lost.send(());
+            });
+    }
+}
+
+/// Stops the renewals of a lease when its run's task ends, however it ends.
+/// A task that panicked would otherwise keep its cursor leased for as long
+/// as the worker runs.
+struct Renewed<'a>(&'a HeldLeases, i64);
+
+impl Drop for Renewed<'_> {
+    fn drop(&mut self) {
+        self.0.forget(self.1);
+    }
+}
+
+/// Renews the held leases every third of a lease, for as long as it is
+/// polled, and tells a run's task when its lease is lost: another worker
+/// claimed the cursor, or no renewal has succeeded for a whole lease.
+async fn renew_leases(repo: Arc<PGConnection>, holder: Leaseholder, held_leases: Arc<HeldLeases>) {
+    let period = (holder.lease_duration / 3).max(Duration::from_millis(1));
+    let mut ticks = tokio::time::interval(period);
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        let held = held_leases.held();
+        if held.is_empty() {
+            continue;
+        }
+        // Read before the renewal is sent, so that the worker never takes a
+        // lease to last longer than the database does.
+        let sent = Instant::now();
+        // A renewal that hangs is one that failed: the next is due.
+        let renewal = tokio::time::timeout(period, holder.renew(&repo, &held)).await;
+        if let Ok(Ok(renewed)) = &renewal {
+            held_leases.renewed(&held, renewed, sent + holder.lease_duration);
+        } else {
+            tracing::warn!(
+                "Failed to renew {} {} lease(s), will retry: {:?}",
+                held.len(),
+                holder.consumer,
+                renewal
+            );
+            held_leases.lose_expired(Instant::now());
         }
     }
 }
 
-/// Returns up to `count` projects in primary key order, starting after
-/// `after`, or from the first project when it is `None`.
-async fn get_projects(
-    repo: &PGConnection,
-    after: Option<(&TenantId, &ProjectId)>,
-    count: i64,
-) -> Result<Vec<ProjectReturn>, OperationOutcomeError> {
-    // Tenant and project ids are never empty, so ('', '') sorts before every
-    // project and the first page needs no query of its own.
-    let (after_tenant, after_project) = after.map_or(("", ""), |(tenant, project)| {
-        (tenant.as_ref(), project.as_ref())
-    });
-    match repo {
-        PGConnection::Pool(pool, _) => {
-            let mut connection = pool.acquire().await.map_err(IndexingWorkerError::from)?;
-            let conn = connection
-                .acquire()
-                .await
-                .map_err(IndexingWorkerError::from)?;
-            let result = query_as!(
-                ProjectReturn,
-                r#"SELECT tenant as "tenant: TenantId", id as "project: ProjectId", fhir_version as "fhir_version: SupportedFHIRVersions" FROM projects WHERE (tenant, id) > ($1, $2) ORDER BY tenant, id LIMIT $3"#,
-                after_tenant,
-                after_project,
-                count
-            )
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(IndexingWorkerError::from)?;
+/// Why a run stopped where it stood, with rows read and not acknowledged.
+enum Unacknowledged {
+    /// The search index may hold some of those rows, or still be writing
+    /// them.
+    WriteFailed(IndexingWorkerError),
+    /// Another worker may have the cursor by now.
+    LeaseLost,
+}
 
-            Ok(result)
-        }
-        PGConnection::Transaction(tx, _, _) => {
-            let mut connection = tx.lock().await;
-            let conn = connection
-                .acquire()
-                .await
-                .map_err(IndexingWorkerError::from)?;
-            let result = query_as!(
-                ProjectReturn,
-                r#"SELECT tenant as "tenant: TenantId", id as "project: ProjectId", fhir_version as "fhir_version: SupportedFHIRVersions" FROM projects WHERE (tenant, id) > ($1, $2) ORDER BY tenant, id LIMIT $3"#,
-                after_tenant,
-                after_project,
-                count
-            )
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(IndexingWorkerError::from)?;
-
-            Ok(result)
-        }
+impl Unacknowledged {
+    fn write_failed(error: impl Into<IndexingWorkerError>) -> Self {
+        Self::WriteFailed(error.into())
     }
 }
 
-/// Records in `FailedIndexingProvider` if any resources failed to index. This is a no-op if the list is empty.
-async fn record_failures(
-    tenant: &TenantId,
-    project: &ProjectId,
-    indexing_error_provider: &impl FailedIndexingProvider,
-    failures: &[FailedIndexRecord],
-) -> Result<(), IndexingWorkerError> {
+fn to_index_resource(row: ResourcePollingValue) -> IndexResource {
+    IndexResource {
+        tenant: row.tenant,
+        id: row.id,
+        version_id: VersionId::new(row.version_id),
+        project: row.project,
+        fhir_method: row.fhir_method,
+        resource_type: row.resource_type,
+        resource: row.resource.0,
+        sequence: row.sequence,
+    }
+}
+
+/// A row that did not decode, to be parked so the cursor can move past it:
+/// it was never given to the search engine.
+fn undecoded_record(row: UndecodedRow) -> FailedIndexRecord {
+    FailedIndexRecord {
+        tenant: row.tenant,
+        project: row.project,
+        version_id: VersionId::new(row.version_id),
+        resource_type: row.resource_type,
+        fhir_method: row.fhir_method,
+        error_message: format!("The row could not be decoded: {}", row.error),
+    }
+}
+
+/// The rows the search engine failed to index of the `total` given to it,
+/// each with its sequence, to be parked so the cursor can move past them.
+fn failed_records(
+    lease: &Lease,
+    total: usize,
+    outcome: IndexOutcome,
+) -> Result<Vec<(i64, FailedIndexRecord)>, IndexingWorkerError> {
+    let accounted_for = outcome.succeeded + outcome.failed.len();
+    if accounted_for != total {
+        tracing::error!(
+            "Indexed+failed resource count '{}' does not match retrieved resource count '{}' for tenant '{}' project '{}'",
+            accounted_for,
+            total,
+            lease.tenant,
+            lease.project.as_ref()
+        );
+        return Err(IndexingWorkerError::Fatal);
+    }
+
+    Ok(outcome
+        .failed
+        .into_iter()
+        .map(|failure| {
+            let record = FailedIndexRecord {
+                tenant: failure.resource.tenant,
+                project: failure.resource.project,
+                version_id: failure.resource.version_id,
+                resource_type: failure.resource.resource_type.as_ref().to_string(),
+                fhir_method: failure.resource.fhir_method,
+                error_message: failure.error.to_string(),
+            };
+            (failure.resource.sequence, record)
+        })
+        .collect())
+}
+
+/// Logs the rows parked as the cursor moved past them.
+fn log_parked(lease: &Lease, failures: &[FailedIndexRecord]) {
     if failures.is_empty() {
-        return Ok(());
+        return;
     }
 
     tracing::warn!(
-        "Parking {} resource(s) that failed indexing for tenant '{}' project '{}'.",
+        "Parked {} resource(s) that failed indexing for tenant '{}' project '{}'.",
         failures.len(),
-        tenant,
-        project.as_ref()
+        lease.tenant,
+        lease.project.as_ref()
     );
 
     for failure in failures {
         tracing::error!(
-            tenant = %tenant,
-            project = %project.as_ref(),
+            tenant = %lease.tenant,
+            project = %lease.project.as_ref(),
             resource_type = %failure.resource_type,
             version_id = failure.version_id.as_ref(),
             fhir_method = failure.fhir_method.as_str(),
@@ -194,374 +466,404 @@ async fn record_failures(
             "Search indexing failed for resource"
         );
     }
-
-    indexing_error_provider.record_failures(failures).await?;
-
-    Ok(())
 }
 
-/// The batch of resources indexed in one `index_project_next_sequence` pass,
-/// as measured just before and after the indexing call.
-struct IndexingBatchStats {
-    start_sequence: Option<i64>,
-    resources_total: usize,
-    start: Instant,
-    last_polling_value: ResourcePollingValue,
-}
-
-async fn update_lock_sequence_position<
-    Repo: ResourceSequential + IndexLockProvider<(TenantId, ProjectId), ProjectLockIndex>,
->(
-    tenant_id: &TenantId,
-    project_id: &ProjectId,
-    backend: SearchIndexBackend,
-    repo: &Repo,
-    batch: IndexingBatchStats,
-) -> Result<(), OperationOutcomeError> {
-    let IndexingBatchStats {
-        start_sequence,
-        resources_total,
-        start,
-        last_polling_value,
-    } = batch;
-    let diff = (last_polling_value.sequence + 1) - start_sequence.unwrap_or(0);
-    let total = resources_total;
-
-    if total as u64 != diff.unsigned_abs() {
-        tracing::event!(
-            tracing::Level::WARN,
-            // safe_seq = resource.max_safe_seq.unwrap_or(0),
-            first_seq = start_sequence.unwrap_or(0),
-            last_seq = last_polling_value.sequence,
-            total = resources_total,
-            diff = (last_polling_value.sequence + 1) - start_sequence.unwrap_or(0),
-            "Sequence gap detected while indexing tenant '{}' project '{}' ({}) - resources may have been skipped.",
-            tenant_id,
-            project_id.as_ref(),
-            backend
+/// Ends `lease` so its cursor can be claimed again at once. A failure is
+/// logged: the lease then lapses by itself.
+async fn release<Engine>(indexing: &Indexing<Engine>, lease: &Lease) {
+    if let Err(error) = indexing.holder.release(&indexing.repo, lease).await {
+        tracing::error!(
+            "Failed to release the {} lease of tenant '{}' project '{}', which stays leased for up to {:?}: '{:?}'",
+            indexing.holder.consumer,
+            lease.tenant,
+            lease.project.as_ref(),
+            indexing.holder.lease_duration,
+            error
         );
     }
-
-    tracing::trace!(
-        "Updating {} lock for tenant '{}' project '{}' to sequence position {}.",
-        backend,
-        tenant_id,
-        project_id.as_ref(),
-        last_polling_value.sequence
-    );
-
-    repo.update_lock(
-        backend,
-        &(tenant_id.clone(), project_id.clone()),
-        ProjectLockIndex {
-            tenant: tenant_id.clone(),
-            project: project_id.clone(),
-            index_sequence_position: last_polling_value.sequence,
-        },
-    )
-    .await?;
-
-    tracing::trace!(
-        "Indexed {} resources for tenant '{}' project '{}' in {:.2?} (up to sequence {})",
-        resources_total,
-        tenant_id.as_ref(),
-        project_id.as_ref(),
-        start.elapsed(),
-        last_polling_value.sequence
-    );
-
-    Ok(())
 }
 
-static TOTAL_INDEXED: std::sync::LazyLock<Mutex<usize>> =
-    std::sync::LazyLock::new(|| Mutex::new(0));
-
-async fn index_project_next_sequence<
-    Repo: ResourceSequential
-        + IndexLockProvider<(TenantId, ProjectId), ProjectLockIndex>
-        + FailedIndexingProvider,
-    Engine: SearchEngine,
->(
-    max_concurrent_limit: u64,
-    backend: SearchIndexBackend,
-    search_client: Arc<Engine>,
-    repo: &Repo,
-    project: &ProjectReturn,
-    safe_sequence: i64,
-) -> Result<usize, IndexingWorkerError> {
-    let (tenant_id, project_id) = (&project.tenant, &project.project);
-    let start = std::time::Instant::now();
-    let lock_key = (tenant_id.clone(), project_id.clone());
-    let project_locks = repo.get_available_locks(backend, vec![&lock_key]).await?;
-
-    if project_locks.is_empty() {
-        tracing::info!(
-            "No available {} lock for tenant '{}' project '{}', skipping indexing.",
-            backend,
-            tenant_id,
-            project_id.as_ref()
-        );
-        return Ok(0);
-    }
-
-    tracing::trace!(
-        "Acquired {} lock for tenant '{}' project '{}', starting indexing from sequence {}.",
-        backend,
-        tenant_id,
-        project_id.as_ref(),
-        project_locks[0].index_sequence_position
-    );
-
-    let resources = repo
-        .get_sequence(
-            tenant_id,
-            project_id,
-            project_locks[0].index_sequence_position.cast_unsigned(),
-            safe_sequence,
-            Some(max_concurrent_limit),
-        )
-        .await?;
-
-    let resources_total = resources.len();
-    let start_sequence = resources.first().map(|r| r.sequence);
-    let last_value = resources.last().cloned();
-
-    // Perform indexing if there are resources to index.
-    if !resources.is_empty() {
-        let outcome = search_client
-            .index(
-                project.fhir_version.clone(),
-                resources
-                    .into_iter()
-                    .map(|r| IndexResource {
-                        tenant: r.tenant,
-                        id: r.id,
-                        version_id: VersionId::new(r.version_id),
-                        project: r.project,
-                        fhir_method: r.fhir_method,
-                        resource_type: r.resource_type,
-                        resource: r.resource.0,
-                        sequence: r.sequence,
-                    })
-                    .collect(),
-            )
-            .await?;
-        let resources_attempted_to_index_count = outcome.succeeded + outcome.failed.len();
-
-        if resources_attempted_to_index_count != resources_total {
-            tracing::error!(
-                "Indexed+failed resource count '{}' does not match retrieved resource count '{}' for tenant '{}' project '{}'",
-                resources_attempted_to_index_count,
-                resources_total,
-                tenant_id,
-                project_id.as_ref()
-            );
-            return Err(IndexingWorkerError::Fatal);
-        }
-
-        let failures = outcome
-            .failed
-            .into_iter()
-            .map(|failure| FailedIndexRecord {
-                tenant: failure.resource.tenant,
-                project: failure.resource.project,
-                version_id: failure.resource.version_id,
-                resource_type: failure.resource.resource_type.as_ref().to_string(),
-                fhir_method: failure.resource.fhir_method,
-                error_message: failure.error.to_string(),
-            })
-            .collect::<Vec<_>>();
-
-        record_failures(tenant_id, project_id, repo, &failures).await?;
-
-        if let Some(last_polling_value) = last_value {
-            update_lock_sequence_position(
-                tenant_id,
-                project_id,
-                backend,
-                repo,
-                IndexingBatchStats {
-                    start_sequence,
-                    resources_total,
-                    start,
-                    last_polling_value,
-                },
-            )
-            .await?;
-        }
-
-        *(TOTAL_INDEXED.lock().await) += outcome.succeeded;
-    }
-
-    Ok(resources_total)
+/// How far a run has moved its cursor.
+#[derive(Default)]
+struct Progress {
+    /// The rows it has moved past.
+    rows: AtomicUsize,
+    /// Whether it has moved at all. A slot's cursor may move past no row:
+    /// to the watermark its run read up to.
+    moved: AtomicBool,
 }
 
-async fn index_for_project<
-    Search: SearchEngine,
-    Repository: FHIRRepository
-        + ResourceSequential
-        + IndexLockProvider<(TenantId, ProjectId), ProjectLockIndex>
-        + FailedIndexingProvider,
->(
-    max_concurrent_limit: u64,
-    backend: SearchIndexBackend,
-    repo: Arc<Repository>,
-    search_client: Arc<Search>,
-    project: &ProjectReturn,
-    safe_sequence: i64,
-) -> Result<usize, IndexingWorkerError> {
-    let tx = repo
-        .transaction(false)
-        .await
-        .map_err(IndexingWorkerError::from)?;
-    let res = index_project_next_sequence(
-        max_concurrent_limit,
-        backend,
-        search_client,
-        &tx,
-        project,
-        safe_sequence,
-    )
-    .await;
-
-    match res {
-        Ok(res) => {
-            tx.commit().await?;
-            Ok(res)
-        }
-        Err(e) => {
-            if let Err(rollback_err) = tx.rollback().await {
-                tracing::error!(
-                    "Failed to roll back transaction for tenant '{}' project '{}' (original error: '{:?}'): '{:?}'",
-                    project.tenant,
-                    project.project.as_ref(),
-                    e,
-                    rollback_err
-                );
-                return Err(rollback_err.into());
-            }
-            Err(e)
-        }
-    }
+/// What a run's task came to.
+#[derive(Clone, Copy, Default)]
+struct Ended {
+    /// The rows the cursor moved past.
+    rows: usize,
+    /// Whether the cursor moved.
+    moved: bool,
 }
 
-/// Indexes every project up to `safe_sequence`. A project is read and its task
-/// spawned only once a permit of `semaphore` is free, so however many projects
-/// there are, at most that many are in flight and one page of them is held,
-/// and a slow project holds one permit while the others move on through the
-/// pages. Returns how many projects there were and the rows handed to the
-/// search engine across all of them; zero rows means every project was
-/// already caught up to the watermark (or locked by another worker). A failed
-/// page read is returned once the projects already started have finished.
-async fn index_all_projects(
-    repo: &Arc<PGConnection>,
-    search_engine: &Arc<SearchEngineBackend>,
-    semaphore: &Arc<Semaphore>,
-    max_concurrent_limit: u64,
-    backend: SearchIndexBackend,
-    safe_sequence: i64,
-    page_size: u64,
-) -> Result<(usize, usize), OperationOutcomeError> {
-    let mut pages = ProjectPages::new(page_size);
-    let mut in_flight = JoinSet::new();
-    let mut projects = 0usize;
-    let mut fetched = 0usize;
+/// Indexes the leased cursor as a [run](run) for as long as the run lasts,
+/// holding `_slot`, and returns how far its cursor moved. The run is
+/// dropped where it stands once `lost` says the lease is.
+///
+/// A run that ends by itself has given its lease back. One that a failed
+/// write stopped keeps its lease until it lapses, so that a write the search
+/// backend may still be carrying out lands before another worker writes the
+/// project. Either is logged.
+async fn run_leased<Engine: SearchEngine + 'static>(
+    indexing: Arc<Indexing<Engine>>,
+    lease: Lease,
+    mut lost: oneshot::Receiver<()>,
+    _slot: OwnedSemaphorePermit,
+) -> Ended {
+    let _renewed = Renewed(&indexing.held_leases, lease.epoch);
+    let progress = Progress::default();
 
-    let read = loop {
-        let Ok(permit) = semaphore.clone().acquire_owned().await else {
-            tracing::warn!("Project semaphore closed; ending the indexing pass early.");
-            break Ok(());
-        };
-        let project = match pages.next(repo).await {
-            Ok(Some(project)) => project,
-            Ok(None) => break Ok(()),
-            Err(error) => break Err(error),
-        };
-        projects += 1;
-        in_flight.spawn(index_one_project(
-            project,
-            permit,
-            repo.clone(),
-            search_engine.clone(),
-            max_concurrent_limit,
-            backend,
-            safe_sequence,
-        ));
-        // Collect finished projects as we go, so the set holds little more
-        // than the projects in flight.
-        while let Some(joined) = in_flight.try_join_next() {
-            fetched += rows_fetched(joined);
+    let outcome = {
+        // Boxed: this is spawned per project, and its future holds the
+        // run's state.
+        let run = Box::pin(run::run(&indexing, &lease, &progress));
+        // `lost` fails, and is then left out, once the lease is forgotten.
+        tokio::select! {
+            biased;
+            Ok(()) = &mut lost => Err(Unacknowledged::LeaseLost),
+            outcome = run => outcome,
         }
     };
 
-    while let Some(joined) = in_flight.join_next().await {
-        fetched += rows_fetched(joined);
+    match outcome {
+        Ok(()) => {}
+        Err(Unacknowledged::WriteFailed(error)) => {
+            tracing::error!(
+                "Failed to index tenant: '{}' project: '{}', which stays leased for up to {:?} so that a write still under way lands first. Cause: '{:?}'",
+                lease.tenant,
+                lease.project.as_ref(),
+                indexing.holder.lease_duration,
+                error
+            );
+        }
+        Err(Unacknowledged::LeaseLost) => {
+            tracing::warn!(
+                "Lost the {} lease of tenant '{}' project '{}' mid-run; whoever holds it now indexes its rows.",
+                indexing.holder.consumer,
+                lease.tenant,
+                lease.project.as_ref()
+            );
+        }
     }
-    read.map(|()| (projects, fetched))
+    Ended {
+        rows: progress.rows.into_inner(),
+        moved: progress.moved.into_inner(),
+    }
 }
 
-/// The rows a project's indexing task handed to the search engine, or zero
-/// if it panicked, which is logged.
-fn rows_fetched(joined: Result<usize, JoinError>) -> usize {
+/// What a run's task came to: nothing moved if it panicked, which is
+/// logged.
+fn ended(joined: Result<Ended, JoinError>) -> Ended {
     joined.unwrap_or_else(|join_error| {
         tracing::error!("Project indexing task panicked: '{:?}'", join_error);
-        0
+        Ended::default()
     })
 }
 
-/// Indexes one project up to `safe_sequence`, holding `_permit` until it is
-/// done, and returns the rows handed to the search engine (zero on failure,
-/// which is logged).
-async fn index_one_project(
-    project: ProjectReturn,
-    _permit: OwnedSemaphorePermit,
-    repo: Arc<PGConnection>,
-    search_engine: Arc<SearchEngineBackend>,
-    max_concurrent_limit: u64,
-    backend: SearchIndexBackend,
-    safe_sequence: i64,
-) -> usize {
-    tracing::trace!(
-        "Indexing tenant: '{}' project: '{}'",
-        &project.tenant,
-        project.project.as_ref()
-    );
+/// The rows a run's task acknowledged.
+fn rows_acknowledged(joined: Result<Ended, JoinError>) -> usize {
+    ended(joined).rows
+}
 
-    // Boxed: the search engine's indexing future is large, and this one is
-    // spawned per project.
-    let result = Box::pin(index_for_project(
-        max_concurrent_limit,
-        backend,
-        repo,
-        search_engine,
-        &project,
-        safe_sequence,
-    ))
-    .await;
+/// What a look for cursors came to.
+struct Started {
+    /// How many runs it started.
+    runs: usize,
+    /// Whether a cursor may be waiting for a slot: none was free, or every
+    /// free one was taken.
+    slot_may_be_wanted: bool,
+}
 
-    match result {
-        Ok(fetched) => fetched,
-        Err(error) => {
-            tracing::error!(
-                "Failed to index tenant: '{}' project: '{}' cause: '{:?}'",
-                &project.tenant,
-                project.project.as_ref(),
-                error
-            );
-            0
+/// Reads the watermark, which the worker's runs then read up to, and claims
+/// a cursor that has rows at or below it for every free run slot, in one
+/// statement: each becomes a run among `runs`. With no slot free it claims
+/// nothing. Once no slot is left, the runs that are waiting for rows end.
+async fn start_runs<Engine: SearchEngine + 'static>(
+    indexing: &Arc<Indexing<Engine>>,
+    runs: &mut JoinSet<Ended>,
+) -> Result<Started, OperationOutcomeError> {
+    // It is a property of the sequence, not of a project: one read serves
+    // the claim and every run.
+    let safe_sequence = indexing.repo.max_safe_sequence().await?;
+    indexing.publish(safe_sequence);
+
+    let slots: Vec<OwnedSemaphorePermit> =
+        std::iter::from_fn(|| indexing.slots.clone().try_acquire_owned().ok()).collect();
+    if slots.is_empty() {
+        indexing.slot_may_be_wanted.store(true, Ordering::Relaxed);
+        indexing.slot_wanted.notify_waiters();
+        return Ok(Started {
+            runs: 0,
+            slot_may_be_wanted: true,
+        });
+    }
+
+    // Read before the claim is sent, as for a renewal.
+    let claimed = Instant::now();
+    let leases = indexing
+        .holder
+        .claim(
+            &indexing.repo,
+            safe_sequence,
+            i64::try_from(slots.len()).unwrap_or(i64::MAX),
+        )
+        .await?;
+    let started = Started {
+        runs: leases.len(),
+        slot_may_be_wanted: leases.len() == slots.len(),
+    };
+    indexing
+        .slot_may_be_wanted
+        .store(started.slot_may_be_wanted, Ordering::Relaxed);
+    if started.slot_may_be_wanted {
+        indexing.slot_wanted.notify_waiters();
+    }
+
+    for (lease, slot) in leases.into_iter().zip(slots) {
+        let lost = indexing
+            .held_leases
+            .hold(&lease, claimed + indexing.holder.lease_duration);
+        runs.spawn(run_leased(indexing.clone(), lease, lost, slot));
+    }
+    Ok(started)
+}
+
+/// Waits for the runs that end before `until`, or for all of them.
+async fn gather(runs: &mut JoinSet<Ended>, until: tokio::time::Instant) {
+    while !runs.is_empty() {
+        tokio::select! {
+            Some(ended) = runs.join_next() => {
+                rows_acknowledged(ended);
+            }
+            () = tokio::time::sleep_until(until) => return,
         }
+    }
+}
+
+/// Starts runs for as long as `running` says, then has every run give its
+/// lease back and waits for them.
+///
+/// It looks for cursors every `poll_interval`, and sooner while rows are
+/// flowing: at once after a claim that started a run and left a slot free,
+/// and, with no slot left, once a run that moved its cursor has ended (past
+/// rows, or a slot's to the watermark with none of its own to read: the
+/// project's other slots may be waiting). A claim
+/// reads every free cursor, so with many projects it takes long: that look
+/// then waits until as long as the last claim took has passed, unless every
+/// run has ended first. The runs that end meanwhile leave it more slots to
+/// fill: a worker whose slots are all in use claims for at most half its
+/// time.
+async fn start_runs_while<Engine: SearchEngine + 'static>(
+    indexing: &Arc<Indexing<Engine>>,
+    running: &Mutex<bool>,
+    poll_interval: Duration,
+) {
+    let mut runs = JoinSet::new();
+
+    while *running.lock().await {
+        while let Some(ended) = runs.try_join_next() {
+            rows_acknowledged(ended);
+        }
+
+        let looking = tokio::time::Instant::now();
+        let started = start_runs(indexing, &mut runs).await;
+        let looked = tokio::time::Instant::now();
+        let took = looked - looking;
+
+        // How long to wait before the next look.
+        let wait = match started {
+            Ok(Started {
+                slot_may_be_wanted: true,
+                ..
+            }) => tokio::select! {
+                Some(joined) = runs.join_next() => {
+                    if ended(joined).moved {
+                        gather(&mut runs, looked + took).await;
+                        None
+                    } else {
+                        Some(poll_interval)
+                    }
+                }
+                () = tokio::time::sleep(poll_interval) => None,
+            },
+            Ok(Started { runs: 0, .. }) => Some(poll_interval),
+            Ok(_) => None,
+            Err(error) => {
+                tracing::error!("Indexing pass failed: {:?}", error);
+                Some(ERROR_BACKOFF)
+            }
+        };
+
+        if let Some(wait) = wait {
+            tokio::time::sleep(wait).await;
+        }
+    }
+
+    indexing.stopping.store(true, Ordering::Relaxed);
+    indexing.slot_wanted.notify_waiters();
+    while let Some(ended) = runs.join_next().await {
+        rows_acknowledged(ended);
+    }
+}
+
+/// Reads the watermark whenever a run asks for it, for as long as it is
+/// polled. A run asks when it has read up to the watermark and found rows:
+/// while rows keep coming it reads on at once, and when none came it waits
+/// for the next claim's read of the watermark.
+async fn read_watermark_when_wanted<Engine>(indexing: &Indexing<Engine>) {
+    loop {
+        indexing.watermark_wanted.notified().await;
+        match indexing.repo.max_safe_sequence().await {
+            Ok(safe_sequence) => indexing.publish(safe_sequence),
+            Err(error) => {
+                tracing::error!("Failed to read the watermark: {:?}", error);
+                tokio::time::sleep(ERROR_BACKOFF).await;
+            }
+        }
+    }
+}
+
+/// What a running worker does, until it is told to stop and its runs have
+/// ended. One task, so the rest stops with the runs: leases are renewed
+/// until the last run of a stopping worker has ended.
+async fn work<Engine: SearchEngine + 'static>(
+    indexing: Arc<Indexing<Engine>>,
+    running: Arc<Mutex<bool>>,
+    poll_interval: Duration,
+) {
+    let renewals = renew_leases(
+        indexing.repo.clone(),
+        indexing.holder.clone(),
+        indexing.held_leases.clone(),
+    );
+    tokio::select! {
+        () = start_runs_while(&indexing, &running, poll_interval) => {}
+        () = read_watermark_when_wanted(&indexing) => {}
+        () = renewals => {}
+        () = forget_deletes(indexing.engine.clone()) => {}
+        () = merge_quiet_projects(&indexing) => {}
     }
 }
 
 /// Default `poll_interval_ms`: short enough that a write is searchable within
 /// one poll of the `TestScript` runner's 100 ms wait, long enough to cap idle
-/// polling (and with it the watermark scans) at ten passes a second.
+/// polling (and with it the watermark scans) at ten claims a second.
 const DEFAULT_POLL_INTERVAL_MS: u64 = 100;
 
+/// Default `max_concurrent_limit`.
+const DEFAULT_BATCH_SIZE: u64 = 1000;
+
+/// Default `project_concurrency`. Matches `PostgresRepoConfig::default`'s
+/// `max_connections`: a run reads on one connection at a time.
+const DEFAULT_RUNS: u64 = 10;
+
+/// Default `lanes_per_run`.
+const DEFAULT_LANES: u64 = 8;
+
+/// Default `max_bytes_in_flight`: room for a project indexed alone to keep
+/// each of eight lanes with a batch in the search index and one queued, at
+/// the 2 KB a resource of the indexing benchmark's.
+const DEFAULT_BYTES_IN_FLIGHT: u64 = 64 * 1024 * 1024;
+
+/// Default `write_concurrency` with Elasticsearch, which has no pool of
+/// connections to take it from.
+const DEFAULT_ELASTICSEARCH_WRITES: u64 = 16;
+
+/// How long a run that has caught up keeps its lease, waiting for more rows:
+/// a project written to at least this often is claimed once.
+const LINGER: Duration = Duration::from_secs(1);
+
+/// How long a run reads on once every run slot is taken. Long enough that
+/// the claim and the release each turn costs are a small part of it, and
+/// short enough that a project waiting for a slot is not kept long.
+const TURN: Duration = Duration::from_millis(250);
+
+/// Default `lease_seconds`. A worker that dies mid-run keeps its projects
+/// from the others for at most this long, and so does a failed write.
+const DEFAULT_LEASE_SECONDS: u64 = 30;
+
+/// How long the worker waits after the watermark or the claim could not be
+/// read: no reason to look again soon.
+const ERROR_BACKOFF: Duration = Duration::from_secs(1);
+
+/// How long the search index remembers a delete, and so how late a version
+/// written before the delete may reach the index and still be refused. A
+/// worker abandons a run once its lease has run out by its own clock, so a
+/// write this late comes from one that was stopped mid-write for as long and
+/// then went on with its connection still open. A remembered delete costs
+/// the Postgres index one small row, which is what keeps this from being
+/// longer.
+const DELETES_REMEMBERED_FOR: Duration = Duration::from_hours(1);
+
+/// How often a worker has the search index forget the deletes it has
+/// remembered for [`DELETES_REMEMBERED_FOR`].
+const FORGET_DELETES_EVERY: Duration = Duration::from_mins(1);
+
+/// Has `engine` forget its old deletes every [`FORGET_DELETES_EVERY`], for as
+/// long as it is polled. Every worker does: the index skips what another is
+/// already forgetting. A failure is logged and the next round is due.
+async fn forget_deletes<Engine: SearchEngine>(engine: Arc<Engine>) {
+    let mut ticks = tokio::time::interval(FORGET_DELETES_EVERY);
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        match engine.forget_deletes(DELETES_REMEMBERED_FOR).await {
+            Ok(0) => {}
+            Ok(forgotten) => tracing::debug!(
+                "The search index forgot {forgotten} deletes older than {DELETES_REMEMBERED_FOR:?}"
+            ),
+            Err(error) => tracing::warn!(
+                "The search index failed to forget its old deletes, will retry: {error:?}"
+            ),
+        }
+    }
+}
+
+/// How long no slot of a project that a run split is claimed, which is as
+/// long as nothing is written to it, before a worker merges it. Split, a
+/// project costs a claim of each of its slots for every write to it, which
+/// is little; a merge that came between two bursts of an import would have
+/// the next one find the project behind and split it again.
+const QUIET_BEFORE_MERGE: Duration = Duration::from_mins(5);
+
+/// Merges the projects that a run split and that have been quiet for
+/// [`Limits::quiet_before_merge`], five times in that time, for as long as
+/// it is polled. Every worker does, whether or not its own runs split
+/// projects: a project another is merging is skipped. A failure is logged
+/// and the next round is due.
+async fn merge_quiet_projects<Engine>(indexing: &Indexing<Engine>) {
+    let quiet_for = indexing.limits.quiet_before_merge;
+    let mut ticks = tokio::time::interval((quiet_for / 5).max(Duration::from_millis(1)));
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        let consumer = indexing.holder.consumer;
+        match feed_cursor::merge_quiet(&indexing.repo, consumer, quiet_for).await {
+            Ok(merged) => {
+                for (tenant, project) in merged {
+                    tracing::info!(
+                        "Merged the slots of the {consumer} cursor of tenant '{tenant}' project '{}': nothing was written to it for {quiet_for:?}.",
+                        project.as_ref()
+                    );
+                }
+            }
+            Err(error) => tracing::warn!(
+                "Failed to merge the split projects that are quiet, will retry: {error:?}"
+            ),
+        }
+    }
+}
+
 pub struct IndexingWorker {
-    max_concurrent_limit: Option<u64>,
-    tenant_concurrency: Option<u64>,
+    limits: Limits,
     poll_interval: Duration,
+    lease_duration: Duration,
     running: Arc<tokio::sync::Mutex<bool>>,
     repo: Arc<PGConnection>,
     search_engine: Arc<SearchEngineBackend>,
@@ -570,17 +872,46 @@ pub struct IndexingWorker {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct WorkerEnvironment {
+    /// The most rows read from a project in one statement, and the most a
+    /// lane writes to the search index in one transaction or bulk request.
     pub max_concurrent_limit: Option<u64>,
-    /// Maximum number of projects indexed concurrently within one poll.
-    /// Field name kept as `tenant_concurrency` for config compatibility -
-    /// locking moved from tenant- to project-level, but this still bounds
-    /// the same underlying semaphore.
-    pub tenant_concurrency: Option<u64>,
-    /// How long a pass sleeps before polling again when no project had
-    /// anything new to index. Bounds the idle poll rate, and with it the
-    /// `max_safe_seq` watermark scans; passes that found rows run back to
-    /// back.
+    /// The most projects indexed at once: each is a run, which holds the
+    /// project's lease. Its name from when indexing went tenant by tenant,
+    /// `tenant_concurrency`, is still read; giving both names is an error.
+    #[serde(alias = "tenant_concurrency")]
+    pub project_concurrency: Option<u64>,
+    /// The lanes of a run: how many writes to the search index one project
+    /// may have in flight.
+    pub lanes_per_run: Option<u64>,
+    /// The most writes to the search index in flight, over every project.
+    /// Unset: one less than the connections of the Postgres search pool, or
+    /// 16 with Elasticsearch.
+    pub write_concurrency: Option<u64>,
+    /// The most a worker holds of rows read and not yet acknowledged, over
+    /// every project, in bytes of their resources as the repository stores
+    /// them. A read may pass it by its last row. The projects being read
+    /// share it equally.
+    pub max_bytes_in_flight: Option<u64>,
+    /// How many threads extract what is indexed from resources, apart from
+    /// the threads that read and write. Unset: one for each of the machine's
+    /// processors.
+    pub extract_threads: Option<u64>,
+    /// How often a worker looks for projects with rows to index, and for
+    /// more rows in the ones it is indexing. Bounds the idle poll rate, and
+    /// with it the `max_safe_seq` watermark scans; while rows keep coming it
+    /// looks again at once.
     pub poll_interval_ms: Option<u64>,
+    /// How long one claim or renewal holds a project for this worker, in
+    /// seconds. A run's lease is renewed every third of it, so a run may
+    /// take longer; a worker that stops renewing for this long loses the
+    /// project to another.
+    pub lease_seconds: Option<u64>,
+    /// How many rows a project's run has still to read when it splits the
+    /// project into its slots, which every worker then indexes at once. A
+    /// worker merges the project again once nothing has been written to it
+    /// for five minutes. Unset: a project is split by `admin index split`
+    /// alone.
+    pub split_lag_rows: Option<u64>,
     pub repo: RepoConfig,
     pub search: SearchConfig,
 }
@@ -588,12 +919,52 @@ pub struct WorkerEnvironment {
 impl Default for WorkerEnvironment {
     fn default() -> Self {
         Self {
-            max_concurrent_limit: Some(1000),
-            // Matches `PostgresRepoConfig::default`'s `max_connections`.
-            tenant_concurrency: Some(10),
+            max_concurrent_limit: Some(DEFAULT_BATCH_SIZE),
+            project_concurrency: Some(DEFAULT_RUNS),
+            lanes_per_run: Some(DEFAULT_LANES),
+            write_concurrency: None,
+            max_bytes_in_flight: Some(DEFAULT_BYTES_IN_FLIGHT),
+            extract_threads: None,
             poll_interval_ms: Some(DEFAULT_POLL_INTERVAL_MS),
+            lease_seconds: Some(DEFAULT_LEASE_SECONDS),
+            split_lag_rows: None,
             repo: RepoConfig::default(),
             search: SearchConfig::default(),
+        }
+    }
+}
+
+impl WorkerEnvironment {
+    /// The settings as limits, each at least one.
+    fn limits(&self) -> Limits {
+        let at_least_one = |setting: u64| usize::try_from(setting.max(1)).unwrap_or(usize::MAX);
+        let writes = self.write_concurrency.unwrap_or(match &self.search {
+            // One connection stays free for what is not a lane's write.
+            SearchConfig::Postgres(postgres) => {
+                u64::from(postgres.max_connections).saturating_sub(1)
+            }
+            SearchConfig::Elasticsearch(_) => DEFAULT_ELASTICSEARCH_WRITES,
+        });
+        let batch_size = self
+            .max_concurrent_limit
+            .unwrap_or(DEFAULT_BATCH_SIZE)
+            .max(1);
+        let lanes = at_least_one(self.lanes_per_run.unwrap_or(DEFAULT_LANES));
+        Limits {
+            batch_size,
+            runs: at_least_one(self.project_concurrency.unwrap_or(DEFAULT_RUNS)),
+            lanes,
+            // What each lane would write of a full chunk.
+            small_chunk_rows: usize::try_from(batch_size).unwrap_or(usize::MAX) / lanes,
+            writes: at_least_one(writes),
+            bytes_in_flight: self
+                .max_bytes_in_flight
+                .unwrap_or(DEFAULT_BYTES_IN_FLIGHT)
+                .max(1),
+            linger: LINGER,
+            turn: TURN,
+            split_lag_rows: self.split_lag_rows.map(|rows| rows.max(1)),
+            quiet_before_merge: QUIET_BEFORE_MERGE,
         }
     }
 }
@@ -643,11 +1014,19 @@ impl IndexingWorker {
 
         search_engine.is_connected().await?;
 
+        // The threads start with the first batch, so the first worker of a
+        // process sets how many there are.
+        if let Some(threads) = config.extract_threads {
+            extraction::set_threads(usize::try_from(threads.max(1)).unwrap_or(usize::MAX));
+        }
+
         Ok(Self {
-            max_concurrent_limit: config.max_concurrent_limit,
-            tenant_concurrency: config.tenant_concurrency,
+            limits: config.limits(),
             poll_interval: Duration::from_millis(
                 config.poll_interval_ms.unwrap_or(DEFAULT_POLL_INTERVAL_MS),
+            ),
+            lease_duration: Duration::from_secs(
+                config.lease_seconds.unwrap_or(DEFAULT_LEASE_SECONDS).max(1),
             ),
             running: Arc::new(tokio::sync::Mutex::new(true)),
             repo,
@@ -657,79 +1036,24 @@ impl IndexingWorker {
 }
 
 impl Worker for IndexingWorker {
-    async fn run(&self) -> Result<JoinHandle<()>, OperationOutcomeError> {
-        let projects_page_size: u64 = 100;
-
-        tracing::info!("Starting indexing worker...");
-
-        let mut k = *TOTAL_INDEXED.lock().await;
-
-        let repo = self.repo.clone();
-        let search_engine: Arc<SearchEngineBackend> = self.search_engine.clone();
-        let backend = search_engine.lock_kind();
-        let running = self.running.clone();
-        let max_concurrent_limit = self.max_concurrent_limit.unwrap_or(1000);
-        let poll_interval = self.poll_interval;
-        // With nothing to poll at all (no projects, or the fetch failed) there
-        // is no reason to look again soon.
-        let idle_backoff = Duration::from_secs(1);
-        let project_semaphore = Arc::new(Semaphore::new(
-            usize::try_from(self.tenant_concurrency.unwrap_or(10).max(1)).unwrap_or(usize::MAX),
+    fn run(&self) -> impl Future<Output = Result<JoinHandle<()>, OperationOutcomeError>> {
+        let indexing = Arc::new(Indexing::new(
+            self.repo.clone(),
+            self.search_engine.clone(),
+            Leaseholder::new(self.search_engine.lock_kind().as_str(), self.lease_duration),
+            self.limits,
         ));
-
-        let spawned = tokio::spawn(async move {
-            while *running.lock().await {
-                // One watermark per pass. It is a property of the sequence, not
-                // of a project, and it is the expensive half of a poll (a scan
-                // of `pg_locks`), so every project in this pass reads up to the
-                // same value.
-                let safe_sequence = match repo.max_safe_sequence().await {
-                    Ok(safe_sequence) => safe_sequence,
-                    Err(error) => {
-                        tracing::error!("Failed to read the safe sequence watermark: {:?}", error);
-                        tokio::time::sleep(idle_backoff).await;
-                        continue;
-                    }
-                };
-
-                // Every pass polls every project.
-                let pass = index_all_projects(
-                    &repo,
-                    &search_engine,
-                    &project_semaphore,
-                    max_concurrent_limit,
-                    backend,
-                    safe_sequence,
-                    projects_page_size,
-                )
-                .await;
-
-                // How long to wait before the next pass: `idle_backoff` with
-                // nothing to poll (no projects, or the fetch failed), the poll
-                // interval when the projects had nothing new, and none at all
-                // while rows are flowing.
-                let backoff = match pass {
-                    Ok((0, _)) => Some(idle_backoff),
-                    Ok((_, 0)) => Some(poll_interval),
-                    Ok(_) => None,
-                    Err(error) => {
-                        tracing::error!("Failed to retrieve projects: {:?}", error);
-                        Some(idle_backoff)
-                    }
-                };
-
-                if k != *TOTAL_INDEXED.lock().await {
-                    k = *TOTAL_INDEXED.lock().await;
-                    tracing::info!("TOTAL INDEXED SO FAR: {}", k);
-                }
-
-                if let Some(backoff) = backoff {
-                    tokio::time::sleep(backoff).await;
-                }
-            }
-        });
-
-        Ok(spawned)
+        tracing::info!(
+            worker = %indexing.holder.owner,
+            consumer = indexing.holder.consumer,
+            limits = ?indexing.limits,
+            "Starting indexing worker..."
+        );
+        std::future::ready(Ok(tokio::spawn(work(
+            indexing,
+            self.running.clone(),
+            self.poll_interval,
+        ))))
     }
 
     async fn stop(&mut self) -> Result<(), OperationOutcomeError> {
@@ -739,112 +1063,46 @@ impl Worker for IndexingWorker {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sqlx::PgPool;
-
-    /// Walks `pages` to the end, as a pass does.
-    async fn rest_of(pages: &mut ProjectPages, repo: &PGConnection) -> Vec<(String, String)> {
-        let mut returned = Vec::new();
-        while let Some(project) = pages.next(repo).await.expect("projects are read") {
-            assert_eq!(project.fhir_version, SupportedFHIRVersions::R4);
-            returned.push((
-                project.tenant.as_ref().to_owned(),
-                project.project.as_ref().to_owned(),
-            ));
-        }
-        returned
-    }
-
-    /// Every project comes back once, in key order, whether the last page is
-    /// short, exactly full or the only one. The worker used to read only the
-    /// newest page, so projects past the first page were never indexed.
-    #[sqlx::test(migrations = "../migrations/sql/repository")]
-    async fn project_pages_return_every_project_once(pool: PgPool) -> sqlx::Result<()> {
-        sqlx::query("INSERT INTO tenants (id) VALUES ('tenant-a'), ('tenant-b')")
-            .execute(&pool)
-            .await?;
-        // One statement, so these projects all share one `created_at`.
-        sqlx::query(
-            "INSERT INTO projects (tenant, id, fhir_version)
-             SELECT tenant, 'project-' || n, 'r4'
-             FROM unnest(ARRAY['tenant-a', 'tenant-b']) AS tenant, generate_series(1, 6) AS n",
-        )
-        .execute(&pool)
-        .await?;
-        let expected: Vec<(String, String)> =
-            sqlx::query_as("SELECT tenant, id FROM projects ORDER BY tenant, id")
-                .fetch_all(&pool)
-                .await?;
-
-        let repo = PGConnection::pool(pool.clone());
-        let total = expected.len() as u64;
-        for page_size in [1, 4, total - 1, total, total + 1] {
-            let mut pages = ProjectPages::new(page_size);
-            assert_eq!(
-                rest_of(&mut pages, &repo).await,
-                expected,
-                "page size {page_size}"
-            );
-            assert!(
-                pages
-                    .next(&repo)
-                    .await
-                    .expect("projects are read")
-                    .is_none(),
-                "page size {page_size}"
-            );
-        }
-
-        sqlx::query("DELETE FROM projects").execute(&pool).await?;
-        let mut pages = ProjectPages::new(4);
-        assert!(rest_of(&mut pages, &repo).await.is_empty());
-        Ok(())
-    }
-
-    /// A page is read only once the one before has been handed out, so a
-    /// project created mid-pass after the pages read so far is still polled
-    /// in that pass.
-    #[sqlx::test(migrations = "../migrations/sql/repository")]
-    async fn project_pages_read_each_page_when_needed(pool: PgPool) -> sqlx::Result<()> {
-        sqlx::query("INSERT INTO tenants (id) VALUES ('tenant-a'), ('tenant-b')")
-            .execute(&pool)
-            .await?;
-        sqlx::query(
-            "INSERT INTO projects (tenant, id, fhir_version)
-             SELECT 'tenant-a', 'project-' || n, 'r4' FROM generate_series(1, 6) AS n",
-        )
-        .execute(&pool)
-        .await?;
-
-        let repo = PGConnection::pool(pool.clone());
-        let mut pages = ProjectPages::new(4);
-        let first = pages
-            .next(&repo)
-            .await
-            .expect("projects are read")
-            .expect("there are projects");
-        sqlx::query(
-            "INSERT INTO projects (tenant, id, fhir_version) VALUES ('tenant-b', 'late', 'r4')",
-        )
-        .execute(&pool)
-        .await?;
-
-        let mut returned = vec![(
-            first.tenant.as_ref().to_owned(),
-            first.project.as_ref().to_owned(),
-        )];
-        returned.extend(rest_of(&mut pages, &repo).await);
-        let expected: Vec<(String, String)> =
-            sqlx::query_as("SELECT tenant, id FROM projects ORDER BY tenant, id")
-                .fetch_all(&pool)
-                .await?;
-        assert_eq!(returned, expected);
-        assert_eq!(
-            returned.last(),
-            Some(&("tenant-b".to_owned(), "late".to_owned()))
-        );
-        Ok(())
-    }
+/// Has the project indexed into `backend` as its
+/// [slots](haste_repository::sequence::SLOTS): each has a cursor of its own
+/// that any worker may lease, so the project is indexed by as many runs at
+/// once as it has slots, over as many workers as there are. Each resource's
+/// versions are in one slot and still indexed in the order written.
+///
+/// The slots start from where the project's cursor stood. A run that was
+/// indexing the project stops at its next renewal, and what it had written
+/// past that point is written again. False, and nothing changes, if there
+/// is no such project or it is split already.
+///
+/// # Errors
+///
+/// Fails if the repository could not be written.
+pub async fn split_project(
+    repo: &PGConnection,
+    backend: SearchIndexBackend,
+    tenant: &TenantId,
+    project: &ProjectId,
+) -> Result<bool, OperationOutcomeError> {
+    feed_cursor::split(repo, backend.as_str(), tenant, project).await
 }
+
+/// Has a project that was [split](split_project) indexed as one run again,
+/// from the lowest position its slots reached: the rows above it that a
+/// slot had passed are indexed again. Runs that were indexing its slots
+/// stop at their next renewal. False, and nothing changes, if the project
+/// is not split.
+///
+/// # Errors
+///
+/// Fails if the repository could not be written.
+pub async fn merge_project(
+    repo: &PGConnection,
+    backend: SearchIndexBackend,
+    tenant: &TenantId,
+    project: &ProjectId,
+) -> Result<bool, OperationOutcomeError> {
+    feed_cursor::merge(repo, backend.as_str(), tenant, project).await
+}
+
+#[cfg(test)]
+mod tests;

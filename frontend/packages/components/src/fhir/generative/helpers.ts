@@ -3,6 +3,16 @@ import {
   StructureDefinition,
 } from "@haste-health/fhir-types/r4/types";
 
+/** Marks an element whose value is a secret: written, never read back. */
+const SECRET_VALUE =
+  "https://haste.health/fhir/StructureDefinition/secret-value";
+
+export function isSecretValue(element: ElementDefinition): boolean {
+  return (element.extension ?? []).some(
+    (extension) => extension.url === SECRET_VALUE && extension.valueBoolean,
+  );
+}
+
 function _resolveContentReferenceIndex(
   sd: StructureDefinition,
   element: ElementDefinition,

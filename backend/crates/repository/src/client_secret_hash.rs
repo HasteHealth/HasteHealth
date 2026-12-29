@@ -24,8 +24,11 @@ pub struct ClientSecretHash {
 }
 
 pub trait ClientSecretHashProvider {
-    /// Stores `hash` as the hash of the secret of client `client_id`, in
-    /// place of the one it has. Returns when the secret was set, which is now.
+    /// Stores `hash` as the hash of the secret of client `client_id`, set at
+    /// `set_at`, in place of the one it has. `set_at` is kept to the
+    /// microsecond: the caller writes the same time into the client's
+    /// `secret-set-at` marker, and a hash counts only for the client whose
+    /// marker matches it.
     ///
     /// Fails when `hash` is not an Argon2id hash, or when the tenant has no
     /// such project.
@@ -35,7 +38,8 @@ pub trait ClientSecretHashProvider {
         project: &ProjectId,
         client_id: &str,
         hash: &str,
-    ) -> impl std::future::Future<Output = Result<OffsetDateTime, OperationOutcomeError>> + Send;
+        set_at: OffsetDateTime,
+    ) -> impl std::future::Future<Output = Result<(), OperationOutcomeError>> + Send;
 
     /// The hash of the secret of client `client_id`, or `None` when it has
     /// none.

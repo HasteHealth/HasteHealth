@@ -43,6 +43,13 @@ services:
       -c "/haste-health admin migrate all && /haste-health admin tenant create --id=my-health '--owner-email=myuser@health.org' --owner-password=testing_password --subscription-tier=unlimited"
 
     environment:
+      # The platform key of the server this database is for: the secret
+      # backend/haste.toml names as `security.platform_key`, passed on from the
+      # shell that runs compose when it is set there. A migration that
+      # encrypts under a tenant's key fails without it.
+      - HASTE_SECURITY.platform_key.type=local
+      - HASTE_SECURITY.platform_key.name=AES_KEY
+      - HASTE_SECRET_AES_KEY
       - HASTE_REPO.backend=postgres
       - HASTE_REPO.database_url=postgresql://postgres:postgres@postgres:5432/haste_health
       - HASTE_REPO.max_connections=20

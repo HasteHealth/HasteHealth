@@ -2,6 +2,7 @@ use crate::auth_n::constant_time;
 use crate::auth_n::error::AuthError;
 use crate::{
     auth_n::{
+        attempts,
         mfa::utilities::user_mfa_to_totp,
         oidc::routes::route_string::tenant_route_string,
         session::{self, user::SessionAuthorizationState},
@@ -193,6 +194,26 @@ pub async fn totp_verification_post<
     let (user, credentials) =
         get_required_totp_credentials(state.as_ref(), &tenant, &current_session).await?;
     let digits = credentials[0].totp_digits as usize;
+    let form = |error: String| {
+        mfa::totp_verification::totp_entry_html(
+            &tenant,
+            &csrf_token,
+            digits,
+            &uri.to_string(),
+            Some(vec![error]),
+            Some(&branding),
+        )
+    };
+
+    // Wrong codes are counted for the user, so a new session or a new login
+    // does not start the count over.
+    let limits = attempts::Limits::totp(&tenant, &user.id);
+    if let Err(retry_after) = limits.spend(state.rate_limit.as_ref()).await? {
+        return Ok(attempts::refused(
+            retry_after,
+            form(attempts::refusal("wrong codes", retry_after)),
+        ));
+    }
 
     let mut is_otp_valid = false;
 
@@ -216,19 +237,12 @@ pub async fn totp_verification_post<
     }
 
     if !is_otp_valid {
-        return Ok(mfa::totp_verification::totp_entry_html(
-            &tenant,
-            &csrf_token,
-            digits,
-            &uri.to_string(),
-            Some(vec![
-                "Invalid verification code. Please try again.".to_string(),
-            ]),
-            Some(&branding),
-        )
-        .into_response());
+        return Ok(
+            form("Invalid verification code. Please try again.".to_string()).into_response(),
+        );
     }
 
+    limits.give_back(state.rate_limit.as_ref()).await;
     session::user::rotate_session_id(&current_session).await?;
     session::user::set_completed_authorization_state(&current_session, user).await?;
 

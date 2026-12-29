@@ -546,6 +546,44 @@ pub mod HasteHealthListRefreshTokens {
         }
     }
 }
+#[doc = "Give a client application a new secret. The server generates the secret, stores only its hash and"]
+#[doc = "returns the secret once: it cannot be read again. The secret the client had stops working. The"]
+#[doc = "caller must be allowed to update the client application."]
+pub mod HasteHealthRotateSecret {
+    use haste_fhir_model::Parameters;
+    use haste_fhir_model::types::FHIRString;
+    use haste_fhir_ops::{
+        Definition, OperationOutput,
+        derive::{FromParameters, ToParameters},
+    };
+    pub const CODE: &str = "rotate-secret";
+    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-rotate-secret","url":"https://haste.health/OperationDefinition/rotate-secret","version":"4.0.1","name":"RotateClientSecret","status":"draft","kind":"operation","publisher":"HasteHealth","description":"Give a client application a new secret. The server generates the secret, stores only its hash and returns the secret once: it cannot be read again. The secret the client had stops working. The caller must be allowed to update the client application.","code":"rotate-secret","system":false,"type":false,"instance":true,"affectsState":true,"resource":["ClientApplication"],"parameter":[{"name":"secret","use":"out","min":1,"max":"1","documentation":"The new secret. It is not stored and is not returned again.","type":"string"}]}"#;
+    #[doc = "The `OperationDefinition` this module was generated from, which every release defines alike."]
+    pub static OPERATION_DEFINITION: Definition = Definition::new(OPERATION_DEFINITION_JSON, None);
+    #[derive(Debug, FromParameters, ToParameters)]
+    pub struct Input {}
+    impl From<Input> for Parameters {
+        fn from(value: Input) -> Self {
+            Parameters {
+                parameter: Some(value.into()),
+                ..Default::default()
+            }
+        }
+    }
+    #[derive(Debug, FromParameters, ToParameters)]
+    pub struct Output {
+        #[doc = "The new secret. It is not stored and is not returned again."]
+        pub secret: FHIRString,
+    }
+    impl From<Output> for OperationOutput {
+        fn from(value: Output) -> Self {
+            OperationOutput::Parameters(Parameters {
+                parameter: Some(value.into()),
+                ..Default::default()
+            })
+        }
+    }
+}
 #[doc = "Delete scope from user accepted scopes for the client."]
 pub mod HasteHealthDeleteScope {
     use haste_fhir_model::Parameters;
@@ -760,6 +798,53 @@ pub mod HasteHealthTenantBranding {
         }
     }
 }
+#[doc = "Validate a resource against a profile without storing either: a stored profile on its instance, or a"]
+#[doc = "draft `StructureDefinition` given as `profile` on the type. The answer is the one a write of the"]
+#[doc = "resource claiming the profile would get."]
+pub mod HasteHealthValidateResource {
+    use haste_fhir_model::Parameters;
+    use haste_fhir_model::Resource;
+    use haste_fhir_ops::{
+        Definition, OperationOutput,
+        derive::{FromParameters, ToParameters},
+    };
+    pub const CODE: &str = "validate-resource";
+    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-validate-resource","url":"https://haste.health/OperationDefinition/validate-resource","version":"4.0.1","name":"ValidateResource","status":"draft","kind":"operation","date":"2026-12-25T00:00:00+00:00","publisher":"HasteHealth","description":"Validate a resource against a profile without storing either: a stored profile on its instance, or a draft StructureDefinition given as `profile` on the type. The answer is the one a write of the resource claiming the profile would get.","code":"validate-resource","system":false,"type":true,"instance":true,"resource":["StructureDefinition"],"parameter":[{"name":"profile","use":"in","min":0,"max":"1","documentation":"A draft profile to validate against in place of a stored one, when the operation is invoked on the type: a StructureDefinition whose derivation is constraint, with its snapshot. It is not stored. The profiles and value sets it names are the project's.","type":"StructureDefinition"},{"name":"resource","use":"in","min":1,"max":"1","documentation":"The resource to validate. It is not stored, and need not name the profile in its meta.profile.","type":"Resource"},{"name":"return","use":"out","min":1,"max":"1","documentation":"What the profile finds wrong with the resource: one issue for each, naming the element of the profile in its diagnostics and the place in the resource in its location. A resource that conforms gets a single informational issue saying so.","type":"OperationOutcome"}]}"#;
+    #[doc = "The `OperationDefinition` this module was generated from, which every release defines alike."]
+    pub static OPERATION_DEFINITION: Definition = Definition::new(OPERATION_DEFINITION_JSON, None);
+    #[derive(Debug, FromParameters, ToParameters)]
+    pub struct Input {
+        #[doc = "A draft profile to validate against in place of a stored one, when the operation is invoked on the"]
+        #[doc = "type: a `StructureDefinition` whose derivation is constraint, with its snapshot. It is not stored."]
+        #[doc = "The profiles and value sets it names are the project's."]
+        #[parameter_resource = "StructureDefinition"]
+        pub profile: Option<Resource>,
+        #[doc = "The resource to validate. It is not stored, and need not name the profile in its meta.profile."]
+        pub resource: Resource,
+    }
+    impl From<Input> for Parameters {
+        fn from(value: Input) -> Self {
+            Parameters {
+                parameter: Some(value.into()),
+                ..Default::default()
+            }
+        }
+    }
+    #[derive(Debug, FromParameters)]
+    pub struct Output {
+        #[doc = "What the profile finds wrong with the resource: one issue for each, naming the element of the"]
+        #[doc = "profile in its diagnostics and the place in the resource in its location. A resource that conforms"]
+        #[doc = "gets a single informational issue saying so."]
+        #[parameter_rename = "return"]
+        #[parameter_resource = "OperationOutcome"]
+        pub return_: Resource,
+    }
+    impl From<Output> for OperationOutput {
+        fn from(value: Output) -> Self {
+            OperationOutput::Resource(value.return_)
+        }
+    }
+}
 #[doc = "Execute a view definition against supplied or server data."]
 pub mod ViewDefinitionRun {
     use haste_fhir_model::Parameters;
@@ -837,10 +922,12 @@ pub static DEFINITIONS: &[&haste_fhir_ops::Definition] = &[
     &HasteHealthIndexingErrors::OPERATION_DEFINITION,
     &HasteHealthDeleteRefreshToken::OPERATION_DEFINITION,
     &HasteHealthListRefreshTokens::OPERATION_DEFINITION,
+    &HasteHealthRotateSecret::OPERATION_DEFINITION,
     &HasteHealthDeleteScope::OPERATION_DEFINITION,
     &HasteHealthListScopes::OPERATION_DEFINITION,
     &HasteHealthSmartLaunch::OPERATION_DEFINITION,
     &HasteHealthTenantCustomization::OPERATION_DEFINITION,
     &HasteHealthTenantBranding::OPERATION_DEFINITION,
+    &HasteHealthValidateResource::OPERATION_DEFINITION,
     &ViewDefinitionRun::OPERATION_DEFINITION,
 ];

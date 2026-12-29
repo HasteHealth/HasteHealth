@@ -4,29 +4,30 @@ use crate::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
-use sqlx::PgExecutor;
+use sqlx::{PgExecutor, types::time::OffsetDateTime};
 
 /// Inserts the secret, or replaces the one the owner has. A replacement is a
-/// new secret, so it is given a new `set_at`.
+/// new secret, so it is given a new `set_at`: the one given, or now.
 async fn put<'e, E>(
     executor: E,
     tenant: &TenantId,
     kind: TenantSecretKind,
     owner: &str,
     secret: &TenantSecret,
+    set_at: Option<OffsetDateTime>,
 ) -> Result<(), OperationOutcomeError>
 where
     E: PgExecutor<'e>,
 {
     sqlx::query(
         r"
-            INSERT INTO tenant_secret (tenant, kind, owner, ciphertext, nonce, key_version)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            INSERT INTO tenant_secret (tenant, kind, owner, ciphertext, nonce, key_version, set_at)
+            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()))
             ON CONFLICT (tenant, kind, owner) DO UPDATE SET
                 ciphertext = EXCLUDED.ciphertext,
                 nonce = EXCLUDED.nonce,
                 key_version = EXCLUDED.key_version,
-                set_at = now()
+                set_at = EXCLUDED.set_at
         ",
     )
     .bind(tenant.as_ref())
@@ -35,6 +36,7 @@ where
     .bind(&secret.ciphertext)
     .bind(&secret.nonce)
     .bind(secret.key_version)
+    .bind(set_at)
     .execute(executor)
     .await
     .map_err(StoreError::from)?;
@@ -42,11 +44,13 @@ where
     Ok(())
 }
 
+/// The owner's secret: any, or with `set_at` only the one set then.
 async fn get<'e, E>(
     executor: E,
     tenant: &TenantId,
     kind: TenantSecretKind,
     owner: &str,
+    set_at: Option<OffsetDateTime>,
 ) -> Result<Option<TenantSecret>, OperationOutcomeError>
 where
     E: PgExecutor<'e>,
@@ -56,11 +60,13 @@ where
             SELECT key_version, nonce, ciphertext
             FROM tenant_secret
             WHERE tenant = $1 AND kind = $2 AND owner = $3
+                AND ($4::timestamptz IS NULL OR set_at = $4)
         ",
     )
     .bind(tenant.as_ref())
     .bind(kind.as_str())
     .bind(owner)
+    .bind(set_at)
     .fetch_optional(executor)
     .await
     .map_err(StoreError::from)?;
@@ -96,12 +102,13 @@ impl TenantSecretProvider for PGConnection {
         kind: TenantSecretKind,
         owner: &str,
         secret: &TenantSecret,
+        set_at: Option<OffsetDateTime>,
     ) -> Result<(), OperationOutcomeError> {
         match self {
-            PGConnection::Pool(pool, _) => put(pool, tenant, kind, owner, secret).await,
+            PGConnection::Pool(pool, _) => put(pool, tenant, kind, owner, secret, set_at).await,
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
-                put(&mut **tx, tenant, kind, owner, secret).await
+                put(&mut **tx, tenant, kind, owner, secret, set_at).await
             }
         }
     }
@@ -111,12 +118,13 @@ impl TenantSecretProvider for PGConnection {
         tenant: &TenantId,
         kind: TenantSecretKind,
         owner: &str,
+        set_at: Option<OffsetDateTime>,
     ) -> Result<Option<TenantSecret>, OperationOutcomeError> {
         match self {
-            PGConnection::Pool(pool, _) => get(pool, tenant, kind, owner).await,
+            PGConnection::Pool(pool, _) => get(pool, tenant, kind, owner, set_at).await,
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
-                get(&mut **tx, tenant, kind, owner).await
+                get(&mut **tx, tenant, kind, owner, set_at).await
             }
         }
     }

@@ -110,6 +110,33 @@ The identity provider must also be listed in `Project.identityProvider`; a setti
 - [Keycloak Integration Guide](/docs/integration/identity_providers/keycloak)
 - [Haste Health Integration Guide](/docs/integration/identity_providers/haste-health)
 
+## Client secret
+
+`IdentityProvider.oidc.client.secret` is the secret of the client registered
+with the provider. The server sends it to the provider's token endpoint and does
+not return it. It is not stored in the resource: the server keeps it encrypted
+under a key of the tenant's own. A read, a search or a history shows `_secret`
+as masked, with the time the secret was set, as it does for a
+[`ClientApplication` secret](/docs/auth/authentication/client_registration#client-secrets).
+Send the resource back as it was read to keep the secret, send `secret` to
+replace it, or leave both out to remove it. A secret is kept only from the
+provider as it is now: a provider created, or written again with the id of a
+deleted one, has no secret unless the write sends one.
+
+Writing a secret needs [`security.platform_key`](/docs/reference/configuration),
+the key that wraps each tenant's key. A provider stored by a version of the server
+that kept the secret in the resource keeps it: `haste-health admin migrate repo`
+encrypts it under the tenant's key and takes it out of every stored version of
+the provider. The server reads the secret from there only, and shows a provider
+as it is stored. A server from before that change reads the secret from the
+resource only, and a secret it stores after the migration is not encrypted: it
+is not sent to the provider, and whoever reads the resource sees it. Migrate
+once no such server is running.
+
+In the Admin App, the provider's form shows the date the secret was set and
+has a field that replaces it when the provider is saved. The field never shows
+the secret that is set, and leaving it empty keeps that secret.
+
 ## Scopes
 
 `IdentityProvider.oidc.scopes` is sent to the provider's authorization endpoint.

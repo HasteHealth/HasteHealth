@@ -98,6 +98,8 @@ With `backend = "elasticsearch"`:
 | `search.ca_certificate`                  | `HASTE_SEARCH.ca_certificate`                  | unset                   |
 | `search.insecure_skip_tls_verify`        | `HASTE_SEARCH.insecure_skip_tls_verify`        | `false`                 |
 | `search.prune_removed_search_parameters` | `HASTE_SEARCH.prune_removed_search_parameters` | `false`                 |
+| `search.refresh_policy`                  | `HASTE_SEARCH.refresh_policy`                  | `none`                  |
+| `search.refresh_interval`                | `HASTE_SEARCH.refresh_interval`                | unset                   |
 
 With an `https` `search.url` the cluster's certificate is checked against the
 system's certificate authorities and the host name in the URL, and the server
@@ -106,6 +108,17 @@ does not start when the check fails. For a cluster signed by a private CA, set
 `search.insecure_skip_tls_verify = true` turns the check off, with a warning in
 the log at startup: it is for local development only, since the username and
 password then go to whatever answers at `search.url`.
+
+Elasticsearch makes what was written searchable when it refreshes the index,
+once every `refresh_interval` of the index. `search.refresh_interval` is that
+interval, written as Elasticsearch writes a time (`200ms`, `1s`, `30s`): a
+shorter one makes a write searchable sooner and costs indexing rate. `admin
+migrate search` sets it on the index, so a change takes effect when that is
+next run. Unset, the index keeps the interval it has, which is Elasticsearch's
+own (one second, and none while the index goes unsearched) for an index never
+given one.
+`search.refresh_policy` is the indexing worker's, and is described with
+[its settings](worker_configuration.md).
 
 #### `[document_storage]`
 
@@ -237,7 +250,10 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | Key                                | Env var                                  |
 | ---------------------------------- | ---------------------------------------- |
 | `security.publicize_fhir_metadata` | `HASTE_SECURITY.publicize_fhir_metadata` |
-| `security.aes_key`                 | `HASTE_SECURITY.aes_key`                 |
+| `security.platform_key.type`       | `HASTE_SECURITY.platform_key.type`       |
+| `security.platform_key.name`       | `HASTE_SECURITY.platform_key.name`       |
+| `security.platform_key.key_id`     | `HASTE_SECURITY.platform_key.key_id`     |
+| `security.retired_platform_keys`   | `HASTE_SECURITY.retired_platform_keys`   |
 | `security.certification_key`       | `HASTE_SECURITY.certification_key`       |
 
 ##### `[security.mfa]`
@@ -246,7 +262,7 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | --------------------------------------- | --------------------------------------------- | ------- |
 | `security.mfa.max_credentials_per_user` | `HASTE_SECURITY.mfa.max_credentials_per_user` | `1`     |
 
-##### `[security.encryption]` — secret provider for `aes_key`/`certification_key`
+##### `[security.encryption]` — secret provider for a local platform key/`certification_key`
 
 Tagged by `type`: `environment` (default), `gcp`, or `aws`.
 
@@ -257,7 +273,7 @@ Tagged by `type`: `environment` (default), `gcp`, or `aws`.
 | `security.encryption.project_id` (gcp only)     | `HASTE_SECURITY.encryption.project_id` | —               |
 | `security.encryption.region` (aws only)         | `HASTE_SECURITY.encryption.region`     | —               |
 
-With the default `environment` provider, a secret named `aes_key = "AES_KEY"` is fetched from the environment variable `<prefix><name>` — e.g. `HASTE_SECRET_AES_KEY` — and must be **base64-encoded**. This is a separate env var namespace from the `HASTE_` config prefix above; the `HASTE_SECRET_` prefix is itself just the default value of `security.encryption.prefix`, not hardcoded.
+With the default `environment` provider, a secret named `AES_KEY` (a local `platform_key` with `name = "AES_KEY"`) is fetched from the environment variable `<prefix><name>` — e.g. `HASTE_SECRET_AES_KEY` — and must be **base64-encoded**. This is a separate env var namespace from the `HASTE_` config prefix above; the `HASTE_SECRET_` prefix is itself just the default value of `security.encryption.prefix`, not hardcoded.
 
 ### Example `haste.toml`
 
@@ -303,8 +319,11 @@ enabled = true
 
 [security]
 publicize_fhir_metadata = true
-aes_key = "AES_KEY"
 certification_key = "CERTIFICATE_KEY"
+
+[security.platform_key]
+type = "local"
+name = "AES_KEY"
 
 [security.mfa]
 max_credentials_per_user = 1

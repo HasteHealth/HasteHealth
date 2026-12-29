@@ -38,11 +38,21 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    entrypoint: ["/bin/bash"]
+    entrypoint: ["/bin/bash", "/with-platform-key.sh", "/bin/bash"]
     command: >
       -c "/haste-health admin migrate all && /haste-health admin tenant create --id=my-health '--owner-email=myuser@health.org' --owner-password=testing_password --subscription-tier=unlimited"
-
+    # The platform key, which wraps each tenant's encryption key: MFA secrets
+    # and identity provider client secrets are encrypted under those. The
+    # entrypoint puts it in the environment as the secret
+    # `security.platform_key` names.
+    configs:
+      - source: with-platform-key
+        target: /with-platform-key.sh
+    volumes:
+      - platform-key:/platform-key
     environment:
+      - HASTE_SECURITY.platform_key.type=local
+      - HASTE_SECURITY.platform_key.name=AES_KEY
       - HASTE_REPO.backend=postgres
       - HASTE_REPO.database_url=postgresql://postgres:postgres@postgres:5432/haste_health
       - HASTE_REPO.max_connections=20
@@ -61,10 +71,19 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
+    entrypoint: ["/bin/bash", "/with-platform-key.sh", "/haste-health"]
     command:
       - server
       - start
+    # The platform key, as in hastehealth-migrate.
+    configs:
+      - source: with-platform-key
+        target: /with-platform-key.sh
+    volumes:
+      - platform-key:/platform-key
     environment:
+      - HASTE_SECURITY.platform_key.type=local
+      - HASTE_SECURITY.platform_key.name=AES_KEY
       - HASTE_CERTIFICATION_DIR=certifications
       - HASTE_ADMIN_APP_REDIRECT_URI=http://*.localhost:3001
       - HASTE_API_URI=http://localhost:3000
@@ -78,6 +97,7 @@ services:
   hastehealth-worker:
     image: ghcr.io/hastehealth/hastehealth/hastehealth:latest
     platform: linux/amd64
+    entrypoint: ["/bin/bash", "/with-platform-key.sh", "/haste-health"]
     command:
       - worker
     depends_on:
@@ -85,7 +105,15 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
+    # The platform key, as in hastehealth-migrate.
+    configs:
+      - source: with-platform-key
+        target: /with-platform-key.sh
+    volumes:
+      - platform-key:/platform-key
     environment:
+      - HASTE_SECURITY.platform_key.type=local
+      - HASTE_SECURITY.platform_key.name=AES_KEY
       - RUST_LOG=error
       - HASTE_REPO.backend=postgres
       - HASTE_REPO.database_url=postgresql://postgres:postgres@postgres:5432/haste_health
@@ -115,5 +143,26 @@ configs:
         --dbname "$$POSTGRES_DB" \
         -c 'CREATE DATABASE haste_health_search'
 
+  # Runs a command with the platform key in its environment. The migrate
+  # service runs first and makes the key; the server and the worker start
+  # after it and read the same one. Kept inline, as create-search-db is.
+  with-platform-key:
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      key=/platform-key/aes_key
+      if [ ! -s "$$key" ]; then
+        (umask 077 && head -c 32 /dev/urandom | base64 > "$$key.new")
+        mv "$$key.new" "$$key"
+      fi
+      HASTE_SECRET_AES_KEY="$$(cat "$$key")"
+      export HASTE_SECRET_AES_KEY
+      exec "$$@"
+
 volumes:
   postgres-data:
+  # Holds the platform key, made on the first run. It is the only copy: every
+  # MFA secret and identity provider client secret in the database is
+  # unreadable without it, so keep this volume for as long as postgres-data,
+  # and back it up with it.
+  platform-key:

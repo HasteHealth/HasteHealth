@@ -15,7 +15,7 @@ use crate::{
     pg_search::{
         keys,
         schema::{
-            ParamColumns, ResourceTypeSchema, SchemaRegistry, resource_table_name,
+            ParamColumns, ResourceTypeSchema, SchemaRegistry, is_indexed, resource_table_name,
             shared_table_for, shared_table_name,
         },
     },
@@ -416,7 +416,8 @@ async fn list_clause<ParameterResolver: SearchParameterResolve>(
              WHERE l.tenant = {ANCHOR_TABLE_ALIAS}.tenant \
              AND l.project = {ANCHOR_TABLE_ALIAS}.project \
              AND l.resource_type = 'List' AND l.resource_id IN ({placeholders}) \
-             AND {is_item_sql})"
+             AND {indexed} AND {is_item_sql})",
+            indexed = is_indexed("l"),
         ),
         params,
     })
@@ -771,10 +772,12 @@ fn build_final_query(
 ) -> FinalQuery {
     let text = |value: &str| SqlParam::Text(value.to_string());
 
-    // Scope binds come first.
+    // Scope binds come first. The scope is the project's resources: an
+    // anchor row that remembers a delete is not one.
+    let indexed = is_indexed(ANCHOR_TABLE_ALIAS);
     let (scope_filter, scope_params) = match resource_type {
         Some(rt) => (
-            "sr.tenant = $1 AND sr.project = $2 AND sr.resource_type = $3",
+            format!("sr.tenant = $1 AND sr.project = $2 AND sr.resource_type = $3 AND {indexed}"),
             vec![
                 text(tenant.as_ref()),
                 text(project.as_ref()),
@@ -782,7 +785,7 @@ fn build_final_query(
             ],
         ),
         None => (
-            "sr.tenant = $1 AND sr.project = $2",
+            format!("sr.tenant = $1 AND sr.project = $2 AND {indexed}"),
             vec![text(tenant.as_ref()), text(project.as_ref())],
         ),
     };
@@ -800,7 +803,7 @@ fn build_final_query(
         },
     );
 
-    let where_sql = std::iter::once(scope_filter)
+    let where_sql = std::iter::once(scope_filter.as_str())
         .chain(fragments.iter().map(String::as_str))
         .collect::<Vec<_>>()
         .join(" AND ");
@@ -1263,7 +1266,7 @@ mod tests {
             "EXISTS (SELECT 1 FROM r4_param_reference_idx r0 \
              JOIN r4_resource_idx c0 ON c0.resource_id = r0.target_id \
              WHERE c0.tenant = sr.tenant AND c0.project = sr.project \
-             AND c0.resource_type = 'Practitioner' \
+             AND c0.resource_type = 'Practitioner' AND c0.deleted_at IS NULL \
              AND r0.res_key = sr.res_key AND r0.param_identity = $1 \
              AND r0.target_resource_type = 'Practitioner' \
              AND ((c0.\"resource_id\" = $2)))"
@@ -1300,7 +1303,7 @@ mod tests {
             clause.sql,
             "EXISTS (SELECT 1 FROM r4_resource_idx c0 \
              WHERE c0.tenant = sr.tenant AND c0.project = sr.project \
-             AND c0.resource_type = 'Patient' \
+             AND c0.resource_type = 'Patient' AND c0.deleted_at IS NULL \
              AND (rt.\"subject_id\" = c0.resource_id AND rt.\"subject_type\" = 'Patient') \
              AND ((c0.\"resource_id\" = $1)))"
         );
@@ -1315,6 +1318,7 @@ mod tests {
              JOIN r4_param_reference_idx v ON v.res_key = l.res_key \
              WHERE l.tenant = sr.tenant AND l.project = sr.project \
              AND l.resource_type = 'List' AND l.resource_id IN ($1, $2) \
+             AND l.deleted_at IS NULL \
              AND v.param_identity = $3 AND v.target_id = sr.resource_id \
              AND v.target_resource_type = sr.resource_type)"
         );
@@ -1803,5 +1807,43 @@ mod tests {
 
         let sql = page_sql(r#"(rt."birthdate_start" >= $1)"#);
         assert!(sql.contains("JOIN r4_patient_idx rt"), "{sql}");
+    }
+
+    /// A search of one type and a search of every type read the anchor rows
+    /// that are resources, not the ones that remember a delete, in the page
+    /// and in the total alike.
+    #[tokio::test]
+    async fn a_search_leaves_out_the_rows_that_remember_a_delete() {
+        let registry = registry().await;
+        let state = QueryState {
+            max_count: 20,
+            offset: 0,
+            total: Some(ACCURATE_COUNT),
+            sort: Vec::new(),
+        };
+        for (resource_type, scope) in [
+            (
+                Some(AnyResourceType::Patient),
+                "FROM r4_resource_idx sr WHERE sr.tenant = $1 AND sr.project = $2 \
+                 AND sr.resource_type = $3 AND sr.deleted_at IS NULL",
+            ),
+            (
+                None,
+                "FROM r4_resource_idx sr WHERE sr.tenant = $1 AND sr.project = $2 \
+                 AND sr.deleted_at IS NULL",
+            ),
+        ] {
+            let query = build_final_query(
+                &[],
+                &registry,
+                &TenantId::new("t".to_string()).unwrap(),
+                &ProjectId::new("p".to_string()).unwrap(),
+                resource_type.as_ref(),
+                None,
+                &state,
+            );
+            assert_eq!(query.filter_sql, scope);
+            assert!(query.page_sql.contains(scope), "{}", query.page_sql);
+        }
     }
 }

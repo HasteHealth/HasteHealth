@@ -60,6 +60,14 @@ static EXPRESSIONS: &[(&str, &str)] = &[
     ("descendants", "Patient.descendants()"),
     ("select", "Patient.telecom.select(value)"),
     ("arith", "1 + 2 * (3 - 4) / 5"),
+    ("union", "Patient.telecom.value | Patient.name.given"),
+    ("union_elements", "Patient.telecom | Patient.name"),
+    ("distinct", "Patient.telecom.value.distinct()"),
+    ("intersect", "Patient.telecom.value.intersect($this)"),
+    (
+        "equivalent",
+        "Patient.telecom.value ~ Patient.telecom.value",
+    ),
 ];
 
 fn evaluation(c: &mut Criterion) {
