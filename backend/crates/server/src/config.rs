@@ -37,6 +37,7 @@ pub struct ServerConfig {
     pub jobs: JobsConfig,
     pub packages: PackagesConfig,
     pub sql_on_fhir: SqlOnFhirConfig,
+    pub validation: ValidationConfig,
     pub terminology: TerminologyConfig,
     pub access_control: AccessControlConfig,
     pub deidentify: DeidentifyConfig,
@@ -183,6 +184,35 @@ impl Default for SqlOnFhirConfig {
             max_rows: limits.max_rows,
             max_resources: limits.max_resources,
             max_steps: limits.max_steps,
+        }
+    }
+}
+
+/// Validation of a resource against a profile: on a write, each profile its
+/// `meta.profile` claims, and on `$validate-resource`, the profile given.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct ValidationConfig {
+    /// The most the validation of one resource against one profile may cost.
+    /// Cost is added for each value read against an element, a type, a slice or
+    /// an entry of a pattern. A validation that would cost more is refused with
+    /// `too-costly`.
+    pub max_cost: u64,
+}
+
+impl ValidationConfig {
+    #[must_use]
+    pub fn limits(&self) -> haste_fhir_profiling::ValidationLimits {
+        haste_fhir_profiling::ValidationLimits {
+            max_cost: self.max_cost,
+        }
+    }
+}
+
+impl Default for ValidationConfig {
+    fn default() -> Self {
+        Self {
+            max_cost: haste_fhir_profiling::ValidationLimits::default().max_cost,
         }
     }
 }
@@ -539,6 +569,7 @@ impl Default for ServerConfig {
             jobs: JobsConfig::default(),
             packages: PackagesConfig::default(),
             sql_on_fhir: SqlOnFhirConfig::default(),
+            validation: ValidationConfig::default(),
             terminology: TerminologyConfig::default(),
             access_control: AccessControlConfig::default(),
             deidentify: DeidentifyConfig::default(),

@@ -91,7 +91,8 @@ impl<B: Backend> Middleware<B> for Validation {
                     let resolver = ServerCTXResolver::new(ctx.clone());
                     let validation_operation_outcome =
                         haste_fhir_profiling::validate_profile_by_url(
-                            FHIRProfileArguments::new(Arc::new(resolver)),
+                            FHIRProfileArguments::new(Arc::new(resolver))
+                                .with_limits(state.config.validation.limits()),
                             profile_url,
                             resource,
                         )

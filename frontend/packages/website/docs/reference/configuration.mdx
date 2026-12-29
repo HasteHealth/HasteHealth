@@ -320,6 +320,14 @@ Limits on one `$viewdefinition-run`. A run answers with the whole table in one r
 | `sql_on_fhir.max_resources` | `HASTE_SQL_ON_FHIR.max_resources` | `50000` | Most resources one run reads from storage, earlier versions included. A run that would read more is refused with `422` (`too-costly`). |
 | `sql_on_fhir.max_steps` | `HASTE_SQL_ON_FHIR.max_steps` | `10000000` | Most steps one run takes to build its rows: an expression evaluated, a select read on a node, or a column value written. A run that would take more is refused with `422` (`too-costly`). |
 
+### `[validation]`
+
+Limits on validating a resource against a profile: on a write, each profile its `meta.profile` claims, and on `$validate-resource`, the profile given. The work is what the profile and the resource ask for together (every slice of an element is tried on every value of it), so a validation past the limit is refused rather than run to its end.
+
+| Key | Env var | Default | Notes |
+| --- | --- | --- | --- |
+| `validation.max_cost` | `HASTE_VALIDATION.max_cost` | `10000000` | The most the validation of one resource against one profile may cost. Cost is added for each value read against an element, a type, a slice or an entry of a pattern. A validation that would cost more is refused with `422` (`too-costly`). The example resources of US Core and CARIN Blue Button cost under 4,000 each. |
+
 ### `[terminology]`
 
 Limits on one value set expansion, for `ValueSet/$expand` and `ValueSet/$validate-code`. An expansion holds every concept of the value set, those of the value sets it includes among them, so one past a limit is refused rather than answered with part of its concepts. See [$expand](/docs/api/rest_api/terminology/endpoints/expand#limits).
