@@ -768,7 +768,8 @@ impl<
                     Box::new(CheckProject::new(ProjectId::System)),
                     Box::new(Transaction),
                     // A PATCH runs as an update, so it gets the Project update
-                    // checks and the users table stays in sync.
+                    // checks and the IdentityProvider endpoint check, and the
+                    // users table stays in sync.
                     Box::new(PatchAsUpdate),
                     Box::new(IdentityProviderValidation),
                     Box::new(ProjectSync),

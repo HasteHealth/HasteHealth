@@ -48,7 +48,9 @@ fn validate(provider: &IdentityProvider, reach: Reach) -> Result<(), OperationOu
 }
 
 /// Refuses an `IdentityProvider` with an endpoint the server would not
-/// request.
+/// request. Every write reaches it as a create or an update: its lane runs a
+/// PATCH as an update first (`PatchAsUpdate`), and a bundle's entries arrive
+/// one by one.
 pub struct IdentityProviderValidation;
 
 impl<B: Backend> Middleware<B> for IdentityProviderValidation {
