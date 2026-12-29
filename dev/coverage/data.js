@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798494556922,
+  "lastUpdate": 1798509486275,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5970,6 +5970,36 @@ window.BENCHMARK_DATA = {
             "value": 58.2,
             "unit": "%",
             "extra": "52325 of 89879 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "42dfea100599456d9fb16477e384bd5b62fb0fad",
+          "message": "Tenant keys rotation support (#1810)",
+          "timestamp": "2026-12-28T19:45:56-06:00",
+          "tree_id": "85faf0c8bff1caa13c633002c6a10629033d697e",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/42dfea100599456d9fb16477e384bd5b62fb0fad"
+        },
+        "date": 1798509484887,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.3,
+            "unit": "%",
+            "extra": "52817 of 90542 lines"
           }
         ]
       }
