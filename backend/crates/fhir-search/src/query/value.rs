@@ -99,12 +99,14 @@ pub const MAX_URI_ANCESTORS: usize = 32;
 
 /// [`uri_ancestors`], one at a time.
 fn ancestors(uri: &str) -> impl Iterator<Item = &str> {
-    let prefixes = uri.match_indices('/').filter_map(move |(i, _)| {
+    // A `urn:` has no hierarchy: none of its `/` is read.
+    let hierarchy = if uri.starts_with("urn:") { "" } else { uri };
+    let prefixes = hierarchy.match_indices('/').filter_map(move |(i, _)| {
         // Skip the empty segments of `scheme://`.
         let prefix = &uri[..i];
         (!prefix.is_empty() && !prefix.ends_with([':', '/'])).then_some(prefix)
     });
-    std::iter::once(uri).chain(prefixes.take_while(move |_| !uri.starts_with("urn:")))
+    std::iter::once(uri).chain(prefixes)
 }
 
 /// The stored URIs `:above` matches: `uri` itself and each `/`-delimited
