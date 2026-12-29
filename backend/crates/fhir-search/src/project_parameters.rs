@@ -10,14 +10,21 @@
 //!
 //! **Searching** finds them in the search index
 //! ([`ProjectParameterResolver`]). A process caches a project's parameters
-//! for [`PROJECT_PARAMETERS_TTL`]. A lookup by name that misses rebuilds
-//! the copy once, so a new parameter is searchable as soon as it is
-//! indexed. The TTL bounds what that does not catch: an update or a delete,
-//! and a list by type (`_include=*`).
+//! for [`PROJECT_PARAMETERS_TTL`]. A lookup by name that misses asks the
+//! index for that name alone and adds what it finds to the copy, so a new
+//! parameter is searchable as soon as it is indexed and a name the project
+//! does not define costs one small search. The TTL bounds what that does
+//! not catch: an update or a delete, and a list by type (`_include=*`).
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
-use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
+use haste_fhir_client::{
+    request::{FHIRSearchTypeRequest, SearchRequest},
+    url::escape,
+};
 use haste_fhir_model::{
     AnyResourceType, FHIRRelease, Resource,
     terminology::{BoundCode, IssueType, PublicationStatus},
@@ -33,6 +40,7 @@ use haste_repository::{
     types::FHIRMethod,
 };
 use moka::{
+    Entry, Expiry,
     future::{Cache, CacheBuilder},
     ops::compute::Op,
 };
@@ -52,6 +60,21 @@ use crate::{
 /// bounds what the refreshes miss: an update or delete indexed by another
 /// process, and a list by type.
 pub const PROJECT_PARAMETERS_TTL: Duration = Duration::from_mins(15);
+
+/// Expires a project's copy [`PROJECT_PARAMETERS_TTL`] after it was built.
+/// A parameter added to the copy since does not put that off.
+struct SinceBuilt;
+
+impl Expiry<(TenantId, ProjectId), Arc<SearchParametersIndex>> for SinceBuilt {
+    fn expire_after_create(
+        &self,
+        _key: &(TenantId, ProjectId),
+        _copy: &Arc<SearchParametersIndex>,
+        _built_at: Instant,
+    ) -> Option<Duration> {
+        Some(PROJECT_PARAMETERS_TTL)
+    }
+}
 
 /// A search backend's index, as far as the resolver needs it: a type-level
 /// search of a project of `release`, whose parameters are resolved with the
@@ -83,28 +106,32 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
         ProjectParameterResolver {
             index,
             repo,
-            cache: CacheBuilder::new(50_000)
-                .time_to_live(PROJECT_PARAMETERS_TTL)
-                .build(),
+            cache: CacheBuilder::new(50_000).expire_after(SinceBuilt).build(),
         }
     }
 
-    /// Builds the project's parameter index from its active `SearchParameter`s.
+    /// The project's active `SearchParameter`s that also match `filters`: a
+    /// page of `count_limit` of them, or of the default count.
     ///
     /// An ordinary `SearchParameter?status=active` search, so `status` is read
     /// from wherever the backend's schema stores it, as any other search would.
-    async fn build(
+    async fn active(
         &self,
         release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
-    ) -> Result<Arc<SearchParametersIndex>, OperationOutcomeError> {
+        filters: impl IntoIterator<Item = (String, Vec<String>)>,
+        count_limit: Option<u64>,
+    ) -> Result<Vec<SearchParameterView>, OperationOutcomeError> {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
             resource_type: AnyResourceType::SearchParameter,
-            parameters: vec![("status".to_string(), vec!["active".to_string()])].into(),
+            parameters: std::iter::once(("status".to_string(), vec!["active".to_string()]))
+                .chain(filters)
+                .collect::<Vec<_>>()
+                .into(),
         });
         let options = SearchOptions {
-            count_limit: Some(MAX_COUNT),
+            count_limit,
             ..Default::default()
         };
         // Boxed because this is a whole search running inside a parameter
@@ -122,18 +149,57 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
             .map(|entry| &entry.version_id)
             .collect::<Vec<_>>();
 
-        let parameters = self
+        Ok(self
             .repo
             .read_by_version_ids(tenant, project, &version_ids, CachePolicy::Cache)
             .await?
             .into_iter()
             .flat_map(SearchParameterView::all_in)
-            .collect();
+            .collect())
+    }
 
+    /// Builds the project's parameter index from its active `SearchParameter`s.
+    async fn build(
+        &self,
+        release: FHIRRelease,
+        tenant: &TenantId,
+        project: &ProjectId,
+    ) -> Result<Arc<SearchParametersIndex>, OperationOutcomeError> {
+        let parameters = self
+            .active(release, tenant, project, [], Some(MAX_COUNT))
+            .await?;
         Ok(Arc::new(SearchParametersIndex::new(
             &ParameterLevel::Project,
             parameters,
         )))
+    }
+
+    /// The project's active `SearchParameter`s that a lookup of `code` on
+    /// `resource_type` finds, as the index has them now.
+    async fn named(
+        &self,
+        release: FHIRRelease,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: Option<&AnyResourceType>,
+        code: &str,
+    ) -> Result<Vec<SearchParameterView>, OperationOutcomeError> {
+        let bases: Vec<&str> = SearchParametersIndex::bases(resource_type).collect();
+        let filters = [
+            ("code".to_string(), vec![escape(code).into_owned()]),
+            (
+                "base".to_string(),
+                bases.iter().map(ToString::to_string).collect(),
+            ),
+        ];
+        let mut named = self.active(release, tenant, project, filters, None).await?;
+        // However the index matches a code, only one the copy would then
+        // answer this lookup with is added to it.
+        named.retain(|parameter| {
+            parameter.code.value.as_deref() == Some(code)
+                && parameter.base.iter().any(|base| bases.contains(base))
+        });
+        Ok(named)
     }
 
     /// The project's cached parameters, or `None` for the system project,
@@ -194,12 +260,26 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
         }
 
         // The name may belong to a `SearchParameter` indexed since the copy
-        // was built. An unknown name costs one rebuild per lookup.
-        let rebuilt = self.build(release, tenant, project).await?;
-        self.cache
-            .insert((tenant.clone(), project.clone()), rebuilt.clone())
-            .await;
-        Ok(rebuilt.get(resource_type, code).cloned())
+        // was built: the index is asked for that name alone, so an unknown
+        // name costs one small search however many parameters the project has.
+        let named = self
+            .named(release, tenant, project, resource_type, code)
+            .await?;
+        if named.is_empty() {
+            return Ok(None);
+        }
+        let held = self
+            .cache
+            .entry((tenant.clone(), project.clone()))
+            .and_upsert_with(|held| {
+                // The copy held now, or the one read if it has expired since.
+                let mut copy = held.map_or(index, Entry::into_value);
+                Arc::make_mut(&mut copy).add(&ParameterLevel::Project, named);
+                std::future::ready(copy)
+            })
+            .await
+            .into_value();
+        Ok(held.get(resource_type, code).cloned())
     }
 
     async fn all(
