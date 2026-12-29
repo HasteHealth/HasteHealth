@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798574318546,
+  "lastUpdate": 1798574384417,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6300,6 +6300,36 @@ window.BENCHMARK_DATA = {
             "value": 58.6,
             "unit": "%",
             "extra": "53548 of 91413 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f0b267db1fefa3e614f60a103a9dec9223e495ac",
+          "message": "Federated login: a login in progress is kept under its tenant (#1822)",
+          "timestamp": "2026-12-29T13:34:46-06:00",
+          "tree_id": "a9f45b86a87f703b64c0c17d81b887a843c8d69f",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/f0b267db1fefa3e614f60a103a9dec9223e495ac"
+        },
+        "date": 1798574382956,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.7,
+            "unit": "%",
+            "extra": "53657 of 91449 lines"
           }
         ]
       }
