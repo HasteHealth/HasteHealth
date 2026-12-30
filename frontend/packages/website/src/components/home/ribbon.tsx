@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import clsx from "clsx";
 
 import { REDUCED_MOTION } from "../site/motion";
+import { type Rgb, shade } from "../site/palette";
 
 /*
  * The ribbon the homepage draws behind its hero and some of its sections:
@@ -15,20 +16,6 @@ import { REDUCED_MOTION } from "../site/motion";
  * page's way: it stops while it is off screen or the tab is hidden, and under
  * `prefers-reduced-motion` it is a still picture.
  */
-
-type Rgb = readonly [number, number, number];
-
-/**
- * Edge to edge across the ribbon: the brand teal in the middle, its
- * neighbours on the colour wheel either side.
- */
-const PALETTE: ReadonlyArray<readonly [number, Rgb]> = [
-  [0, [163, 230, 53]],
-  [0.24, [52, 211, 153]],
-  [0.5, [0, 187, 167]],
-  [0.76, [34, 211, 238]],
-  [1, [59, 130, 246]],
-];
 
 const STRANDS = 230;
 /** Straight pieces a strand is drawn in at most. */
@@ -56,19 +43,6 @@ export const SIN = 5;
 export const HALF = 6;
 export const DEPTH = 7;
 export const WAVE = 8;
-
-function shade(at: number): Rgb {
-  const next = Math.max(
-    1,
-    PALETTE.findIndex(([stop]) => at <= stop),
-  );
-  const [from, low] = PALETTE[next - 1];
-  const [to, high] = PALETTE[next];
-  const mix = (at - from) / (to - from);
-  const channel = (n: 0 | 1 | 2) =>
-    Math.round(low[n] + (high[n] - low[n]) * mix);
-  return [channel(0), channel(1), channel(2)];
-}
 
 function clothBand(index: number): Rgb {
   return shade((index + 0.5) / CLOTH_BANDS);
