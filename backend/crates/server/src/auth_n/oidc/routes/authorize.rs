@@ -36,8 +36,8 @@ use haste_repository::{
     admin::ProjectModelAdmin,
     types::{
         authorization_code::{
-            AuthorizationCodeKind, AuthorizationCodeSearchClaims, CreateAuthorizationCode,
-            PKCECodeChallengeMethod,
+            AuthorizationCode, AuthorizationCodeKind, AuthorizationCodeSearchClaims,
+            CreateAuthorizationCode, PKCECodeChallengeMethod,
         },
         membership::{Membership, MembershipSearchClaims},
         scope::{ClientId, CreateScope, ScopeKey, UserId},
@@ -480,6 +480,7 @@ pub async fn authorize<
         },
     )
     .await
+    .and_then(AuthorizationCode::issued)
     .map_err(|_e| {
         OIDCError::new(
             OIDCErrorCode::ServerError,
@@ -489,7 +490,7 @@ pub async fn authorize<
     })?;
 
     let query = url::form_urlencoded::Serializer::new(String::new())
-        .append_pair("code", authorization_code.code.as_str())
+        .append_pair("code", authorization_code.as_str())
         .append_pair("state", state.as_str())
         .finish();
     let authority = uri.authority().cloned().ok_or_else(|| {
