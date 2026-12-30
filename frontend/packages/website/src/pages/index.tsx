@@ -7,6 +7,7 @@ import Heading from "@theme/Heading";
 
 import DataFlowDiagram from "@site/src/components/DataFlowDiagram";
 import AgentSession from "@site/src/components/home/AgentSession";
+import Backdrop from "@site/src/components/home/Backdrop";
 import ClosingRibbon from "@site/src/components/home/ClosingRibbon";
 import ConformanceGrid from "@site/src/components/home/ConformanceGrid";
 import HeroRibbon from "@site/src/components/home/HeroRibbon";
@@ -478,6 +479,13 @@ function Proof() {
                 </div>
               ))}
             </dl>
+            {/* The room the taller card beside this one leaves. */}
+            <div className="relative isolate -mx-7 mt-8 hidden min-h-16 grow md:-mx-10 lg:block">
+              <Backdrop
+                pattern="ticks"
+                className="inset-x-0 top-1/2 h-10 -translate-y-1/2"
+              />
+            </div>
             <p className="m-0 mt-auto pt-8 text-sm leading-relaxed text-slate-500">
               Benchmarked on a single machine with Postgres 18 and a
               Synthea-generated dataset, 10 threads.
@@ -546,7 +554,11 @@ function Security() {
   return (
     <section className="py-4 md:py-5">
       <Container>
-        <Panel className="grid lg:grid-cols-12">
+        <Panel className="relative isolate grid lg:grid-cols-12">
+          <Backdrop
+            pattern="rings"
+            className="bottom-0 left-0 hidden lg:block"
+          />
           <div className="p-7 md:p-10 lg:col-span-5 lg:p-12">
             <PanelHeader
               eyebrow="Security and governance"
@@ -595,7 +607,8 @@ function Security() {
 
 function OpenSource() {
   return (
-    <section className="pb-8 pt-16 md:pb-10 md:pt-24">
+    <section className="relative isolate pb-8 pt-16 md:pb-10 md:pt-24">
+      <Backdrop pattern="dots" className="inset-0 hidden lg:block" />
       <Container>
         <SectionHeader
           eyebrow="Open source"
