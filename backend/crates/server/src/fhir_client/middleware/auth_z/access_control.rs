@@ -313,7 +313,8 @@ impl<B: Backend> RequestPolicy<B> {
             return Ok(());
         }
 
-        let read = state
+        // All resource types read from search parameters etc...
+        let resource_types_request_reads = state
             .search
             .read_through(
                 &ctx.fhir_version,
@@ -323,7 +324,7 @@ impl<B: Backend> RequestPolicy<B> {
                 parameters,
             )
             .await?;
-        self.check_read(&read).await
+        self.check_read(&resource_types_request_reads).await
     }
 }
 
