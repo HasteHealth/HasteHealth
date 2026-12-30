@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798607974432,
+  "lastUpdate": 1798609256283,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6510,6 +6510,36 @@ window.BENCHMARK_DATA = {
             "value": 59.2,
             "unit": "%",
             "extra": "54593 of 92198 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8ef6a89555a4ba1f5dfb35d34c3d83a7d4504dbd",
+          "message": "A batch or transaction cannot be the entry of another (#1830)",
+          "timestamp": "2026-12-29T23:24:44-06:00",
+          "tree_id": "f03b3db18c7eb31c78b92b59d94f85cef3b91a36",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/8ef6a89555a4ba1f5dfb35d34c3d83a7d4504dbd"
+        },
+        "date": 1798609254727,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.2,
+            "unit": "%",
+            "extra": "54602 of 92224 lines"
           }
         ]
       }
