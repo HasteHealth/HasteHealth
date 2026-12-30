@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798577177975,
+  "lastUpdate": 1798589229069,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6360,6 +6360,36 @@ window.BENCHMARK_DATA = {
             "value": 58.8,
             "unit": "%",
             "extra": "53898 of 91629 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "32d4f9ae89e29017587f486016341eedb4275a8b",
+          "message": "Restraints on OIDC jwks fetching and token body posts (#1824)",
+          "timestamp": "2026-12-29T17:53:57-06:00",
+          "tree_id": "3c4d57466dbfa58cbee2cd214c73cc68899f17ff",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/32d4f9ae89e29017587f486016341eedb4275a8b"
+        },
+        "date": 1798589227588,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 58.9,
+            "unit": "%",
+            "extra": "54164 of 91890 lines"
           }
         ]
       }
