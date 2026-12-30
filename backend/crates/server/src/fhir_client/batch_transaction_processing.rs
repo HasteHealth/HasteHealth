@@ -536,10 +536,24 @@ async fn conditional_reference_match<B: Backend>(
     let filters =
         scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
-    // Held to the member's policies as their own search is, rows included, so a
-    // reference cannot resolve to a resource they could not find.
+    // Held to the member's policies as their own search is, rows and the
+    // types its parameters read through included, so a reference cannot
+    // resolve to a resource they could not find.
     let rows = match policy {
-        Some(policy) => policy.check_search(&search).await?,
+        Some(policy) => {
+            let rows = policy.check_search(&search).await?;
+            let (resource_type, parameters) = match &search {
+                SearchRequest::Type(search) => (Some(&search.resource_type), &search.parameters),
+                SearchRequest::System(search) => (None, &search.parameters),
+            };
+            // The engine resolves a chain here before the search does, so one
+            // it cannot build is refused as the search's would be.
+            policy
+                .check_read_through(state, ctx, resource_type, parameters)
+                .await
+                .map_err(|error| invalid_search(&search_uri, error))?;
+            rows
+        }
         None => Arc::default(),
     };
 
@@ -1153,6 +1167,16 @@ mod tests {
         assert_eq!(
             invalid_search("Practitioner?identifier=1", server_failure).http_status(),
             500
+        );
+
+        // What the caller's policies refuse stays forbidden.
+        let refused = OperationOutcomeError::error(
+            IssueType::forbidden(),
+            "The caller's access policies do not grant the search.".to_string(),
+        );
+        assert_eq!(
+            invalid_search("Observation?subject:Patient.name=a", refused).http_status(),
+            403
         );
     }
 

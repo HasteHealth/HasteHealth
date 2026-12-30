@@ -4,6 +4,14 @@ use sqlx::{Postgres, Transaction};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
+/// Begins a transaction that registers with the sequence guard, and may stay
+/// open for a minute. While it is open, readers of the sequence stop at where
+/// it registered, in every project: Postgres ends one that is open longer,
+/// with its connection, and none of its writes are stored.
+pub const BEGIN_REGISTERED: &str = "BEGIN; \
+     SET LOCAL transaction_timeout = '60s'; \
+     SELECT register_sequence_transaction('resources_sequence_seq')";
+
 pub async fn create_transaction(
     connection: &PGConnection,
     is_updating_sequence: bool,
@@ -11,11 +19,9 @@ pub async fn create_transaction(
     match connection {
         PGConnection::Pool(pool, _cache) => {
             let tx: Transaction<'_, Postgres> = if is_updating_sequence {
-                pool.begin_with(
-                    "BEGIN; SELECT register_sequence_transaction('resources_sequence_seq')",
-                )
-                .await
-                .map_err(StoreError::from)?
+                pool.begin_with(BEGIN_REGISTERED)
+                    .await
+                    .map_err(StoreError::from)?
             } else {
                 // Sequence consumers read the watermark (`max_safe_seq`) and
                 // the rows in separate statements and rely on the second one
