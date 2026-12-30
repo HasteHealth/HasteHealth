@@ -25,14 +25,20 @@ async fn two_tenants(pool: PgPool) -> sqlx::Result<PGConnection> {
     Ok(PGConnection::pool(pool))
 }
 
-async fn create(conn: &PGConnection, tenant_id: &str, id: &str, email: &str) -> User {
+async fn create_as(
+    conn: &PGConnection,
+    tenant_id: &str,
+    id: &str,
+    email: &str,
+    role: UserRole,
+) -> Result<User, haste_fhir_operation_error::OperationOutcomeError> {
     TenantModelAdmin::<CreateUser, _, _, _, String>::create(
         conn,
         &tenant(tenant_id),
         CreateUser {
             id: id.to_string(),
             email: Some(email.to_string()),
-            role: UserRole::Member,
+            role,
             method: AuthMethod::EmailPassword,
             provider_id: None,
             password: None,
@@ -40,7 +46,12 @@ async fn create(conn: &PGConnection, tenant_id: &str, id: &str, email: &str) -> 
         },
     )
     .await
-    .expect("the user is created")
+}
+
+async fn create(conn: &PGConnection, tenant_id: &str, id: &str, email: &str) -> User {
+    create_as(conn, tenant_id, id, email, UserRole::Member)
+        .await
+        .expect("the user is created")
 }
 
 async fn read(conn: &PGConnection, tenant_id: &str, id: &str) -> Option<User> {
@@ -69,6 +80,19 @@ async fn set_email(
         },
     )
     .await
+}
+
+/// An address is one user of a tenant, and what it is in another tenant does
+/// not count: each of two tenants may have it as an owner.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn an_address_is_unique_in_its_tenant_only(pool: PgPool) -> sqlx::Result<()> {
+    let conn = two_tenants(pool).await?;
+    let owner = |tenant_id, id| create_as(&conn, tenant_id, id, "o@example.org", UserRole::Owner);
+
+    assert!(owner("alpha", "u1").await.is_ok());
+    assert!(owner("beta", "u2").await.is_ok());
+    assert!(owner("beta", "u3").await.is_err());
+    Ok(())
 }
 
 /// An update changes the acting tenant's user and not the user another
