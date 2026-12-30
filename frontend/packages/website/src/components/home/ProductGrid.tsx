@@ -14,6 +14,10 @@ import styles from "./styles.module.css";
  * drawn from real request and resource shapes. Hovering a tile lets the
  * illustration respond (see styles.module.css); nothing in it depends on the
  * hover to be understood.
+ *
+ * A part with a panel of its own further down the page (agents over MCP;
+ * sign-in, access policies and audit under "Security and governance") has no
+ * tile here, so the page says each thing once.
  */
 
 type Product = {
@@ -87,34 +91,20 @@ function PanelFoot({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-function Chip({
-  children,
-  index,
-  className,
-}: Readonly<{ children: ReactNode; index?: number; className?: string }>) {
+function Chip({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <span
-      className={clsx(
-        index === undefined ? null : styles.accent,
-        "inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[0.75rem] font-medium text-slate-600",
-        className,
-      )}
-      style={index === undefined ? undefined : seq(index)}
-    >
+    <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[0.75rem] font-medium text-slate-600">
       {children}
     </span>
   );
 }
 
 /** Code inside a panel, free of the theme's block styling. */
-function Code({
-  children,
-  size = "md",
-}: Readonly<{ children: ReactNode; size?: "md" | "sm" }>) {
+function Code({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <pre
       className={clsx(
-        size === "sm" ? "font-mono text-[0.6875rem] leading-5" : MONO,
+        MONO,
         "m-0 overflow-x-auto rounded-none border-0 bg-transparent px-3 py-2.5 text-slate-700",
       )}
     >
@@ -217,54 +207,6 @@ function ApiArt({ resourceTypes }: Readonly<{ resourceTypes: number }>) {
   );
 }
 
-const PROVIDERS = ["Okta", "Azure", "Auth0", "Keycloak", "Google", "TOTP MFA"];
-
-function AuthArt() {
-  return (
-    <Panel>
-      <PanelBar label="Sign in to acme-health" />
-      <div className="grid grid-cols-2 gap-1.5 p-3">
-        {PROVIDERS.map((provider, index) => (
-          <span
-            key={provider}
-            className={clsx(
-              styles.lift,
-              "block truncate rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-[0.75rem] font-medium text-slate-700",
-            )}
-            style={seq(index)}
-          >
-            {provider}
-          </span>
-        ))}
-      </div>
-      <PanelFoot>OAuth 2.0 · OpenID Connect · SMART on FHIR</PanelFoot>
-    </Panel>
-  );
-}
-
-function PolicyArt() {
-  return (
-    <Panel>
-      <PanelBar label="AccessPolicyV2 · own-record" />
-      <Code size="sm">
-        <span className="text-slate-400">{"// FHIRPath condition"}</span>
-        {"\n"}
-        <span className={STRING}>%request</span>.type = &apos;read&apos; and
-        {"\n"}
-        <span className={STRING}>%target</span>.subject.reference
-        {"\n"}
-        {"  "}= &apos;Patient/&apos; + <span className={STRING}>%user</span>.id
-      </Code>
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-3 py-2">
-        <span className={clsx(MONO, "truncate text-slate-500")}>
-          Observation read
-        </span>
-        <Chip index={0}>permit</Chip>
-      </div>
-    </Panel>
-  );
-}
-
 const PROJECTS = ["production", "staging", "sandbox"];
 
 function TenantArt() {
@@ -359,70 +301,6 @@ function SqlArt() {
         ))}
       </div>
     </Panel>
-  );
-}
-
-const TOOLS = [
-  "fhir_r4_search",
-  "fhir_r4_read",
-  "fhir_r4_create",
-  "fhir_r4_update",
-  "fhir_r4_patch",
-  "fhir_r4_transaction",
-  "fhir_r4_history_instance",
-  "fhir_op_everything",
-  "fhir_op_validate_code",
-  "fhir_op_expand",
-];
-
-const CLIENTS = ["Claude", "Gemini", "OpenAI", "Any MCP client"];
-
-function McpArt({ tools }: Readonly<{ tools: number }>) {
-  const more = tools - TOOLS.length;
-  return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <Panel>
-        <PanelBar label="tools/list" aside={`${tools} tools`} />
-        <div className="flex flex-wrap gap-1.5 p-3">
-          {TOOLS.map((tool, index) => (
-            <span
-              key={tool}
-              className={clsx(
-                styles.accent,
-                MONO,
-                "rounded-md border border-slate-200 px-2 py-0.5 text-slate-600",
-              )}
-              style={seq(index)}
-            >
-              {tool}
-            </span>
-          ))}
-          {more > 0 ? (
-            <span className={clsx(MONO, "px-1 py-0.5 text-slate-400")}>
-              +{more} more
-            </span>
-          ) : null}
-        </div>
-      </Panel>
-      <Panel>
-        <PanelBar label="Connects from" />
-        <ul className="m-0 list-none space-y-0.5 p-2">
-          {CLIENTS.map((client) => (
-            <li
-              key={client}
-              className="flex items-center justify-between rounded-lg px-2 py-1.5 text-[0.8125rem] font-medium text-slate-700"
-            >
-              {client}
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-brand-500"
-                aria-hidden="true"
-              />
-            </li>
-          ))}
-        </ul>
-        <PanelFoot>OAuth 2.0 · SMART scopes · AuditEvent</PanelFoot>
-      </Panel>
-    </div>
   );
 }
 
@@ -676,11 +554,12 @@ function Tile({ product }: Readonly<{ product: Product }>) {
 }
 
 export default function ProductGrid() {
-  const { mcpTools, conformance } = useHomepageFacts();
+  const { conformance } = useHomepageFacts();
 
-  // Four columns. The rows: API (wide), auth, access control; MCP (wide),
-  // tenancy, SQL on FHIR; custom operations (wide), terminology, tooling;
-  // then the standards row across all four.
+  // Four columns, in the order a buyer asks about them: the data API (wide),
+  // getting data out for analytics, keeping customers apart; then their own
+  // logic beside the data (wide), terminology, tooling; then the standards row
+  // across all four.
   const products: Product[] = [
     {
       id: "api",
@@ -692,29 +571,12 @@ export default function ProductGrid() {
       className: "sm:col-span-2",
     },
     {
-      id: "auth",
-      icon: "key",
-      title: "Authentication",
-      body: "An OAuth 2.0 and OpenID Connect provider with SMART on FHIR launch, plus federated sign-in through Okta, Azure, Auth0, Keycloak or Google.",
-      href: "/docs/category/authentication",
-      art: <AuthArt />,
-    },
-    {
-      id: "access",
-      icon: "shieldCheck",
-      title: "Access control",
-      body: "Attribute-based policies written in FHIRPath decide who can read or write what, for people, client applications and custom operations.",
-      href: "/docs/auth/authorization/access_control",
-      art: <PolicyArt />,
-    },
-    {
-      id: "mcp",
-      icon: "tools",
-      title: "AI agents over MCP",
-      body: `Every project serves a Model Context Protocol endpoint beside its REST API, with ${mcpTools} typed tools generated from its CapabilityStatement. Each call is authenticated, authorized and audited like any other request.`,
-      href: "/docs/api/rest_api/model_context_protocol/endpoint",
-      art: <McpArt tools={mcpTools} />,
-      className: "sm:col-span-2",
+      id: "sql",
+      icon: "table",
+      title: "SQL on FHIR",
+      body: "ViewDefinitions flatten resources into CSV, JSON or NDJSON on demand. Point a BI tool at clinical data without building an ETL pipeline.",
+      href: "/docs/guides/sql_on_fhir",
+      art: <SqlArt />,
     },
     {
       id: "tenancy",
@@ -723,14 +585,6 @@ export default function ProductGrid() {
       body: "Tenants and projects are enforced at the storage and search layers, so one deployment serves every customer, environment or business unit.",
       href: "/docs/core_concepts/platform_architecture",
       art: <TenantArt />,
-    },
-    {
-      id: "sql",
-      icon: "table",
-      title: "SQL on FHIR",
-      body: "ViewDefinitions flatten resources into CSV, JSON or NDJSON on demand. Point a BI tool at clinical data without building an ETL pipeline.",
-      href: "/docs/guides/sql_on_fhir",
-      art: <SqlArt />,
     },
     {
       id: "ops",
