@@ -31,6 +31,11 @@ mod version_cache;
 pub enum StoreError {
     #[error(code = "duplicate", diagnostic = "Resource already exists.")]
     Duplicate,
+    #[error(
+        code = "conflict",
+        diagnostic = "The address has already created a tenant."
+    )]
+    SignupEmailTaken,
     #[error(code = "not-found", diagnostic = "Resource not found.")]
     NotFound,
     // A failure of the database, not of the request: answers 500.
