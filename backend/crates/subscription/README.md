@@ -1,6 +1,6 @@
 # haste-subscription
 
-The single source of truth for what each Haste Health subscription tier allows. One table, `TIERS`, holds everything a tier permits: the request budget the rate limiter enforces, the resource caps the tenant limit middleware enforces, whether a tenant may set its own name and logo, and the commercial facts (price, SLA, support response) the pricing page publishes. Nothing else in the workspace hardcodes a per-tier number.
+The single source of truth for what each Haste Health subscription tier allows. One table, `TIERS`, holds everything a tier permits: the request budget the rate limiter enforces, the resource caps the tenant limit middleware enforces, what its package installs may take, whether a tenant may set its own name and logo, and the commercial facts (price, SLA, support response) the pricing page publishes. Nothing else in the workspace hardcodes a per-tier number.
 
 The server reads it through `limits_for` and `resource_limit_for`, `haste-repository` depends on it, and `haste-health subscription export` writes it to the website as JSON so the published prices cannot drift from the enforced limits.
 
@@ -40,6 +40,7 @@ let cost = OPERATION_POINTS.write;
 | `allows_tenant_customization(&tier)`        | Whether the tenant may set a display name and logo.                                                                                        |
 | `OPERATION_POINTS`                          | What a read, write, search, history and invocation cost, in budget points. Uniform across tiers.                                           |
 | `ResourceLimit`, `RequestBudget`            | `Count(n)` or `Unlimited`; `Points(n)` or `Unmetered`, with `as_points()` for the rate limiter.                                            |
+| `InstallBudget`                             | What a tier's package installs may take: `Metered` (one each interval, within a count of packages and of unpacked bytes) or `Unmetered`.   |
 | `export::build()`                           | The pricing table as the website consumes it: the limits plus display labels and per-day budget examples.                                  |
 
 ## Publishing the pricing table

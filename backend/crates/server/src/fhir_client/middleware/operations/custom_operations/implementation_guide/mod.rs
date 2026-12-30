@@ -40,7 +40,7 @@ use haste_jwt::{ProjectId, ResourceId, TenantId, claims::SubscriptionTier};
 use haste_rate_limit::{RateLimit, RateLimitError};
 use haste_reflect::MetaValue;
 use haste_repository::fhir::FHIRRepository;
-use haste_subscription::ResourceLimit;
+use haste_subscription::{InstallBudget, ResourceLimit};
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     sync::OnceLock,
@@ -387,7 +387,7 @@ async fn fetch<B: Backend>(
 fn decode_upload(
     content: &str,
     config: &PackagesConfig,
-    limits: &Limits,
+    usage: &Usage,
 ) -> Result<Package, OperationOutcomeError> {
     let content = content
         .chars()
@@ -397,6 +397,7 @@ fn decode_upload(
     if (content.len() as u64) / 4 * 3 > config.max_package_bytes {
         return Err(package_error(
             PackageError::TooLarge(config.max_package_bytes),
+            usage,
             config,
         ));
     }
@@ -406,7 +407,8 @@ fn decode_upload(
             format!("npmContent is not valid base64: {e}"),
         )
     })?;
-    let package = haste_fhir_package::read(&bytes, limits).map_err(|e| package_error(e, config))?;
+    let package = haste_fhir_package::read(&bytes, &read_limits(usage, config))
+        .map_err(|e| package_error(e, usage, config))?;
     if !haste_fhir_package::valid_name(&package.manifest.name) {
         return Err(PackageError::InvalidName(package.manifest.name.clone()).into());
     }
@@ -416,10 +418,23 @@ fn decode_upload(
     Ok(package)
 }
 
-/// Installs running at once on this server.
+/// Unmetered installs running at once on this server.
 static INSTALLS: OnceLock<Semaphore> = OnceLock::new();
 
-/// A place among the installs this server runs at once
+/// Metered installs run one at a time, apart from [`INSTALLS`]: tenants of a
+/// plan anyone can sign up to never hold a place another plan's install
+/// could use.
+static METERED_INSTALLS: Semaphore = Semaphore::const_new(1);
+
+/// The install refused with 429, as its place is taken.
+fn busy() -> OperationOutcomeError {
+    OperationOutcomeError::error(
+        IssueType::throttled(),
+        "The server is busy installing other packages. Try again in a minute.".to_string(),
+    )
+}
+
+/// A place among the unmetered installs this server runs at once
 /// (`packages.max_concurrent_installs`), or 429 when they are all taken: an
 /// install can hold a few hundred MB while it runs.
 fn install_permit(
@@ -428,75 +443,55 @@ fn install_permit(
     INSTALLS
         .get_or_init(|| Semaphore::new(config.max_concurrent_installs))
         .try_acquire()
-        .map_err(|_| {
-            OperationOutcomeError::error(
-                IssueType::throttled(),
-                "The server is busy installing other packages. Try again in a minute.".to_string(),
-            )
-        })
+        .map_err(|_| busy())
 }
 
-/// Refuses a Free tier install with 429 when its tenant started one within
-/// `packages.free_tier_install_interval_seconds`, or any Free tier tenant did
-/// within `packages.free_tier_shared_install_interval_seconds`. The shared
-/// one keeps many Free tier tenants taking turns from holding the install
-/// slot. The tenant's turn is checked first, so one tenant's refused
-/// attempts never use up the shared one.
-async fn free_tier_cooldown(
+/// The place in `installs` for `tenant`'s metered install, or 429 when the
+/// tenant started one within `interval` seconds or the place is taken. The
+/// tenant's turn is its own: no other tenant's requests use it up, and one
+/// refused for the place gets it back. An install that then fails has still
+/// had its turn, as the server did its work.
+async fn metered_permit(
     rate_limit: &dyn RateLimit,
+    installs: &'static Semaphore,
     tenant: &TenantId,
-    config: &PackagesConfig,
-) -> Result<(), OperationOutcomeError> {
-    let plan = haste_subscription::limits_for(&SubscriptionTier::Free).display_name;
-    let interval = config.free_tier_install_interval_seconds;
-    cooldown(
-        rate_limit,
-        &format!("package_install:{}", tenant.as_ref()),
-        interval,
-        || {
-            format!(
-                "The {plan} plan allows one package install every {}. Try again later.",
-                describe_seconds(interval)
-            )
-        },
-    )
-    .await?;
-    let shared = config.free_tier_shared_install_interval_seconds;
-    cooldown(rate_limit, "package_install_free_tier", shared, || {
-        format!(
-            "The server is busy with {plan} plan installs, which start at most once every {} \
-             across all tenants. Try again later.",
-            describe_seconds(shared)
-        )
-    })
-    .await
-}
-
-/// Lets one request for `key` through every `interval` seconds and refuses
-/// the rest with 429 and `refusal`. The count is kept in the rate limit
-/// store, so it holds across servers. 0 lets every request through.
-async fn cooldown(
-    rate_limit: &dyn RateLimit,
-    key: &str,
     interval: u64,
-    refusal: impl FnOnce() -> String,
-) -> Result<(), OperationOutcomeError> {
-    if interval == 0 {
-        return Ok(());
-    }
+    plan: &str,
+) -> Result<SemaphorePermit<'static>, OperationOutcomeError> {
+    let turn = format!("package_install:{}", tenant.as_ref());
     let window = i32::try_from(interval).unwrap_or(i32::MAX);
-    match rate_limit.check_uncached(key, 1, 1, window).await {
-        Ok(_) => Ok(()),
-        Err(RateLimitError::Exceeded { .. }) => Err(OperationOutcomeError::error(
-            IssueType::throttled(),
-            refusal(),
-        )),
+    // One point each `interval` seconds. Before the place is asked for, so the
+    // requests this refuses never hold it.
+    match rate_limit.check_uncached(&turn, 1, 1, window).await {
+        Ok(_) => {}
+        Err(RateLimitError::Exceeded { .. }) => {
+            return Err(OperationOutcomeError::error(
+                IssueType::throttled(),
+                format!(
+                    "The {plan} plan allows one package install every {}. Try again later.",
+                    describe_seconds(interval)
+                ),
+            ));
+        }
         Err(RateLimitError::Error(message)) => {
             tracing::error!("Package install rate limit error: {message}");
-            Err(OperationOutcomeError::fatal(
+            return Err(OperationOutcomeError::fatal(
                 IssueType::exception(),
                 "Failed to process rate limit".to_string(),
-            ))
+            ));
+        }
+    }
+    match installs.try_acquire() {
+        Ok(permit) => Ok(permit),
+        Err(_) => {
+            // The store's count stops at zero, so a turn given back once its
+            // interval has ended adds nothing to the next.
+            if let Err(RateLimitError::Error(message)) =
+                rate_limit.check_uncached(&turn, 1, -1, window).await
+            {
+                tracing::error!("Package install turn could not be given back: {message}");
+            }
+            Err(busy())
         }
     }
 }
@@ -511,24 +506,65 @@ fn describe_seconds(seconds: u64) -> String {
     }
 }
 
-/// What one install has used so far, against `packages.max_install_packages`
-/// and `packages.max_install_bytes`.
-#[derive(Default)]
+/// What one install has used so far, and the most it may: what the server
+/// allows any install (`packages.max_install_packages`,
+/// `packages.max_install_bytes`) or what the caller's plan allows its own,
+/// whichever is less.
 struct Usage {
     packages: usize,
     bytes: u64,
+    max_packages: usize,
+    max_bytes: u64,
+    /// The caller's plan, named when a limit refused is its own.
+    plan: &'static str,
+}
+
+impl Usage {
+    fn new(config: &PackagesConfig, budget: InstallBudget, plan: &'static str) -> Self {
+        let (max_packages, max_bytes) = match budget {
+            InstallBudget::Metered {
+                max_packages,
+                max_bytes,
+                ..
+            } => (
+                max_packages.min(config.max_install_packages),
+                max_bytes.min(config.max_install_bytes),
+            ),
+            InstallBudget::Unmetered => (config.max_install_packages, config.max_install_bytes),
+        };
+        Self {
+            packages: 0,
+            bytes: 0,
+            max_packages,
+            max_bytes,
+            plan,
+        }
+    }
+
+    /// Whose limit a refusal names: the plan's when it is `below` the
+    /// server's, else the server's `setting`.
+    fn limit(&self, below: bool, setting: &str) -> String {
+        if below {
+            format!("the limit of the {} plan", self.plan)
+        } else {
+            format!("the limit is {setting}")
+        }
+    }
 }
 
 /// Counts one more package fetched or uploaded, refusing the install past
-/// `packages.max_install_packages`.
+/// its limit.
 fn count_package(usage: &mut Usage, config: &PackagesConfig) -> Result<(), OperationOutcomeError> {
     usage.packages += 1;
-    if usage.packages > config.max_install_packages {
+    if usage.packages > usage.max_packages {
         return Err(limit_error(format!(
             "This install needs more than {} packages, counting their dependencies. \
-             Install fewer at once, or turn off 'dependencies' \
-             (the limit is packages.max_install_packages).",
-            config.max_install_packages
+             Install fewer at once, or turn off 'dependencies' ({}).",
+            usage.max_packages,
+            usage.limit(
+                usage.max_packages < config.max_install_packages,
+                "packages.max_install_packages"
+            )
         )));
     }
     Ok(())
@@ -538,7 +574,7 @@ fn count_package(usage: &mut Usage, config: &PackagesConfig) -> Result<(), Opera
 /// budget, so its packages together never unpack past it.
 fn read_limits(usage: &Usage, config: &PackagesConfig) -> Limits {
     Limits {
-        max_uncompressed_bytes: config.max_install_bytes.saturating_sub(usage.bytes),
+        max_uncompressed_bytes: usage.max_bytes.saturating_sub(usage.bytes),
         max_files: config.max_files,
     }
 }
@@ -567,21 +603,28 @@ fn as_limit(error: &OperationOutcomeError) -> OperationOutcomeError {
     OperationOutcomeError::unprocessable(error.outcome().clone())
 }
 
-/// The install refused for unpacking past `packages.max_install_bytes`.
-fn over_budget(config: &PackagesConfig) -> OperationOutcomeError {
+/// The install refused for unpacking past its byte budget.
+fn over_budget(usage: &Usage, config: &PackagesConfig) -> OperationOutcomeError {
     limit_error(format!(
         "The packages in this install unpack to more than {} together, counting their \
-         dependencies. Install fewer at once, or turn off 'dependencies' \
-         (the limit is packages.max_install_bytes).",
-        describe_bytes(config.max_install_bytes)
+         dependencies. Install fewer at once, or turn off 'dependencies' ({}).",
+        describe_bytes(usage.max_bytes),
+        usage.limit(
+            usage.max_bytes < config.max_install_bytes,
+            "packages.max_install_bytes"
+        )
     ))
 }
 
 /// A package error as the install's error: a package that unpacks past what
 /// is left of the budget refuses the whole install.
-fn package_error(error: PackageError, config: &PackagesConfig) -> OperationOutcomeError {
+fn package_error(
+    error: PackageError,
+    usage: &Usage,
+    config: &PackagesConfig,
+) -> OperationOutcomeError {
     match error {
-        PackageError::TooLargeUnpacked(_) => over_budget(config),
+        PackageError::TooLargeUnpacked(_) => over_budget(usage, config),
         error @ (PackageError::TooLarge(_) | PackageError::TooManyFiles(_)) => {
             as_limit(&error.into())
         }
@@ -606,7 +649,7 @@ async fn fetch_dependency<B: Backend>(
             usage.bytes += package.unpacked_bytes;
             Ok(Some(package))
         }
-        Err(PackageError::TooLargeUnpacked(_)) => Err(over_budget(config)),
+        Err(PackageError::TooLargeUnpacked(_)) => Err(over_budget(usage, config)),
         Err(error) => {
             let reason = OperationOutcomeError::from(error)
                 .outcome()
@@ -729,7 +772,7 @@ async fn select<B: Backend>(
                 let limits = read_limits(&usage, config);
                 let package = fetch(context, &spec.name, spec.version.as_deref(), &limits)
                     .await
-                    .map_err(|e| package_error(e, config))?;
+                    .map_err(|e| package_error(e, &usage, config))?;
                 usage.bytes += package.unpacked_bytes;
                 (package, true)
             }
@@ -1218,6 +1261,7 @@ async fn install<B: Backend>(
 ) -> Result<Install::Output, OperationOutcomeError> {
     let config = &context.state.config.packages;
     let tier = context.ctx.user.claims.subscription_tier.clone();
+    let plan = haste_subscription::limits_for(&tier);
     let release = context.ctx.fhir_version.release();
     let dependencies = input
         .dependencies
@@ -1244,24 +1288,29 @@ async fn install<B: Backend>(
         ));
     }
 
-    // The cooldown comes before the permit, so the attempts it refuses never
-    // hold the place another install could use.
-    if tier == SubscriptionTier::Free {
-        free_tier_cooldown(context.ctx.rate_limit.as_ref(), &tenant, config).await?;
-    }
     // Held until the install returns.
-    let _permit = install_permit(config)?;
+    let _permit = match plan.package_installs {
+        InstallBudget::Unmetered => install_permit(config)?,
+        InstallBudget::Metered {
+            interval_seconds, ..
+        } => {
+            metered_permit(
+                context.ctx.rate_limit.as_ref(),
+                &METERED_INSTALLS,
+                &tenant,
+                interval_seconds,
+                plan.display_name,
+            )
+            .await?
+        }
+    };
 
     // Uploads count toward the install's limits like fetched packages.
-    let mut usage = Usage::default();
+    let mut usage = Usage::new(config, plan.package_installs, plan.display_name);
     let mut uploads = Vec::new();
     for upload in npm_content {
         count_package(&mut usage, config)?;
-        let package = decode_upload(
-            &upload.value.unwrap_or_default(),
-            config,
-            &read_limits(&usage, config),
-        )?;
+        let package = decode_upload(&upload.value.unwrap_or_default(), config, &usage)?;
         usage.bytes += package.unpacked_bytes;
         uploads.push(package);
     }
@@ -1552,6 +1601,154 @@ pub fn implementation_guide_uninstall_op<B: Backend>()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{pin::Pin, sync::Mutex, time::Duration};
+
+    /// Counts points per key, as the store does within one window: a count
+    /// stops at zero.
+    #[derive(Default)]
+    struct Turns(Mutex<HashMap<String, i32>>);
+
+    impl Turns {
+        fn spent(&self, tenant: &str) -> i32 {
+            let spent = self.0.lock().unwrap();
+            spent
+                .get(&format!("package_install:{tenant}"))
+                .copied()
+                .unwrap_or(0)
+        }
+    }
+
+    impl RateLimit for Turns {
+        fn check<'a>(
+            &'a self,
+            rate_key: &'a str,
+            max: i32,
+            points: i32,
+            _window_in_seconds: i32,
+        ) -> Pin<Box<dyn Future<Output = Result<i32, RateLimitError>> + Send + 'a>> {
+            let mut spent = self.0.lock().unwrap();
+            let total = spent.get(rate_key).copied().unwrap_or(0) + points;
+            let result = if total > max {
+                Err(RateLimitError::Exceeded {
+                    retry_after: Duration::from_secs(60),
+                })
+            } else {
+                spent.insert(rate_key.to_string(), total.max(0));
+                Ok(total.max(0))
+            };
+            Box::pin(async move { result })
+        }
+    }
+
+    async fn metered(
+        turns: &Turns,
+        installs: &'static Semaphore,
+        tenant: &str,
+    ) -> Result<SemaphorePermit<'static>, OperationOutcomeError> {
+        metered_permit(
+            turns,
+            installs,
+            &TenantId::new(tenant.to_string()).unwrap(),
+            120,
+            "Developer",
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_tenants_turn_is_its_own() {
+        static INSTALLS: Semaphore = Semaphore::const_new(1);
+        let turns = Turns::default();
+
+        // One tenant's installs, the failed ones too, leave another's turn alone.
+        drop(metered(&turns, &INSTALLS, "a").await.unwrap());
+        assert_eq!(
+            metered(&turns, &INSTALLS, "a")
+                .await
+                .unwrap_err()
+                .http_status(),
+            429
+        );
+        drop(metered(&turns, &INSTALLS, "b").await.unwrap());
+        assert_eq!(
+            turns.0.lock().unwrap().keys().collect::<HashSet<_>>(),
+            HashSet::from([
+                &"package_install:a".to_string(),
+                &"package_install:b".to_string()
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn an_install_refused_for_the_place_keeps_its_turn() {
+        static INSTALLS: Semaphore = Semaphore::const_new(1);
+        let turns = Turns::default();
+
+        let running = metered(&turns, &INSTALLS, "a").await.unwrap();
+        let refused = metered(&turns, &INSTALLS, "b").await.unwrap_err();
+        assert_eq!(refused.http_status(), 429);
+        assert_eq!(turns.spent("b"), 0);
+
+        drop(running);
+        drop(metered(&turns, &INSTALLS, "b").await.unwrap());
+        assert_eq!(turns.spent("b"), 1);
+    }
+
+    #[test]
+    fn metered_and_unmetered_installs_hold_different_places() {
+        let _metered = METERED_INSTALLS.try_acquire().unwrap();
+        assert!(install_permit(&PackagesConfig::default()).is_ok());
+    }
+
+    fn diagnostics(error: &OperationOutcomeError) -> String {
+        error
+            .outcome()
+            .issue
+            .first()
+            .and_then(|issue| issue.diagnostics.as_ref())
+            .and_then(|diagnostics| diagnostics.value.clone())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn an_install_is_held_to_the_lower_of_its_plans_and_the_servers_limits() {
+        let config = PackagesConfig::default();
+        let budget = InstallBudget::Metered {
+            interval_seconds: 120,
+            max_packages: 2,
+            max_bytes: 1024 * 1024,
+        };
+
+        let mut usage = Usage::new(&config, budget, "Developer");
+        assert_eq!(
+            read_limits(&usage, &config).max_uncompressed_bytes,
+            1024 * 1024
+        );
+        count_package(&mut usage, &config).unwrap();
+        count_package(&mut usage, &config).unwrap();
+        let refused = count_package(&mut usage, &config).unwrap_err();
+        assert_eq!(refused.http_status(), 422);
+        assert!(diagnostics(&refused).contains("more than 2 packages"));
+        assert!(diagnostics(&refused).contains("the limit of the Developer plan"));
+        assert!(diagnostics(&over_budget(&usage, &config)).contains("more than 1 MiB"));
+
+        // A server that allows less than the plan does is what limits it.
+        let small = PackagesConfig {
+            max_install_packages: 1,
+            max_install_bytes: 1024,
+            ..PackagesConfig::default()
+        };
+        let mut usage = Usage::new(&small, budget, "Developer");
+        assert_eq!(read_limits(&usage, &small).max_uncompressed_bytes, 1024);
+        count_package(&mut usage, &small).unwrap();
+        let refused = count_package(&mut usage, &small).unwrap_err();
+        assert!(diagnostics(&refused).contains("packages.max_install_packages"));
+
+        let usage = Usage::new(&config, InstallBudget::Unmetered, "Production");
+        assert_eq!(usage.max_packages, config.max_install_packages);
+        assert_eq!(usage.max_bytes, config.max_install_bytes);
+        assert!(diagnostics(&over_budget(&usage, &config)).contains("packages.max_install_bytes"));
+    }
 
     fn manifest(fhir_versions: &[&str]) -> Manifest {
         Manifest {

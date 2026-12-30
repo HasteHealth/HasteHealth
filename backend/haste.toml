@@ -34,6 +34,13 @@ enabled = true
 [security]
 publicize_fhir_metadata = true
 certification_key = "CERTIFICATE_KEY"
+# The URLs an identity provider's token endpoint and JWKS may have:
+#   "public_https" (the default): https URLs at public addresses.
+#   "any": http as well, at any address, so a provider may be on this machine
+#          or its network (a local Keycloak, the e2e suite's own).
+# Keep "public_https" where those who configure identity providers are not
+# trusted with the server's network.
+identity_provider_urls = "any"
 
 # The key that wraps each tenant's key: here a local one, read from the secret
 # AES_KEY (HASTE_SECRET_AES_KEY).
