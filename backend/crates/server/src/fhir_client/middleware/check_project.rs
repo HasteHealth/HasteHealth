@@ -5,7 +5,7 @@ use crate::fhir_client::{
 };
 use haste_fhir_client::{
     request::{FHIRRequest, FHIRSearchTypeRequest, SearchRequest},
-    url::ParsedParameters,
+    url::{ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -56,7 +56,8 @@ impl<B: Backend> Middleware<B> for CheckProject {
 ///
 /// A search moved from another project returns its matches alone: its
 /// `_include` and `_revinclude` would be resolved in `project_id` as well,
-/// where they reach types other than `resource_types`.
+/// where they reach types other than `resource_types`. For the same reason
+/// it takes no chained parameter and no `_list`.
 pub struct MoveReadsToProject {
     project_id: ProjectId,
     fhir_version: SupportedFHIRVersions,
@@ -107,6 +108,27 @@ fn without_includes(request: FHIRRequest) -> FHIRRequest {
     }
 }
 
+/// The parameter of `request`, a search, that reads another resource than
+/// the one searched: a chain, which reads what a match references, or
+/// `_list`, which reads a List. A search moved to another project takes
+/// none: the other resource would be that project's too, of a type the
+/// caller's own project may not read there.
+fn reads_another_resource(request: &FHIRRequest) -> Option<&str> {
+    let FHIRRequest::Search(SearchRequest::Type(search)) = request else {
+        return None;
+    };
+
+    search
+        .parameters
+        .parameters()
+        .iter()
+        .map(|parameter| match parameter {
+            ParsedParameter::Result(parameter) | ParsedParameter::Resource(parameter) => parameter,
+        })
+        .find(|parameter| parameter.is_chained() || parameter.name == "_list")
+        .map(|parameter| parameter.name.as_str())
+}
+
 impl<B: Backend> Middleware<B> for MoveReadsToProject {
     fn call<'a>(
         &'a self,
@@ -122,6 +144,15 @@ impl<B: Backend> Middleware<B> for MoveReadsToProject {
         let request = if ctx.project == self.project_id {
             request
         } else {
+            if let Some(name) = reads_another_resource(&request) {
+                return Box::pin(std::future::ready(Err(OperationOutcomeError::error(
+                    IssueType::invalid(),
+                    format!(
+                        "The parameter '{name}' reads another resource, which a search of \
+                         this type takes only in the tenant's system project."
+                    ),
+                ))));
+            }
             without_includes(request)
         };
         let ctx = Arc::new(ctx.moved_to(
@@ -190,6 +221,29 @@ mod tests {
             resource_type: AnyResourceType::User,
             resource: Resource::R4(r4::Resource::User(User::default())),
         })));
+    }
+
+    #[test]
+    fn a_parameter_that_reads_another_resource_is_found() {
+        let found = |query| {
+            reads_another_resource(&search(AnyResourceType::User, query)).map(str::to_owned)
+        };
+
+        assert_eq!(found("email=a@example.org&role=member&_count=5"), None);
+        assert_eq!(
+            found("email=a@example.org&identityProvider.name=sso"),
+            Some("identityProvider".to_owned())
+        );
+        assert_eq!(
+            found("_haste-health-author:ClientApplication.name=cli"),
+            Some("_haste-health-author".to_owned())
+        );
+        assert_eq!(found("_list=staff"), Some("_list".to_owned()));
+        assert_eq!(
+            found("email=a@example.org&_list=staff,admins"),
+            Some("_list".to_owned())
+        );
+        assert_eq!(reads_another_resource(&read(AnyResourceType::User)), None);
     }
 
     #[test]

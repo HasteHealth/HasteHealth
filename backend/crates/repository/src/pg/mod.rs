@@ -9,6 +9,7 @@ use tokio::sync::Mutex;
 use crate::Repository;
 
 pub use pending::{MAX_ROWS_PER_INSERT, PendingRows};
+pub use transaction::BEGIN_REGISTERED;
 pub use version_cache::VersionCache;
 
 mod async_job;
@@ -30,6 +31,11 @@ mod version_cache;
 pub enum StoreError {
     #[error(code = "duplicate", diagnostic = "Resource already exists.")]
     Duplicate,
+    #[error(
+        code = "conflict",
+        diagnostic = "The address has already created a tenant."
+    )]
+    SignupEmailTaken,
     #[error(code = "not-found", diagnostic = "Resource not found.")]
     NotFound,
     // A failure of the database, not of the request: answers 500.

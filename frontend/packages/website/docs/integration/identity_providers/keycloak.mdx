@@ -42,6 +42,7 @@ This guide provides step-by-step instructions on integrating Keycloak as an iden
     - authorization_endpoint: `https://[keycloak-domain]/realms/[keycloak-realm]/protocol/openid-connect/auth`
     - token_endpoint: `https://[keycloak-domain]/realms/[keycloak-realm]/protocol/openid-connect/token`
     - jwks_uri: `https://[keycloak-domain]/realms/[keycloak-realm]/protocol/openid-connect/certs`
+    - issuer: `https://[keycloak-domain]/realms/[keycloak-realm]`
 
 3. **Create IdentityProvider Resource in Haste Health**
     - Open the system console for your tenant (`https://[tenant]--system.[haste-health-host]`).
@@ -54,6 +55,7 @@ This guide provides step-by-step instructions on integrating Keycloak as an iden
       - **Authorization_endpoint**: The OAuth 2.0 authorization endpoint copied from step 2.
       - **Token_endpoint**: The OAuth 2.0 token endpoint copied from step 2.
       - **Jwks_uri**: The Json web key set Url copied from step 2.
+      - **Issuer**: The issuer copied from step 2. Sign-ins need it: an id token is accepted only when its `iss` claim is exactly this.
       - **Scopes**: Specify the scopes required for your application (e.g., `openid profile email`; note that OpenID is required to verify the user).
       - **Client ID**: The Application (client) ID copied from Keycloak.
       - **Client Secret**: Copied from Keycloak in step 2.

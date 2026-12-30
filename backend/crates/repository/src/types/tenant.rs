@@ -6,6 +6,9 @@ pub struct CreateTenant {
     pub display_name: Option<String>,
     pub logo_data: Option<Vec<u8>>,
     pub logo_content_type: Option<String>,
+    /// The address creating the tenant through sign-up, which creates one
+    /// tenant for an address. `None` when an operator creates it.
+    pub signup_email: Option<String>,
 }
 
 #[derive(sqlx::FromRow, Debug)]

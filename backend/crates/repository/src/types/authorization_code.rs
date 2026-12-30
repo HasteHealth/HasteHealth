@@ -77,7 +77,10 @@ pub struct AuthorizationCode {
     pub tenant: TenantId,
     pub is_expired: Option<bool>,
     pub kind: AuthorizationCodeKind,
-    pub code: String,
+    /// The code as it was issued, in the row `create` returns and in no
+    /// other: what is stored is the code's hash, so a row read back has none.
+    #[sqlx(skip)]
+    pub code: Option<String>,
     pub user_id: String,
     pub project: Option<ProjectId>,
     pub client_id: Option<String>,
@@ -88,8 +91,24 @@ pub struct AuthorizationCode {
     pub created_at: Option<OffsetDateTime>,
 }
 
+impl AuthorizationCode {
+    /// The code of the row `create` returned, to hand to whoever it is for.
+    ///
+    /// # Errors
+    ///
+    /// When the row was read back: only its hash is stored.
+    pub fn issued(self) -> Result<String, OperationOutcomeError> {
+        self.code.ok_or_else(|| CodeErrors::NotIssued.into())
+    }
+}
+
 #[derive(OperationOutcomeError)]
 pub enum CodeErrors {
     #[error(code = "invalid", diagnostic = "Invalid duration for expires.")]
     InvalidDuration,
+    #[fatal(
+        code = "exception",
+        diagnostic = "A stored code holds no value to issue."
+    )]
+    NotIssued,
 }

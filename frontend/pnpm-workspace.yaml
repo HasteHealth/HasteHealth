@@ -53,7 +53,7 @@ overrides:
   # mermaid 11, which Docusaurus's theme-mermaid uses, asks for ^0.16; only 0.18.2 is patched.
   # 0.18.11 is deprecated ("accidentally published with breaking changes").
   katex@>=0.11.0 <0.18.2: '>=0.18.2 <0.18.11'
-  hono@<4.13.16: ^4.13.16
+  hono@<4.13.26: ^4.13.26
   '@hono/node-server@>=2.0.0 <2.1.6': ^2.1.6
   glob@>=9.0.0 <14.0.2: ^14.0.2
   # Babel 8 runs the TypeScript presets in the package Babel configs; these pin @babel/core 7.
@@ -79,8 +79,9 @@ overrides:
   flat-cache@<4.0.1: ^4.0.1
   # Both ask for an older major and call only minimatch(path, pattern), which 11 keeps.
   # typedoc stays on 10 (see auditConfig below).
-  test-exclude>minimatch: ^11.0.8
-  fork-ts-checker-webpack-plugin>minimatch: ^11.0.8
+  test-exclude>minimatch: ^11.0.25
+  fork-ts-checker-webpack-plugin>minimatch: ^11.0.25
+  minimatch@>=11.0.0 <11.0.25: ^11.0.25
   # CodeMirror: exactly one copy of each package. Its extensions, facets and state fields
   # are compared by identity, so two copies of @codemirror/state (or view, language,
   # autocomplete, @lezer/common, @lezer/highlight...) in one app break editors: extensions
@@ -172,6 +173,18 @@ auditConfig:
     # domutils <=4.0.2, as above: getFeed(). Nothing installed calls it or
     # htmlparser2's parseFeed(). Remove with the entry above.
     - 'GHSA-67qx-9g9r-35qr'
+    # No patched release yet (html-minifier-terser <=8.0.0, latest 8.0.0). The
+    # fixes are in html-minifier 5.6, which cannot stand in for it: it is ESM
+    # only with no `require` export, and Docusaurus's bundler and
+    # html-webpack-plugin require() it. Slow on crafted input. Only reached by
+    # build tooling, on HTML the build itself renders from our own pages: the
+    # website's Docusaurus build, and html-webpack-plugin under it and under
+    # Storybook. Remove once html-minifier-terser ships a fix.
+    - 'GHSA-8hjf-fpv2-qp3w'
+    # html-minifier-terser <=8.0.0, as above: minifying decodes escaped
+    # template delimiters. Nothing here runs a minified page through a
+    # template engine. Remove with the entry above.
+    - 'GHSA-fqqw-8w82-9whr'
 
 minimumReleaseAgeExclude:
   - brace-expansion@1.1.16 || 1.1.18 || 1.1.21 || 2.1.2 || 2.1.4 || 2.1.7 || 5.0.8 || 5.0.9 || 5.0.12

@@ -11,8 +11,8 @@
  * Product tiles
  *
  * A tile is a link. Hovering it tints the border and lets the illustration
- * inside respond: a few elements take the brand colour or lift, one after
- * another (`--i` is the element's place in the sequence). Every illustration
+ * inside respond: a few elements take the brand colour, one after another
+ * (`--i` is the element's place in the sequence). Every illustration
  * is complete at rest; the hover only adds the accent, so a touch screen or
  * a keyboard sees the same picture.
  * ------------------------------------------------------------------------- */
@@ -31,7 +31,7 @@
     0 16px 40px -24px rgb(15 23 42 / 0.2);
 }
 
-/* A chip, a row, a verdict: grey at rest, brand on hover. */
+/* A chip or a row: grey at rest, brand on hover. */
 .accent {
   transition:
     color 250ms ease calc(var(--i, 0) * 80ms),
@@ -69,18 +69,6 @@
 
 .tile:hover .status::before {
   background: var(--color-brand-500);
-}
-
-/* A small card that lifts a little. */
-.lift {
-  transition:
-    transform 250ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 60ms),
-    border-color 250ms ease calc(var(--i, 0) * 60ms);
-}
-
-.tile:hover .lift {
-  transform: translate3d(0, -0.1875rem, 0);
-  border-color: var(--color-brand-300);
 }
 
 /* A text cursor at the end of a line of code, blinking while hovered. */
@@ -467,15 +455,10 @@
   .accent,
   .status,
   .status::before,
-  .lift,
   .session .step,
   .session .tick,
   .cells .cell {
     transition: none;
-  }
-
-  .tile:hover .lift {
-    transform: none;
   }
 
   .tile:hover .caret,

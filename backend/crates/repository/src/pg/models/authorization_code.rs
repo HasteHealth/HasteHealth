@@ -10,8 +10,22 @@ use crate::{
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
+use sha2::{Digest, Sha256};
 use sqlx::{PgExecutor, QueryBuilder};
 use sqlx_postgres::types::PgInterval;
+use std::fmt::Write;
+
+/// What is stored of `code`: its SHA-256 in lowercase hex, which is how the
+/// migration that hashed the codes already stored wrote theirs. A code is 45
+/// random characters, so its hash needs no salt.
+fn hash_code(code: &str) -> String {
+    Sha256::digest(code)
+        .iter()
+        .fold(String::with_capacity(64), |mut hex, byte| {
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        })
+}
 
 async fn create_code<'a, 'e, E>(
     executor: E,
@@ -32,14 +46,13 @@ where
     let new_authorization_code = sqlx::query_as::<_, AuthorizationCode>(
         r"
             INSERT INTO authorization_code (
-                tenant, project, client_id, kind, code, expires_in,
+                tenant, project, client_id, kind, code_hash, expires_in,
                 user_id, pkce_code_challenge, pkce_code_challenge_method, redirect_uri, meta, membership
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             RETURNING
                 tenant,
                 kind,
-                code,
                 user_id,
                 project,
                 client_id,
@@ -56,7 +69,7 @@ where
     .bind(project)
     .bind(authorization_code.client_id)
     .bind(authorization_code.kind)
-    .bind(code)
+    .bind(hash_code(&code))
     .bind(expires_in)
     .bind(authorization_code.user_id)
     .bind(authorization_code.pkce_code_challenge)
@@ -68,7 +81,10 @@ where
     .await
     .map_err(StoreError::SQLXError)?;
 
-    Ok(new_authorization_code)
+    Ok(AuthorizationCode {
+        code: Some(code),
+        ..new_authorization_code
+    })
 }
 
 async fn read_code<'a, 'e, E>(
@@ -84,7 +100,6 @@ where
         r"
             SELECT tenant,
                kind,
-               code,
                user_id,
                project,
                client_id,
@@ -101,7 +116,9 @@ where
     );
 
     query_builder.push("tenant = ").push_bind(tenant.as_ref());
-    query_builder.push(" AND code = ").push_bind(code);
+    query_builder
+        .push(" AND code_hash = ")
+        .push_bind(hash_code(code));
 
     if let Some(project) = project {
         query_builder
@@ -138,7 +155,9 @@ where
     );
 
     query_builder.push(" tenant = ").push_bind(tenant.as_ref());
-    query_builder.push(" AND code = ").push_bind(code);
+    query_builder
+        .push(" AND code_hash = ")
+        .push_bind(hash_code(code));
 
     if let Some(project) = project {
         query_builder
@@ -156,35 +175,14 @@ where
     Ok(deleted.rows_affected() > 0)
 }
 
-async fn search_codes<'a, 'e, E>(
-    executor: E,
-    tenant: &'a TenantId,
-    project: Option<&'a ProjectId>,
-    clauses: &'a AuthorizationCodeSearchClaims,
-) -> Result<Vec<AuthorizationCode>, OperationOutcomeError>
-where
-    E: PgExecutor<'e>,
-{
-    let mut query_builder: QueryBuilder<sqlx::Postgres> = QueryBuilder::new(
-        r"
-            SELECT tenant,
-               kind,
-               code,
-               user_id,
-               project,
-               client_id,
-               pkce_code_challenge,
-               pkce_code_challenge_method,
-               redirect_uri,
-               meta,
-               NOW() > (created_at + expires_in) as is_expired,
-               membership,
-               created_at
-            FROM authorization_code
-            WHERE
-        ",
-    );
-
+/// The conditions of a statement over the codes `clauses` match, in `project`
+/// or, given none, in every project of `tenant`.
+fn push_claims(
+    query_builder: &mut QueryBuilder<sqlx::Postgres>,
+    tenant: &TenantId,
+    project: Option<&ProjectId>,
+    clauses: &AuthorizationCodeSearchClaims,
+) {
     query_builder.push(" tenant = ").push_bind(tenant.as_ref());
 
     if let Some(project) = project {
@@ -198,7 +196,9 @@ where
     }
 
     if let Some(code) = &clauses.code {
-        query_builder.push(" AND code = ").push_bind(code);
+        query_builder
+            .push(" AND code_hash = ")
+            .push_bind(hash_code(code));
     }
 
     if let Some(user_id) = &clauses.user_id {
@@ -220,6 +220,61 @@ where
             .push(" AND (NOW() > (created_at + expires_in)) = ")
             .push_bind(is_expired);
     }
+}
+
+/// Deletes the codes `clauses` match in one statement and says how many.
+async fn delete_codes<'a, 'e, E>(
+    executor: E,
+    tenant: &'a TenantId,
+    project: Option<&'a ProjectId>,
+    clauses: &'a AuthorizationCodeSearchClaims,
+) -> Result<u64, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let mut query_builder: QueryBuilder<sqlx::Postgres> =
+        QueryBuilder::new("DELETE FROM authorization_code WHERE");
+
+    push_claims(&mut query_builder, tenant, project, clauses);
+
+    let deleted = query_builder
+        .build()
+        .execute(executor)
+        .await
+        .map_err(StoreError::SQLXError)?;
+
+    Ok(deleted.rows_affected())
+}
+
+async fn search_codes<'a, 'e, E>(
+    executor: E,
+    tenant: &'a TenantId,
+    project: Option<&'a ProjectId>,
+    clauses: &'a AuthorizationCodeSearchClaims,
+) -> Result<Vec<AuthorizationCode>, OperationOutcomeError>
+where
+    E: PgExecutor<'e>,
+{
+    let mut query_builder: QueryBuilder<sqlx::Postgres> = QueryBuilder::new(
+        r"
+            SELECT tenant,
+               kind,
+               user_id,
+               project,
+               client_id,
+               pkce_code_challenge,
+               pkce_code_challenge_method,
+               redirect_uri,
+               meta,
+               NOW() > (created_at + expires_in) as is_expired,
+               membership,
+               created_at
+            FROM authorization_code
+            WHERE
+        ",
+    );
+
+    push_claims(&mut query_builder, tenant, project, clauses);
 
     let query = query_builder.build_query_as::<AuthorizationCode>();
 
@@ -408,6 +463,21 @@ impl CodeRedemptionProvider for PGConnection {
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
                 delete_code(&mut **tx, tenant, Some(project), code).await
+            }
+        }
+    }
+
+    async fn remove_codes(
+        &self,
+        tenant: &TenantId,
+        project: Option<&ProjectId>,
+        clauses: &AuthorizationCodeSearchClaims,
+    ) -> Result<u64, OperationOutcomeError> {
+        match &self {
+            PGConnection::Pool(pool, _) => delete_codes(pool, tenant, project, clauses).await,
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                delete_codes(&mut **tx, tenant, project, clauses).await
             }
         }
     }

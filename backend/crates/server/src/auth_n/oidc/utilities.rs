@@ -6,9 +6,7 @@ use haste_repository::{
     Repository,
     admin::TenantModelAdmin,
     types::{
-        authorization_code::{
-            AuthorizationCodeKind, AuthorizationCodeSearchClaims, CreateAuthorizationCode,
-        },
+        authorization_code::{AuthorizationCodeKind, AuthorizationCodeSearchClaims},
         user::{CreateUser, UpdateUser},
     },
 };
@@ -136,9 +134,9 @@ pub async fn revoke_refresh_tokens<Repo: Repository>(
     tenant: &TenantId,
     user_id: &str,
 ) -> Result<(), OperationOutcomeError> {
-    let refresh_tokens = TenantModelAdmin::<CreateAuthorizationCode, _, _, _, _>::search(
-        repo,
+    repo.remove_codes(
         tenant,
+        None,
         &AuthorizationCodeSearchClaims {
             client_id: None,
             code: None,
@@ -148,18 +146,8 @@ pub async fn revoke_refresh_tokens<Repo: Repository>(
             is_expired: None,
         },
     )
-    .await?;
-
-    for refresh_token in refresh_tokens {
-        TenantModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
-            repo,
-            tenant,
-            &refresh_token.code,
-        )
-        .await?;
-    }
-
-    Ok(())
+    .await
+    .map(|_removed| ())
 }
 
 #[cfg(test)]

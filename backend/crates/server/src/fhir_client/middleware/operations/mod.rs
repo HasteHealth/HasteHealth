@@ -6,6 +6,7 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
+use haste_fhir_generated_ops::shared::HasteHealthRotateSecret;
 use haste_fhir_model::{
     AnyResourceType, FHIRRelease, Resource, shared::generated::resources::OperationOutcomeIssue,
     terminology::IssueType, views::OperationDefinitionView,
@@ -183,6 +184,25 @@ pub async fn operation_definition<B: Backend>(
         .ok_or_else(|| not_defined(request))
 }
 
+/// The built-in operations, by code, that run only while their caller waits:
+/// `Prefer: respond-async` on one is refused. Each entry says why.
+const SYNCHRONOUS_ONLY: &[&str] = &[
+    // Answers with a secret, and a job keeps its output for every later read.
+    HasteHealthRotateSecret::CODE,
+];
+
+/// The error for a built-in in [`SYNCHRONOUS_ONLY`] asked to run as a job.
+fn not_as_a_job(request: &InvocationRequest) -> OperationOutcomeError {
+    let (code, _, _) = invocation(request);
+    OperationOutcomeError::error(
+        IssueType::invalid(),
+        format!(
+            "Operation '{code}' runs only while its caller waits. Invoke it without \
+             'Prefer: respond-async'."
+        ),
+    )
+}
+
 /// The error for an invocation that neither a built-in nor the project defines.
 fn not_defined(request: &InvocationRequest) -> OperationOutcomeError {
     let (code, _, invoked) = invocation(request);
@@ -258,6 +278,9 @@ impl<B: Backend> Handler<B> for Operations<B> {
             // has passed every check before this point, so queue it and
             // answer 202. The worker runs it through this same pipeline later.
             if ctx.prefer_async {
+                if builtin.is_some() && SYNCHRONOUS_ONLY.contains(&invocation(invoke_request).0) {
+                    return Err(not_as_a_job(invoke_request));
+                }
                 return crate::jobs::operation::submit(
                     state.repo.as_ref(),
                     state.config.as_ref(),
@@ -299,5 +322,15 @@ impl<B: Backend> Handler<B> for Operations<B> {
             let output = OperationOutput::Parameters(output).into_resource(release)?;
             Ok(invoke_response(invoke_request, output))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rotate_secret_is_never_queued_as_a_job() {
+        assert!(SYNCHRONOUS_ONLY.contains(&HasteHealthRotateSecret::CODE));
     }
 }

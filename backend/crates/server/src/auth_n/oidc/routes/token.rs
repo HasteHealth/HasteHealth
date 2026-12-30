@@ -545,45 +545,28 @@ async fn create_token_response<Repo: Repository>(
             // rebuild the token.
         && *grant_type_used != schemas::token_body::OAuth2TokenBodyGrantType::ClientCredentials
     {
-        let existing_refresh_tokens_for_agent =
-            ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::search(
-                repo,
-                &args.tenant,
-                &args.project,
-                &AuthorizationCodeSearchClaims {
-                    client_id: Some(args.client_id.clone()),
-                    user_id: Some(args.user_id.clone()),
-                    kind: Some(AuthorizationCodeKind::RefreshToken),
-                    code: None,
-                    user_agent: user_agent.as_ref().map(|ua| ua.as_str().to_string()),
-                    is_expired: None,
-                },
+        // The refresh token this one takes the place of: the user's, for
+        // this client and user agent.
+        repo.remove_codes(
+            &args.tenant,
+            Some(&args.project),
+            &AuthorizationCodeSearchClaims {
+                client_id: Some(args.client_id.clone()),
+                user_id: Some(args.user_id.clone()),
+                kind: Some(AuthorizationCodeKind::RefreshToken),
+                code: None,
+                user_agent: user_agent.as_ref().map(|ua| ua.as_str().to_string()),
+                is_expired: None,
+            },
+        )
+        .await
+        .map_err(|_e| {
+            OIDCError::new(
+                OIDCErrorCode::ServerError,
+                Some("Failed to delete existing refresh token.".to_string()),
+                None,
             )
-            .await
-            .map_err(|_| {
-                OIDCError::new(
-                    OIDCErrorCode::ServerError,
-                    Some("Failed to retrieve existing refresh tokens.".to_string()),
-                    None,
-                )
-            })?;
-
-        for existing_token in existing_refresh_tokens_for_agent {
-            ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
-                repo,
-                &args.tenant,
-                &args.project,
-                &existing_token.code,
-            )
-            .await
-            .map_err(|_e| {
-                OIDCError::new(
-                    OIDCErrorCode::ServerError,
-                    Some("Failed to delete existing refresh token.".to_string()),
-                    None,
-                )
-            })?;
-        }
+        })?;
 
         let refresh_token = ProjectModelAdmin::create(
             repo,
@@ -620,7 +603,7 @@ async fn create_token_response<Repo: Repository>(
             )
         })?;
 
-        response.refresh_token = Some(refresh_token.code);
+        response.refresh_token = refresh_token.code;
     }
 
     Ok(response)
@@ -645,21 +628,22 @@ fn verify_client_allows(
     verify_requested_scope_is_subset(approved_scopes, &allowed).map_err(no_longer_allowed)
 }
 
-/// Spends `code`, a refresh token or an authorization code, for this request
-/// alone: one that finds it already gone lost the race to another and is
-/// refused.
+/// Spends `code`, a refresh token or an authorization code as it was
+/// presented, for this request alone: one that finds it already gone lost the
+/// race to another and is refused.
 async fn spend_code<Repo: Repository>(
     repo: &Repo,
     tenant: &TenantId,
     project: &ProjectId,
-    code: &AuthorizationCode,
+    kind: &AuthorizationCodeKind,
+    code: &str,
 ) -> Result<(), OIDCError> {
-    let name = match code.kind {
+    let name = match kind {
         AuthorizationCodeKind::RefreshToken => "refresh token",
         _ => "authorization code",
     };
     let redeemed = repo
-        .redeem_code(tenant, project, &code.code)
+        .redeem_code(tenant, project, code)
         .await
         .map_err(|_e| {
             OIDCError::new(
@@ -1217,7 +1201,7 @@ pub async fn token<
             .await?;
             verify_client_allows(&client_app, &approved_scopes)?;
 
-            spend_code(&*state.repo, &tenant, &project, &code).await?;
+            spend_code(&*state.repo, &tenant, &project, &code.kind, refresh_token).await?;
 
             let user =
                 TenantModelAdmin::<_, User, _, _, _>::read(&*state.repo, &tenant, &code.user_id)
@@ -1283,7 +1267,7 @@ pub async fn token<
             Ok(Json(response).into_response())
         }
         schemas::token_body::OAuth2TokenBodyGrantType::AuthorizationCode => {
-            let code = token_body.code.as_ref().ok_or_else(|| {
+            let presented = token_body.code.as_ref().ok_or_else(|| {
                 OIDCError::new(
                     OIDCErrorCode::InvalidRequest,
                     Some("code is required for authorization_code grant type.".to_string()),
@@ -1319,7 +1303,7 @@ pub async fn token<
                 &project,
                 &client_app,
                 AuthorizationCodeKind::OAuth2CodeGrant,
-                code,
+                presented,
                 Some(redirect_uri),
                 Some(code_verifier),
             )
@@ -1358,7 +1342,7 @@ pub async fn token<
             .await?;
             verify_client_allows(&client_app, &approved_scopes)?;
 
-            spend_code(&*state.repo, &tenant, &project, &code).await?;
+            spend_code(&*state.repo, &tenant, &project, &code.kind, presented).await?;
 
             let user =
                 TenantModelAdmin::<_, User, _, _, _>::read(&*state.repo, &tenant, &code.user_id)

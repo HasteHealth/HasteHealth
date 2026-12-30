@@ -198,6 +198,19 @@
         "max": "1"
       },
       {
+        "id": "IdentityProvider.oidc.issuer",
+        "path": "IdentityProvider.oidc.issuer",
+        "definition": "The provider's issuer identifier, as its discovery document gives it. A sign-in needs it: an id token signs a user in only when its iss claim is exactly this.",
+        "short": "The issuer an id token must name in its iss claim.",
+        "type": [
+          {
+            "code": "string"
+          }
+        ],
+        "min": 0,
+        "max": "1"
+      },
+      {
         "id": "IdentityProvider.oidc.scopes",
         "path": "IdentityProvider.oidc.scopes",
         "definition": "Scopes to send to the OIDC provider.",
@@ -239,6 +252,12 @@
       {
         "id": "IdentityProvider.oidc.client.secret",
         "path": "IdentityProvider.oidc.client.secret",
+        "extension": [
+          {
+            "url": "https://haste.health/fhir/StructureDefinition/secret-value",
+            "valueBoolean": true
+          }
+        ],
         "definition": "Registered clients secret.",
         "short": "Registered clients secret.",
         "type": [

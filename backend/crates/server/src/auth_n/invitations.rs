@@ -80,7 +80,8 @@ async fn email_invitation<Repo: Repository>(
             meta: None,
         },
     )
-    .await?;
+    .await?
+    .issued()?;
 
     let tenant_name = tenant_display_name(repo, tenant).await;
 
@@ -89,7 +90,7 @@ async fn email_invitation<Repo: Repository>(
         tenant,
         &tenant_name,
         to,
-        &code.code,
+        &code,
         INVITATION_VALID_FOR,
     )
     .await
