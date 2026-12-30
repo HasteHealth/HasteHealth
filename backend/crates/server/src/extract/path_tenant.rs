@@ -1,4 +1,8 @@
-use crate::{services::ServerState, tenants::cached_tenant_name, ui::components::TenantContext};
+use crate::{
+    services::ServerState,
+    tenants::{read_tenant, tenant_name},
+    ui::components::TenantContext,
+};
 use axum::{
     extract::{FromRequestParts, Path},
     http::request::Parts,
@@ -117,9 +121,11 @@ where
             .await
             .map_err(|err| err.into_response())?;
 
-        let branding = cached_tenant_name(state.repo.as_ref(), &tenant)
+        let tenant_record = read_tenant(state, &tenant)
             .await
             .map_err(|err| err.into_response())?;
+
+        let branding = tenant_name(&tenant_record);
 
         Ok(Self { tenant, branding })
     }
