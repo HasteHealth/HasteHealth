@@ -2,6 +2,7 @@ import React from "react";
 import Link from "@docusaurus/Link";
 
 import { Icon, LogoMark } from "./site/icons";
+import { shade } from "./site/palette";
 import styles from "./DataFlowDiagram.module.css";
 
 type Endpoint = {
@@ -204,7 +205,10 @@ function Core() {
 /**
  * The lines between a column of chips and the core, with a dot travelling
  * along each in the direction the data flows. Side by side it is a fan of
- * curves; stacked on a narrow screen it is a single short vertical line.
+ * curves, each in a colour of its own: the homepage ribbon's, from one of
+ * its edges at the top line to the other at the bottom, and the other way
+ * up on the far side of the core, as a ribbon that had turned over behind
+ * it. Stacked on a narrow screen it is a single short vertical line.
  */
 function Connector({
   count,
@@ -214,11 +218,15 @@ function Connector({
   const height = stackHeight(count);
   const middle = height / 2;
 
-  const paths = Array.from({ length: count }, (_, index) => {
+  const lines = Array.from({ length: count }, (_, index) => {
     const chip = ROW / 2 + index * PITCH;
     const port = middle + (index - (count - 1) / 2) * FAN;
     const [from, to] = direction === "in" ? [chip, port] : [port, chip];
-    return `M0 ${from} C ${WIDTH * 0.55} ${from}, ${WIDTH * 0.45} ${to}, ${WIDTH} ${to}`;
+    const down = count > 1 ? index / (count - 1) : 0.5;
+    return {
+      path: `M0 ${from} C ${WIDTH * 0.55} ${from}, ${WIDTH * 0.45} ${to}, ${WIDTH} ${to}`,
+      colour: `rgb(${shade(direction === "in" ? down : 1 - down).join(" ")})`,
+    };
   });
 
   return (
@@ -230,10 +238,10 @@ function Connector({
         fill="none"
         aria-hidden="true"
       >
-        {paths.map((path, index) => (
+        {lines.map(({ path, colour }, index) => (
           <g key={path}>
-            <path d={path} className="stroke-slate-300" strokeWidth="1.25" />
-            <circle r="2.5" className={`fill-brand-600 ${styles.dot}`}>
+            <path d={path} stroke={colour} strokeWidth="1.5" />
+            <circle r="2.5" fill={colour} className={styles.dot}>
               <animateMotion
                 dur="2.8s"
                 begin={`${(index * 0.47).toFixed(2)}s`}

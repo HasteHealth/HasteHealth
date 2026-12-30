@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 function motionAllowed(): boolean {
   return (

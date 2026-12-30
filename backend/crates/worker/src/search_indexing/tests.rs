@@ -1,16 +1,16 @@
 use super::*;
 use haste_fhir_client::{
     request::{FHIRSearchTypeRequest, SearchRequest},
-    url::ParsedParameters,
+    url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::{AnyResourceType, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_search::{
-    AnyOf, IndexFailure, SearchOptions, SearchReturn,
+    AnyOf, IndexFailure, SearchOptions, SearchParameterResolve, SearchReturn,
     config::ElasticsearchConfig,
     elastic_search::RefreshPolicy,
     memory::SearchParametersIndex,
     pg_search::{PgSearchEngine, search_parameter_resolver::PgIndexSearch},
-    project_parameters::ProjectParameterResolver,
+    project_parameters::{IndexSearch, ProjectParameterResolver},
 };
 use haste_fhirpath::FPEngine;
 use haste_repository::{
@@ -1420,6 +1420,115 @@ async fn three_workers_index_with_a_parameter_one_of_them_indexed(
 
     // The three written before the parameter were indexed without it.
     assert_eq!(found_by_nickname(&pool).await, 40);
+    Ok(())
+}
+
+/// The PG search index, remembering of each search a resolver makes of it
+/// the `code` it asks for (`None`: every active parameter) and the rows it
+/// may return.
+#[derive(Clone)]
+struct WatchedIndex {
+    index: PgIndexSearch,
+    searches: Arc<std::sync::Mutex<Vec<(Option<String>, Option<u64>)>>>,
+}
+
+impl IndexSearch for WatchedIndex {
+    async fn search(
+        &self,
+        release: FHIRRelease,
+        tenant: &TenantId,
+        project: &ProjectId,
+        request: &SearchRequest,
+        options: &SearchOptions,
+    ) -> Result<SearchReturn, OperationOutcomeError> {
+        let SearchRequest::Type(search) = request else {
+            panic!("a resolver searches SearchParameter");
+        };
+        let code = search
+            .parameters
+            .parameters()
+            .iter()
+            .find_map(|parameter| match parameter {
+                ParsedParameter::Resource(parameter) if parameter.name == "code" => {
+                    Some(parameter.value.join(","))
+                }
+                _ => None,
+            });
+        self.searches
+            .lock()
+            .expect("not poisoned")
+            .push((code, options.count_limit));
+        self.index
+            .search(release, tenant, project, request, options)
+            .await
+    }
+}
+
+/// A name the project does not define is looked up in the index alone,
+/// every time: the copy of the project's parameters is read once. A
+/// parameter indexed since is found by its name, and then held.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_name_the_project_does_not_define_costs_one_search_for_it(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    project_with_a_search_index(&pool).await?;
+    let worker = pg_worker(&pool, "worker-a", 1000);
+    write_resource(&pool, "create", NICKNAME).await?;
+    assert_eq!(one_pass(&worker).await, 1);
+
+    let searches = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let resolver = ProjectParameterResolver::new(
+        WatchedIndex {
+            index: PgIndexSearch::new(pool.clone()),
+            searches: searches.clone(),
+        },
+        Arc::new(PGConnection::pool(pool.clone())),
+    );
+    let (tenant, project) = (tenant(), project_id(PROJECT));
+    let named = async |resource_type: AnyResourceType, code: &'static str| {
+        resolver
+            .by_name(
+                FHIRRelease::R4,
+                &tenant,
+                &project,
+                Some(&resource_type),
+                code,
+            )
+            .await
+            .expect("the index is searched")
+            .is_some()
+    };
+    let made = || std::mem::take(&mut *searches.lock().expect("not poisoned"));
+    let all = (None, Some(haste_fhir_search::MAX_COUNT));
+    let one = |code: &str| (Some(code.to_string()), None);
+
+    assert!(named(AnyResourceType::Patient, "nickname").await);
+    assert_eq!(made(), [all]);
+
+    for _ in 0..3 {
+        assert!(!named(AnyResourceType::Patient, "unknown").await);
+    }
+    // A parameter of another type is not this type's, however often asked.
+    assert!(!named(AnyResourceType::Observation, "nickname").await);
+    assert!(!named(AnyResourceType::Observation, "nickname").await);
+    assert_eq!(
+        made(),
+        [
+            one("unknown"),
+            one("unknown"),
+            one("unknown"),
+            one("nickname"),
+            one("nickname")
+        ]
+    );
+
+    let alias = NICKNAME.replace("nickname", "alias");
+    write_resource(&pool, "create", &alias).await?;
+    assert_eq!(one_pass(&worker).await, 1);
+    assert!(named(AnyResourceType::Patient, "alias").await);
+    assert!(named(AnyResourceType::Patient, "alias").await);
+    assert!(named(AnyResourceType::Patient, "nickname").await);
+    assert_eq!(made(), [one("alias")]);
     Ok(())
 }
 

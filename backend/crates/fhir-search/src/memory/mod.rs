@@ -64,6 +64,25 @@ impl SearchParametersIndex {
         self.index_by_type();
     }
 
+    /// Puts in `search_parameters`, each placed after every one held, in the
+    /// order given. One held under the same id is replaced, and one without
+    /// an id or a code is left out.
+    pub(crate) fn add(
+        &mut self,
+        level: &ParameterLevel,
+        search_parameters: Vec<SearchParameterView>,
+    ) {
+        let next = self.by_id.values().map(|(place, _)| place + 1).max();
+        for (place, parameter) in (next.unwrap_or(0)..).zip(search_parameters) {
+            let (Some(id), Some(_)) = (parameter.id.clone(), &parameter.code.value) else {
+                continue;
+            };
+            let parameter = ResolvedParameter::new(level.clone(), Arc::new(parameter));
+            self.by_id.insert(id, (place, parameter));
+        }
+        self.index_by_type();
+    }
+
     /// Builds what is found by type and code from what is held by id.
     fn index_by_type(&mut self) {
         let Self {
@@ -121,6 +140,14 @@ impl SearchParametersIndex {
             .into_iter()
             .chain(["Resource", "DomainResource"])
             .find_map(|resource_type| self.by_resource_type.get(resource_type)?.get(name))
+    }
+
+    /// The base types [`Self::get`] looks a name up on for `resource_type`.
+    pub(crate) fn bases(resource_type: Option<&AnyResourceType>) -> impl Iterator<Item = &str> {
+        resource_type
+            .map(AsRef::as_ref)
+            .into_iter()
+            .chain(["Resource", "DomainResource"])
     }
 
     /// The parameters of `resource_type`: the ones every type inherits from
@@ -287,6 +314,37 @@ mod tests {
             .collect();
         assert_eq!(ids, ["with"]);
         assert!(index.get(Some(&AnyResourceType::Patient), "nick").is_some());
+    }
+
+    /// The one added last is the one a code finds, and one added under an id
+    /// that is held replaces it.
+    #[test]
+    fn a_parameter_added_is_placed_after_those_held() {
+        let used = |index: &SearchParametersIndex, code: &str| {
+            index
+                .get(Some(&AnyResourceType::Patient), code)
+                .and_then(|parameter| parameter.search_parameter.id.clone())
+        };
+        let mut index = SearchParametersIndex::new(
+            &ParameterLevel::Project,
+            vec![
+                parameter("a", r#""code":"nick""#),
+                parameter("b", r#""code":"born""#),
+            ],
+        );
+
+        index.add(
+            &ParameterLevel::Project,
+            vec![
+                parameter("c", r#""code":"nick""#),
+                parameter("b", r#""code":"alias""#),
+            ],
+        );
+
+        assert_eq!(used(&index, "nick").as_deref(), Some("c"));
+        assert_eq!(used(&index, "alias").as_deref(), Some("b"));
+        assert_eq!(used(&index, "born"), None);
+        assert_eq!(index.all_parameters().len(), 3);
     }
 
     /// Each release has the parameters its own definitions give it.
