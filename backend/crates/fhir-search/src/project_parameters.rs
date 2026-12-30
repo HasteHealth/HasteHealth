@@ -62,7 +62,9 @@ use crate::{
 pub const PROJECT_PARAMETERS_TTL: Duration = Duration::from_mins(15);
 
 /// Expires a project's copy [`PROJECT_PARAMETERS_TTL`] after it was built.
-/// A parameter added to the copy since does not put that off.
+/// A parameter added to the copy since does not put that off: the cache asks
+/// `expire_after_create` once, when the entry is made, and `Expiry`'s own
+/// answer after an update or a read is the time already left.
 struct SinceBuilt;
 
 impl Expiry<(TenantId, ProjectId), Arc<SearchParametersIndex>> for SinceBuilt {
