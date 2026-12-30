@@ -48,3 +48,7 @@ tokio = { workspace = true, features = ["rt", "macros", "rt-multi-thread"] }
 [[bench]]
 name = "write_bench"
 harness = false
+
+[[bench]]
+name = "pool_bench"
+harness = false

@@ -138,6 +138,12 @@ A policy grants a request when at least one of its rules permits it and none den
 2. Each policy runs its engine
 3. **Any** policy granting access is enough — the request is denied only if every policy denies
 
+### Searches that read another type
+
+A search parameter can match by what another resource holds: a chained parameter (`Observation?subject:Patient.family=Smith`) by the resources a match references, and `_list` by the entries of a `List`. Such a search is held to the policies for each type it reads that way, as a search of that type is. `subject:Patient.organization.name` reads `Patient` and `Organization`; `_list` reads `List`.
+
+The search is refused (`forbidden`) unless the policies let the caller search every resource of each of those types. That covers a type the policies don't grant searching, and a type they grant only some resources of. The same holds for the search of a conditional update or delete, and of a conditional reference in a transaction.
+
 ## Best Practices
 
 - **Least privilege** — start restrictive, add exceptions as needed

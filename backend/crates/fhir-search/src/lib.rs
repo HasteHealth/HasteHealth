@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use haste_fhir_client::{request::SearchRequest, url::Parameter};
+use haste_fhir_client::{
+    request::SearchRequest,
+    url::{Parameter, ParsedParameter, ParsedParameters},
+};
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, views::SearchParameterView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
@@ -230,6 +233,47 @@ pub trait SearchEngine: Send + Sync {
         resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send;
+
+    /// The resource types a search of `resource_type` by `parameters` reads
+    /// besides the rows it returns: the type each link of a chained parameter
+    /// is followed into, and `List` for `_list`. Nothing is run. The server
+    /// asks before it searches for a caller who may not search every type,
+    /// since what a search returns says something of the rows it read.
+    ///
+    /// A backend that reads no other type's rows keeps this default, which
+    /// refuses the parameters that would have it read some.
+    ///
+    /// # Errors
+    ///
+    /// A chained parameter does not resolve as a search would resolve it, or
+    /// this backend follows no chain.
+    fn read_through(
+        &self,
+        _fhir_version: &SupportedFHIRVersions,
+        _tenant: &TenantId,
+        _project: &ProjectId,
+        _resource_type: Option<&AnyResourceType>,
+        parameters: &ParsedParameters,
+    ) -> impl Future<Output = Result<Vec<AnyResourceType>, OperationOutcomeError>> + Send {
+        let unread = parameters
+            .parameters()
+            .iter()
+            .find_map(|parameter| match parameter {
+                ParsedParameter::Resource(parameter)
+                    if parameter.is_chained() || parameter.name == "_list" =>
+                {
+                    Some(parameter.key())
+                }
+                ParsedParameter::Resource(_) | ParsedParameter::Result(_) => None,
+            });
+        std::future::ready(match unread {
+            None => Ok(Vec::new()),
+            Some(key) => Err(query::QueryBuildError::UnsupportedParameter(format!(
+                "'{key}' reads another resource type, which this backend does not"
+            ))
+            .into()),
+        })
+    }
 
     /// Indexes `resources`, which are one project's, with the parameters of
     /// its release and with `own_parameters`: the project's own
