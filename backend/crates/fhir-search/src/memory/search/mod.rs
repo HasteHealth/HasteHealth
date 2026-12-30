@@ -1115,6 +1115,34 @@ mod tests {
         }
     }
 
+    /// This backend follows no chain and reads no `List`, so it says a search
+    /// by other parameters reads no other type and refuses those.
+    #[tokio::test]
+    async fn a_search_here_reads_no_other_type() {
+        let search = MemorySearch::new([]);
+        let read = async |query: &str| {
+            search
+                .read_through(
+                    &SupportedFHIRVersions::R4,
+                    &TenantId::System,
+                    &ProjectId::System,
+                    Some(&AnyResourceType::Observation),
+                    &ParsedParameters::try_from(query).unwrap(),
+                )
+                .await
+        };
+
+        assert!(
+            read("code=a&_count=5&_sort=-date")
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        for query in ["subject:Patient.family=a", "_list=l-1"] {
+            assert!(read(query).await.is_err(), "{query}");
+        }
+    }
+
     /// The cases of the `uri_above_below` TestScript, which runs on Postgres
     /// and Elasticsearch, and a URN, which has no hierarchy.
     #[tokio::test]

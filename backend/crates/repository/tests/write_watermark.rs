@@ -17,7 +17,7 @@ use haste_jwt::{
 };
 use haste_repository::{
     fhir::FHIRRepository,
-    pg::PGConnection,
+    pg::{BEGIN_REGISTERED, PGConnection},
     sequence::{ReadLimit, ResourceSequential, sequence_of},
     types::SupportedFHIRVersions,
 };
@@ -486,5 +486,23 @@ async fn a_pool_write_stores_one_row_per_request(pool: PgPool) -> sqlx::Result<(
         .fetch_all(&pool)
         .await?;
     assert_eq!(ids[1..], ["updated", "updated"]);
+    Ok(())
+}
+
+/// A transaction that registered holds the watermark back while it is open,
+/// so it is one Postgres ends after a while. The limit is that transaction's
+/// own: the connection's next one has none.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_registered_transaction_may_stay_open_for_a_minute(pool: PgPool) -> sqlx::Result<()> {
+    let limit = "SELECT current_setting('transaction_timeout')";
+    let mut conn = pool.acquire().await?;
+
+    sqlx::raw_sql(BEGIN_REGISTERED).execute(&mut *conn).await?;
+    let registered: String = sqlx::query_scalar(limit).fetch_one(&mut *conn).await?;
+    assert_eq!(registered, "1min");
+
+    sqlx::raw_sql("ROLLBACK").execute(&mut *conn).await?;
+    let next: String = sqlx::query_scalar(limit).fetch_one(&mut *conn).await?;
+    assert_eq!(next, "0");
     Ok(())
 }

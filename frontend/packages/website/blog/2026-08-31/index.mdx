@@ -107,6 +107,12 @@ August opened with a run of PostgreSQL storage internals and search-correctness 
 - Build/deploy: a Dockerfile build stage trim.
 - Version bumps: [`ade25825b`](https://github.com/HasteHealth/HasteHealth/commit/ade25825b), [`759944b85`](https://github.com/HasteHealth/HasteHealth/commit/759944b85).
 
+:::warning[Postgres 16 is no longer supported]
+
+Haste Health needs Postgres 17 or later.
+
+:::
+
 ## Contributors
 
 Thanks to [Luni-4](https://github.com/Luni-4) for carrying the crate-by-crate clippy remediation effort straight through August. The month opened with the `repository` crate ([#874](https://github.com/HasteHealth/HasteHealth/pull/874)), then a four-PR day covering `hl7v2` ([#882](https://github.com/HasteHealth/HasteHealth/pull/882)), a batch of miscellaneous lints ([#879](https://github.com/HasteHealth/HasteHealth/pull/879)), `fhir-converter` ([#880](https://github.com/HasteHealth/HasteHealth/pull/880)), and `encryption` ([#881](https://github.com/HasteHealth/HasteHealth/pull/881)). Mid-month brought `fhirpath` ([#892](https://github.com/HasteHealth/HasteHealth/pull/892)) and `sd-to-json-schema` ([#893](https://github.com/HasteHealth/HasteHealth/pull/893)), followed by a three-crate day covering `worker` ([#897](https://github.com/HasteHealth/HasteHealth/pull/897)), `wal_worker` ([#898](https://github.com/HasteHealth/HasteHealth/pull/898)), and `macro-loads` ([#895](https://github.com/HasteHealth/HasteHealth/pull/895)), then `fhir-search` ([#894](https://github.com/HasteHealth/HasteHealth/pull/894)) alongside a README development-section improvement ([#901](https://github.com/HasteHealth/HasteHealth/pull/901)). `fhir-subscription-processor` ([#906](https://github.com/HasteHealth/HasteHealth/pull/906)) and a second missing-lints sweep ([#907](https://github.com/HasteHealth/HasteHealth/pull/907)) followed, then `fhir-profiling` ([#905](https://github.com/HasteHealth/HasteHealth/pull/905)), and the effort wrapped with a three-PR day covering the first missing-lints sweep ([#904](https://github.com/HasteHealth/HasteHealth/pull/904)), `openapi-schema-generator` ([#921](https://github.com/HasteHealth/HasteHealth/pull/921)), and `operation-executor` ([#922](https://github.com/HasteHealth/HasteHealth/pull/922)), before a final pass on `sql-on-fhir` ([#924](https://github.com/HasteHealth/HasteHealth/pull/924)) closed out the workspace-wide effort begun back in July.
