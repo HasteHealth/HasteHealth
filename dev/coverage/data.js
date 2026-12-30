@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798671041111,
+  "lastUpdate": 1798672886626,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6780,6 +6780,36 @@ window.BENCHMARK_DATA = {
             "value": 59.3,
             "unit": "%",
             "extra": "54928 of 92634 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6dfc44ed5b48f659913f1de0947088ca22891205",
+          "message": "Pools ping a connection only after it has sat idle (#1842)",
+          "timestamp": "2026-12-30T17:03:49-06:00",
+          "tree_id": "96d68a0077ba23e1e081cf5cee19c066a9c88140",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6dfc44ed5b48f659913f1de0947088ca22891205"
+        },
+        "date": 1798672884909,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.3,
+            "unit": "%",
+            "extra": "54951 of 92649 lines"
           }
         ]
       }
