@@ -1,0 +1,36 @@
+{
+    "id": "access-control-policy-constraints-search-another-type",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-constraints-search-another-type",
+    "name": "Access Control Policy Constraints Search Another Type",
+    "title": "Policy constraints: a search that reads another type",
+    "status": "active",
+    "description": "Run as the policy-constraints client, against the Postgres search backend only: the Elasticsearch one follows no chained parameter. A chained parameter is forbidden into a type whose rows the constraints narrow.",
+    "resourceType": "TestScript",
+    "test": [
+        {
+            "id": "01-chain-into-a-narrowed-type",
+            "name": "A chained parameter into a type with hidden rows is forbidden",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-constraints&subject:Patient.family=Constraints",
+                        "encodeRequestUrl": false,
+                        "resource": "Observation"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}
