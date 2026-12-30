@@ -48,6 +48,9 @@ fn validate_tenant_customization(
     Ok(())
 }
 
+/// The unique index on `tenants.signup_email`.
+const SIGNUP_EMAIL_INDEX: &str = "tenant_signup_email_idx";
+
 async fn create_tenant<'e, E>(
     executor: E,
     tenant: CreateTenant,
@@ -76,8 +79,10 @@ where
 
     let result = sqlx::query_as::<_, Tenant>(
         r"
-            INSERT INTO tenants (id, subscription_tier, display_name, logo_data, logo_content_type)
-            VALUES ($1, $2, $3, $4, $5)
+            INSERT INTO tenants
+                (id, subscription_tier, display_name, logo_data, logo_content_type, signup_email)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            ON CONFLICT (id) DO NOTHING
             RETURNING id, subscription_tier, display_name, logo_data, logo_content_type
         ",
     )
@@ -90,21 +95,23 @@ where
     .bind(tenant.display_name)
     .bind(tenant.logo_data)
     .bind(tenant.logo_content_type)
-    .fetch_one(executor)
+    .bind(tenant.signup_email)
+    .fetch_optional(executor)
     .await;
 
     match result {
-        Ok(tenant) => Ok(tenant),
-        Err(e) => {
-            if let sqlx::Error::Database(db_error) = &e
-                && db_error.code().as_deref() == Some("23505")
-            {
-                println!("Duplicate tenant ID detected");
-                Err(StoreError::Duplicate.into())
-            } else {
-                Err(StoreError::SQLXError(e).into())
-            }
+        Ok(Some(tenant)) => Ok(tenant),
+        // The id is taken, whoever asks for it.
+        Ok(None) => {
+            println!("Duplicate tenant ID detected");
+            Err(StoreError::Duplicate.into())
         }
+        Err(sqlx::Error::Database(db_error))
+            if db_error.constraint() == Some(SIGNUP_EMAIL_INDEX) =>
+        {
+            Err(StoreError::SignupEmailTaken.into())
+        }
+        Err(e) => Err(StoreError::SQLXError(e).into()),
     }
 }
 

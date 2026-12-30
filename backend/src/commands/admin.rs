@@ -357,6 +357,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             .clone()
                             .unwrap_or(UserSubscriptionChoice::Free),
                     ),
+                    None,
                     haste_fhir_model::shared::generated::resources::User {
                         role: UserRole::owner(),
                         email: Some(Box::new(haste_fhir_model::types::FHIRString {
