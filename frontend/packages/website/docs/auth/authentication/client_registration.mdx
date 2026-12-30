@@ -194,6 +194,8 @@ A client stored by a version of the server that kept its secret as written keeps
 
 `$rotate-secret` gives a client a secret the server generates: 256 random bits, as 43 characters that need no escaping. The response carries it once. Only its hash is stored, so keep it: it cannot be read again, and the secret the client had stops working as described above.
 
+The operation runs only while you wait: with `Prefer: respond-async` it is refused with `400`, because a job keeps its output.
+
 ```bash
 curl -X POST "https://api.haste.health/w/[tenant]/[project]/api/v1/fhir/r4/ClientApplication/backend-service/\$rotate-secret" \
      -H "Content-Type: application/fhir+json" \
