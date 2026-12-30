@@ -36,7 +36,7 @@ jobs:
         with:
           # No package.json here, so the action installs this version itself.
           # Keep it at the version frontend/pnpm-lock.yaml resolves.
-          wranglerVersion: "4.172.1"
+          wranglerVersion: "4.177.0"
           workingDirectory: "backend"
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
