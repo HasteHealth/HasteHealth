@@ -2429,6 +2429,14 @@ export interface IdentityProviderOidc {
    */
   _jwks_uri?: Element
   /** 
+   * The issuer an id token must name in its iss claim.
+   */
+  issuer?: string;
+  /** 
+   * The issuer an id token must name in its iss claim.
+   */
+  _issuer?: Element
+  /** 
    * Scopes to send to the OIDC provider.
    */
   scopes?: Array<string>;

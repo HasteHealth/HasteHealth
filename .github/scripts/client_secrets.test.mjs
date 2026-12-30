@@ -361,6 +361,7 @@ describe("An identity provider's secret", () => {
         authorization_endpoint: `${providerUrl}/authorize`,
         token_endpoint: `${providerUrl}/token`,
         jwks_uri: `${providerUrl}/jwks`,
+        issuer: providerUrl,
         client: { clientId: `client-${id}`, ...(secret === undefined ? {} : { secret }) },
       },
     };
