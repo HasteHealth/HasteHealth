@@ -67,12 +67,19 @@ pub async fn verify_post<
     CSRFToken(csrf_token): CSRFToken,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
     Cached(session): Cached<Session>,
+    ip: Result<ClientIp, axum_client_ip::Rejection>,
     Form(form): Form<VerifyForm>,
 ) -> Result<Response, OperationOutcomeError> {
     check_csrf(&csrf_token, &form.csrf_token)?;
 
-    let error = match email_code::check(&session, state.rate_limit.as_ref(), &form.otp_code).await?
-    {
+    let checked = email_code::check(
+        &session,
+        state.rate_limit.as_ref(),
+        &form.otp_code,
+        client_ip(ip),
+    )
+    .await?;
+    let error = match checked {
         CheckOutcome::Verified(verified) => {
             return flow::finish(state.as_ref(), &session, &csrf_token, verified).await;
         }

@@ -152,7 +152,8 @@ async fn spend_rate_limit<
     }
 }
 
-/// Emails a fresh code for `email`, within the limits.
+/// Emails a fresh code for `email`, within the limits: the first the email
+/// form asks for, or one more for `again`, the code pending.
 async fn send_code<
     Repo: Repository + Send + Sync,
     Search: SearchEngine + Send + Sync,
@@ -163,6 +164,7 @@ async fn send_code<
     email: &EmailAddress,
     purpose: Purpose,
     ip: Option<IpAddr>,
+    again: Option<&email_code::PendingCode>,
 ) -> Refusable<()> {
     if let Some(ip) = ip
         && let Err(message) =
@@ -181,7 +183,10 @@ async fn send_code<
         return Ok(Err(message));
     }
 
-    let code = email_code::start(session, email.as_str(), purpose).await?;
+    let code = match again {
+        Some(pending) => email_code::start_again(session, pending).await?,
+        None => email_code::start(session, email.as_str(), purpose).await?,
+    };
 
     send_email_code(
         &state.config.email,
@@ -231,7 +236,7 @@ pub async fn begin<
             tracing::warn!(reason, ?ip, "email code request looked automated");
         }
         Verdict::Human => {
-            if let Err(message) = send_code(state, session, &email, purpose, ip).await? {
+            if let Err(message) = send_code(state, session, &email, purpose, ip, None).await? {
                 return Ok(form_with(&message));
             }
         }
@@ -265,8 +270,12 @@ pub async fn resend<
     let Ok(email) = EmailAddress::from_str(&pending.email) else {
         return Ok(Redirect::to(start_over_route(pending.purpose)).into_response());
     };
+    // Past the time a code is sent again, the email form asks for the next.
+    if !pending.may_be_sent_again() {
+        return Ok(Redirect::to(start_over_route(pending.purpose)).into_response());
+    }
 
-    let sent = send_code(state, session, &email, pending.purpose, ip).await?;
+    let sent = send_code(state, session, &email, pending.purpose, ip, Some(&pending)).await?;
 
     Ok(code_entry_html(
         csrf_token,

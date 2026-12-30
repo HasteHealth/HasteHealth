@@ -8,12 +8,22 @@ use haste_rate_limit::{RateLimit, RateLimitError};
 use haste_repository::utilities::generate_id;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    net::IpAddr,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 use tower_sessions::Session;
 
-pub const CODE_DIGITS: usize = 6;
+/// A code signs its address in by itself, and an address is sent a few codes
+/// an hour with [`MAX_ATTEMPTS`] guesses each: at eight digits a day of
+/// nothing but guessing is right once in 170,000.
+pub const CODE_DIGITS: usize = 8;
 pub const CODE_VALID_FOR: Duration = Duration::from_secs(10 * 60);
 pub const MAX_ATTEMPTS: u8 = 5;
+/// How long after the email form asked for a code another can be sent
+/// without the form. The form runs the bot check, a resend does not: past
+/// this the visitor starts over.
+const SENT_AGAIN_FOR: Duration = Duration::from_secs(30 * 60);
 /// How long a verified address may still pick or create a tenant.
 const VERIFIED_VALID_FOR: Duration = Duration::from_secs(10 * 60);
 
@@ -38,6 +48,17 @@ pub struct PendingCode {
     salt: String,
     code_hash: String,
     expires_at: u64,
+    /// When the email form asked for the first code: a code sent again keeps
+    /// it. A session written before this field reads as asked long ago.
+    #[serde(default)]
+    asked_at: u64,
+}
+
+impl PendingCode {
+    /// Whether another code may be sent without the email form.
+    pub fn may_be_sent_again(&self) -> bool {
+        now() < self.asked_at + SENT_AGAIN_FOR.as_secs()
+    }
 }
 
 /// An address whose code was entered correctly.
@@ -96,11 +117,12 @@ async fn store_pending(
         .map_err(|_| session_error("failed to store the pending code"))
 }
 
-/// Starts (or restarts) verification for `email` and returns the code to send.
-pub async fn start(
+/// Stores a new code for `email`, asked for at `asked_at`, and returns it.
+async fn store_new_code(
     session: &Session,
     email: &str,
     purpose: Purpose,
+    asked_at: u64,
 ) -> Result<String, OperationOutcomeError> {
     let code = generate_code();
     let salt = generate_id(Some(16));
@@ -113,11 +135,31 @@ pub async fn start(
             code_hash: hash_code(&salt, &code),
             salt,
             expires_at: now() + CODE_VALID_FOR.as_secs(),
+            asked_at,
         },
     )
     .await?;
 
     Ok(code)
+}
+
+/// Starts verification for `email`, as the email form asks, and returns the
+/// code to send.
+pub async fn start(
+    session: &Session,
+    email: &str,
+    purpose: Purpose,
+) -> Result<String, OperationOutcomeError> {
+    store_new_code(session, email, purpose, now()).await
+}
+
+/// Replaces `pending`'s code and returns the new one to send. The address
+/// was asked for when `pending` was.
+pub async fn start_again(
+    session: &Session,
+    pending: &PendingCode,
+) -> Result<String, OperationOutcomeError> {
+    store_new_code(session, &pending.email, pending.purpose, pending.asked_at).await
 }
 
 /// The code this session is waiting on, expired or not, so the page can still
@@ -139,10 +181,14 @@ pub async fn pending(session: &Session) -> Result<Option<PendingCode>, Operation
 /// because each request holds its own copy. The key is the code's salted hash,
 /// so a fresh code (a resend) starts over, and the key is never guessable or
 /// shared between addresses.
+///
+/// A wrong code is said in the log, with the hash of its address and the
+/// client's `ip`, so that guessing kept up over many codes can be seen.
 pub async fn check(
     session: &Session,
     rate_limit: &dyn RateLimit,
     submitted: &str,
+    ip: Option<IpAddr>,
 ) -> Result<CheckOutcome, OperationOutcomeError> {
     let Some(pending) = pending(session).await? else {
         return Ok(CheckOutcome::NotPending);
@@ -171,6 +217,8 @@ pub async fn check(
     };
 
     if hash_code(&pending.salt, submitted.trim()) != pending.code_hash {
+        let address = hash_code("", &pending.email.to_lowercase());
+        tracing::warn!(address, ?ip, "wrong email code");
         return Ok(match MAX_ATTEMPTS as i32 - spent {
             left if left <= 0 => CheckOutcome::TooManyAttempts,
             left => CheckOutcome::Incorrect {
@@ -220,6 +268,38 @@ pub async fn clear_verified(session: &Session) -> Result<(), OperationOutcomeErr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_code_is_sent_again_only_for_a_while_after_the_form() {
+        let asked = |seconds_ago: u64| PendingCode {
+            email: "ann@example.com".to_string(),
+            purpose: Purpose::Login,
+            salt: String::new(),
+            code_hash: String::new(),
+            expires_at: 0,
+            asked_at: now() - seconds_ago,
+        };
+
+        assert!(asked(0).may_be_sent_again());
+        assert!(asked(SENT_AGAIN_FOR.as_secs() - 60).may_be_sent_again());
+        assert!(!asked(SENT_AGAIN_FOR.as_secs()).may_be_sent_again());
+
+        // A session from before the field: asked long ago.
+        let old: PendingCode = serde_json::from_str(
+            r#"{"email":"ann@example.com","purpose":"Login","salt":"","code_hash":"","expires_at":0}"#,
+        )
+        .unwrap();
+        assert!(!old.may_be_sent_again());
+    }
+
+    #[test]
+    fn a_code_has_its_digits() {
+        for _ in 0..100 {
+            let code = generate_code();
+            assert_eq!(code.len(), CODE_DIGITS);
+            assert!(code.bytes().all(|digit| digit.is_ascii_digit()));
+        }
+    }
 
     #[test]
     fn hash_code_is_lowercase_hex_sha256() {
