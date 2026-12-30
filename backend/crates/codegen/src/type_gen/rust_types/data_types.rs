@@ -1316,7 +1316,9 @@ fn resource_type_resources(
         quote! {
             ResourceType::#variant => {
                 #scope
-                Ok(Resource::#variant(serde_json::from_slice::<#variant>(data)?))
+                Ok(Resource::#variant(serde_json::from_str::<#variant>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
         }
     });
