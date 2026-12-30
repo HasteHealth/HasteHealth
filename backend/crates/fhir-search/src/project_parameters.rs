@@ -40,7 +40,7 @@ use haste_repository::{
     types::FHIRMethod,
 };
 use moka::{
-    Entry, Expiry,
+    Expiry,
     future::{Cache, CacheBuilder},
     ops::compute::Op,
 };
@@ -268,18 +268,9 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
         if named.is_empty() {
             return Ok(None);
         }
-        let held = self
-            .cache
-            .entry((tenant.clone(), project.clone()))
-            .and_upsert_with(|held| {
-                // The copy held now, or the one read if it has expired since.
-                let mut copy = held.map_or(index, Entry::into_value);
-                Arc::make_mut(&mut copy).add(&ParameterLevel::Project, named);
-                std::future::ready(copy)
-            })
-            .await
-            .into_value();
-        Ok(held.get(resource_type, code).cloned())
+        let key = (tenant.clone(), project.clone());
+        let copy = add_to_held(&self.cache, key, index, named).await;
+        Ok(copy.get(resource_type, code).cloned())
     }
 
     async fn all(
@@ -294,6 +285,38 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
         }
         Ok(parameters)
     }
+}
+
+/// The project's copy with `named` added: the one `cache` holds, which then
+/// holds them too, or `read`, the one this lookup read, when it holds none.
+///
+/// A copy that expired after it was read is not held again: put back, it
+/// would be a new entry, kept for another [`PROJECT_PARAMETERS_TTL`]. The
+/// next lookup builds the project's copy instead.
+async fn add_to_held(
+    cache: &Cache<(TenantId, ProjectId), Arc<SearchParametersIndex>>,
+    key: (TenantId, ProjectId),
+    read: Arc<SearchParametersIndex>,
+    named: Vec<SearchParameterView>,
+) -> Arc<SearchParametersIndex> {
+    let mut copy = read;
+    cache
+        .entry(key)
+        .and_compute_with(|held| {
+            let is_held = held.is_some();
+            if let Some(held) = held {
+                copy = held.into_value();
+            }
+            // Those reading the copy keep it as it was: this changes its own.
+            Arc::make_mut(&mut copy).add(&ParameterLevel::Project, named);
+            std::future::ready(if is_held {
+                Op::Put(copy.clone())
+            } else {
+                Op::Nop
+            })
+        })
+        .await;
+    copy
 }
 
 /// Whether `resource` is a `SearchParameter`.
@@ -738,6 +761,38 @@ mod tests {
             .collect();
         codes.sort();
         codes
+    }
+
+    /// A parameter found by name is added to the copy held, whose readers
+    /// keep theirs as it was. A copy that is no longer held, as one that
+    /// expired while the name was looked up, is not held again.
+    #[tokio::test]
+    async fn a_parameter_found_by_name_is_added_to_the_copy_still_held() {
+        let cache: Cache<(TenantId, ProjectId), Arc<SearchParametersIndex>> =
+            CacheBuilder::new(10).expire_after(SinceBuilt).build();
+        let key = (
+            TenantId::new("tenant".to_string()).unwrap(),
+            ProjectId::new("project".to_string()).unwrap(),
+        );
+        let found = |code: &str| SearchParameterView::all_in(active(code, "Patient"));
+        let read = Arc::new(SearchParametersIndex::new(
+            &ParameterLevel::Project,
+            found("nick"),
+        ));
+        cache.insert(key.clone(), read.clone()).await;
+
+        let copy = add_to_held(&cache, key.clone(), read.clone(), found("alias")).await;
+        assert_eq!(codes(&copy, AnyResourceType::Patient), ["alias", "nick"]);
+        let held = cache.get(&key).await.expect("the copy is held");
+        assert_eq!(codes(&held, AnyResourceType::Patient), ["alias", "nick"]);
+        assert_eq!(codes(&read, AnyResourceType::Patient), ["nick"]);
+
+        // What an expired copy leaves: none held.
+        cache.invalidate(&key).await;
+        let copy = add_to_held(&cache, key.clone(), read.clone(), found("born")).await;
+        assert_eq!(codes(&copy, AnyResourceType::Patient), ["born", "nick"]);
+        assert!(cache.get(&key).await.is_none());
+        assert_eq!(codes(&read, AnyResourceType::Patient), ["nick"]);
     }
 
     #[test]
