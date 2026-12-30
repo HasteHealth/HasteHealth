@@ -16,10 +16,9 @@ use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
-use haste_repository::config::RepoConfig;
+use haste_repository::config::{RepoConfig, pool_options};
 use haste_repository::{Repository, pg::PGConnection, tenant_key::TenantKeyProvider};
 use sqlx::{Pool, Postgres};
-use sqlx_postgres::PgPoolOptions;
 use std::{env::VarError, sync::Arc};
 use tokio::sync::OnceCell;
 use tracing::info;
@@ -32,8 +31,7 @@ pub async fn get_pool(config: &ServerConfig) -> &'static Pool<Postgres> {
             POOL.get_or_init(async || {
                 info!("Connecting to postgres database");
 
-                PgPoolOptions::new()
-                    .max_connections(pg_config.max_connections)
+                pool_options(pg_config.max_connections)
                     .connect(&pg_config.database_url)
                     .await
                     .expect("Failed to create database connection pool")
