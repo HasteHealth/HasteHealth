@@ -288,19 +288,21 @@ where
 
 impl<B: Backend> RequestPolicy<B> {
     /// `Err` (forbidden) when `parameters`, which a search of `resource_type`
-    /// for the caller runs with, read a type the policies do not let the
-    /// caller search in full ([`check_read`](Self::check_read)): one a chained
-    /// parameter is followed into, or `List` for `_list`.
+    /// for the caller runs with, read a type the policies let the caller
+    /// search not at all: one a chained parameter is followed into, or `List`
+    /// for `_list`. Otherwise the rows of each such type the search may read,
+    /// for those the policies narrow ([`check_read`](Self::check_read)): the
+    /// search is run with them ([`ServerCTX::read_through`]).
     ///
     /// What such a search returns tells which rows of that type match, so it
-    /// is held to what a search of that type would be.
+    /// reads only the rows a search of that type would return.
     pub(crate) async fn check_read_through(
         &self,
         state: &ClientState<B>,
         ctx: &ServerCTX<B>,
         resource_type: Option<&AnyResourceType>,
         parameters: &ParsedParameters,
-    ) -> Result<(), OperationOutcomeError> {
+    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
         // Nearly every search reads only the rows it returns.
         let reads_another_type = parameters.parameters().iter().any(|parameter| {
             matches!(
@@ -310,7 +312,7 @@ impl<B: Backend> RequestPolicy<B> {
             )
         });
         if !reads_another_type {
-            return Ok(());
+            return Ok(Arc::default());
         }
 
         // All resource types read from search parameters etc...
@@ -332,28 +334,34 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
     RequestPolicy<Client>
 {
     /// `Err` (forbidden) unless the policies let the caller search each of
-    /// `types` in full: they permit a search of the type by no parameter, and
-    /// no constraint rule narrows the rows of it the caller may see.
-    async fn check_read(&self, types: &[AnyResourceType]) -> Result<(), OperationOutcomeError> {
+    /// `types` by no parameter. When they do, the rows of each type such a
+    /// search returns, for those a constraint rule narrows: a type not listed
+    /// is not narrowed.
+    ///
+    /// The rows are those of a search of the type itself, decided by the
+    /// policies that grant it, not those the request in hand was granted
+    /// with: another policy may grant that one.
+    async fn check_read(
+        &self,
+        types: &[AnyResourceType],
+    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
+        let mut narrowed = Vec::new();
         for resource_type in types {
             let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
                 resource_type: *resource_type,
                 parameters: ParsedParameters::new(Vec::new()),
             }));
-            let in_full = self
-                .check_rows(&search)
-                .await
-                .is_ok_and(|rows| Rows::of(&rows, resource_type).is_none());
-            if !in_full {
-                return Err(forbidden(format!(
+            let rows = self.check_rows(&search).await.map_err(|_| {
+                forbidden(format!(
                     "The search reads {resource_type} resources through a chained parameter or \
-                     _list, and the caller's access policies do not grant a search of every \
+                     _list, and the caller's access policies do not grant a search of \
                      {resource_type}.",
                     resource_type = resource_type.as_ref()
-                )));
-            }
+                ))
+            })?;
+            narrowed.extend(Rows::of(&rows, resource_type).cloned());
         }
-        Ok(())
+        Ok(narrowed.into())
     }
 
     /// `Err` (forbidden) unless the caller's policies permit `request`.
@@ -474,10 +482,10 @@ impl<B: Backend> Middleware<B> for AccessControl {
 
                 // A compartment search is made of searches, each checked as
                 // it comes through here.
-                if !matches!(request, FHIRRequest::Compartment(_))
+                let ctx = if !matches!(request, FHIRRequest::Compartment(_))
                     && let Some(parameters) = search_parameters(&request)
                 {
-                    policy
+                    let read_through = policy
                         .check_read_through(
                             state,
                             &ctx,
@@ -485,7 +493,14 @@ impl<B: Backend> Middleware<B> for AccessControl {
                             parameters,
                         )
                         .await?;
-                }
+                    if read_through.is_empty() {
+                        ctx
+                    } else {
+                        Arc::new(ctx.with_read_through(read_through))
+                    }
+                } else {
+                    ctx
+                };
 
                 // A version read names a version, and the check above read the
                 // current one as `%target`: the version it returns is checked too.
@@ -2104,10 +2119,21 @@ mod tests {
     }
 
     /// A search that reads another type, through a chained parameter or
-    /// `_list`, needs what a search of every resource of that type needs.
+    /// `_list`, needs a search of that type to be granted, and reads the rows
+    /// of it such a search would return.
     #[tokio::test]
-    async fn a_search_reads_through_only_a_type_the_policies_grant_in_full() {
-        use AnyResourceType::{List, Observation, Patient};
+    async fn a_search_reads_through_the_rows_a_search_of_the_type_returns() {
+        use AnyResourceType::{DiagnosticReport, List, Observation, Patient};
+
+        /// The types `rows` narrow, with how many permit and deny branches.
+        fn narrowed(rows: &[Rows]) -> Vec<(AnyResourceType, Option<usize>, usize)> {
+            rows.iter()
+                .map(|rows| {
+                    let permit = rows.permit.as_ref().map(|permit| permit.0.len());
+                    (rows.resource_type, permit, rows.deny.0.len())
+                })
+                .collect()
+        }
 
         let observations_only = request_policy(v2_only(rule_engine(
             "observations",
@@ -2116,8 +2142,9 @@ mod tests {
                 "%request.resource_type = 'Observation'",
             )],
         )));
-        assert!(observations_only.check_read(&[]).await.is_ok());
-        assert!(observations_only.check_read(&[Observation]).await.is_ok());
+        assert!(observations_only.check_read(&[]).await.unwrap().is_empty());
+        let in_full = observations_only.check_read(&[Observation]).await.unwrap();
+        assert!(in_full.is_empty());
         for types in [&[Patient][..], &[List], &[Observation, Patient]] {
             let refused = observations_only.check_read(types).await.unwrap_err();
             assert_eq!(refused.outcome().issue[0].code, IssueType::forbidden());
@@ -2129,20 +2156,54 @@ mod tests {
         }
 
         let everything = request_policy(v2_only(full_access()));
-        assert!(everything.check_read(&[Patient, List]).await.is_ok());
+        let in_full = everything.check_read(&[Patient, List]).await.unwrap();
+        assert!(in_full.is_empty());
 
-        // Granted the search, but only some of the type's rows.
+        // Granted the search, but only some of the type's rows: those.
         let some_rows = request_policy(v3_only(vec![granting("rows", "patient=Patient/A")]));
-        assert!(some_rows.check_read(&[Patient]).await.is_ok());
-        assert!(some_rows.check_read(&[Observation]).await.is_err());
+        assert!(some_rows.check_read(&[Patient]).await.unwrap().is_empty());
+        let rows = some_rows.check_read(&[Patient, Observation]).await.unwrap();
+        assert_eq!(narrowed(&rows), [(Observation, Some(1), 0)]);
 
         // Another policy's deny constraint hides rows of the type.
         let hidden_rows = request_policy(v3_only(vec![
             v3_policy("searches", "permit", "%request.type = 'search'"),
             hides_b(),
         ]));
-        assert!(hidden_rows.check_read(&[Patient]).await.is_ok());
-        assert!(hidden_rows.check_read(&[Observation]).await.is_err());
+        assert!(hidden_rows.check_read(&[Patient]).await.unwrap().is_empty());
+        let rows = hidden_rows.check_read(&[Observation]).await.unwrap();
+        assert_eq!(narrowed(&rows), [(Observation, None, 1)]);
+
+        // The rows are those of a search of the type itself. One policy
+        // grants a search of DiagnosticReport and constrains nothing; another
+        // grants a search of Observation, of patient A's alone. The first
+        // search is not narrowed, and what it reads of Observation is.
+        let mut patient_a = v3_policy(
+            "observations-of-a",
+            "permit",
+            "%request.resource_type = 'Observation'",
+        );
+        patient_a
+            .rule
+            .as_mut()
+            .unwrap()
+            .push(observation_constraint("permit", "patient=Patient/A"));
+        let two_policies = request_policy(v3_only(vec![
+            v3_policy(
+                "reports",
+                "permit",
+                "%request.resource_type = 'DiagnosticReport'",
+            ),
+            patient_a,
+        ]));
+        let reports = SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: DiagnosticReport,
+            parameters: ParsedParameters::try_from("result.code=a").unwrap(),
+        });
+        let granted_with = two_policies.check_search(&reports).await.unwrap();
+        assert!(Rows::of(&granted_with, &Observation).is_none());
+        let rows = two_policies.check_read(&[Observation]).await.unwrap();
+        assert_eq!(narrowed(&rows), [(Observation, Some(1), 0)]);
     }
 
     /// A write is held to the rows of the types its policies constrain, as a

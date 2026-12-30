@@ -142,7 +142,7 @@ A policy grants a request when at least one of its rules permits it and none den
 
 A search parameter can match by what another resource holds: a chained parameter (`Observation?subject:Patient.family=Smith`) by the resources a match references, and `_list` by the entries of a `List`. Such a search is held to the policies for each type it reads that way, as a search of that type is. `subject:Patient.organization.name` reads `Patient` and `Organization`; `_list` reads `List`.
 
-The search is refused (`forbidden`) unless the policies let the caller search every resource of each of those types. That covers a type the policies don't grant searching, and a type they grant only some resources of. The same holds for the search of a conditional update or delete, and of a conditional reference in a transaction.
+The search is refused (`forbidden`) when the policies don't grant searching one of those types. Where they grant only some resources of a type, the search reads only those: a chained parameter follows a reference only to a resource the caller could find by searching its type, and `_list` reads only a `List` the caller could find. A resource outside them matches nothing, as if it weren't there. The same holds for the search of a conditional update or delete, and of a conditional reference in a transaction.
 
 ## Best Practices
 

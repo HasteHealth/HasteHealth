@@ -539,7 +539,7 @@ async fn conditional_reference_match<B: Backend>(
     // Held to the member's policies as their own search is, rows and the
     // types its parameters read through included, so a reference cannot
     // resolve to a resource they could not find.
-    let rows = match policy {
+    let (rows, read_through) = match policy {
         Some(policy) => {
             let rows = policy.check_search(&search).await?;
             let (resource_type, parameters) = match &search {
@@ -548,13 +548,13 @@ async fn conditional_reference_match<B: Backend>(
             };
             // The engine resolves a chain here before the search does, so one
             // it cannot build is refused as the search's would be.
-            policy
+            let read_through = policy
                 .check_read_through(state, ctx, resource_type, parameters)
                 .await
                 .map_err(|error| invalid_search(&search_uri, error))?;
-            rows
+            (rows, read_through)
         }
-        None => Arc::default(),
+        None => Default::default(),
     };
 
     let found = state
@@ -569,6 +569,7 @@ async fn conditional_reference_match<B: Backend>(
                 count_limit: Some(2),
                 filters,
                 rows,
+                read_through,
             }),
         )
         .await

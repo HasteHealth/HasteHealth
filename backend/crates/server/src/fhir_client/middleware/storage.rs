@@ -311,7 +311,8 @@ fn new_resource_id(id: &str) -> Result<(), OperationOutcomeError> {
 /// compartment gets the filter that keeps every search there; one whose
 /// scopes on the type are all granular gets the filter that keeps it to the
 /// resources they reach; one whose access policies constrain the type, the
-/// rows they let it see.
+/// rows they let it see, and of each type its parameters read through, the
+/// rows they let a search of that type see.
 pub(crate) fn search_options<B: Backend>(
     ctx: &ServerCTX<B>,
     request: &SearchRequest,
@@ -335,6 +336,7 @@ pub(crate) fn search_options<B: Backend>(
         count_limit,
         filters: compartment.into_iter().chain(granular).collect(),
         rows: ctx.rows.clone(),
+        read_through: ctx.read_through.clone(),
     })
 }
 

@@ -138,6 +138,12 @@ pub struct SearchOptions {
     /// a search across types every entry. Applied in the query, so totals and
     /// paging count only these rows.
     pub rows: Arc<[Rows]>,
+    /// For each type listed, the rows of it the search's own parameters may
+    /// read and not return: those a chained parameter is followed into, and
+    /// the `List`s `_list` names. A type not listed is not narrowed. They are
+    /// the rows a search of that type would return for the caller, so a row
+    /// outside them matches nothing, as if it were not there.
+    pub read_through: Arc<[Rows]>,
 }
 
 #[derive(Clone, Debug)]
@@ -238,10 +244,14 @@ pub trait SearchEngine: Send + Sync {
     /// besides the rows it returns: the type each link of a chained parameter
     /// is followed into, and `List` for `_list`. Nothing is run. The server
     /// asks before it searches for a caller who may not search every type,
-    /// since what a search returns says something of the rows it read.
+    /// since what a search returns says something of the rows it read: it
+    /// refuses the search when the caller may search one of them not at all,
+    /// and otherwise searches with the rows of each the caller may see
+    /// ([`SearchOptions::read_through`]).
     ///
-    /// A backend that reads no other type's rows keeps this default, which
-    /// refuses the parameters that would have it read some.
+    /// A backend that names a type here reads only those rows of it. One that
+    /// reads no other type's rows keeps this default, which refuses the
+    /// parameters that would have it read some.
     ///
     /// # Errors
     ///

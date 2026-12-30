@@ -497,6 +497,7 @@ async fn find_referrers<B: Backend>(
             count_limit: Some(MAX_REVINCLUDE_PER_DIRECTIVE),
             filters: compartment.into_iter().chain(granular).collect(),
             rows: ctx.rows.clone(),
+            ..Default::default()
         };
 
         let result = match state
