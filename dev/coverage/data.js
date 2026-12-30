@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798609973024,
+  "lastUpdate": 1798611095060,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6563,6 +6563,36 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/HasteHealth/HasteHealth/commit/8d122d6368ac23e05ad53346d80965313303b990"
         },
         "date": 1798609971312,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.2,
+            "unit": "%",
+            "extra": "54599 of 92224 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "06c279ec1eb3d6541ed4c24c555e71f35332cfab",
+          "message": "Frontend: minimatch and hono to their patched releases (#1832)",
+          "timestamp": "2026-12-29T23:53:07-06:00",
+          "tree_id": "698eb733ff8380f7340cfda51000f9977f2f9c01",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/06c279ec1eb3d6541ed4c24c555e71f35332cfab"
+        },
+        "date": 1798611093269,
         "tool": "customBiggerIsBetter",
         "benches": [
           {
