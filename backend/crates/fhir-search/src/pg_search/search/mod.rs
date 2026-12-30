@@ -13,7 +13,7 @@ use crate::{
     AnyOf, MAX_COUNT, MAX_SORT_KEYS, ParameterLevel, ResolvedParameter, Rows, SearchEntry,
     SearchOptions, SearchParameterResolve, SearchReturn,
     pg_search::{
-        keys,
+        PARALLEL_WORKERS, keys,
         schema::{
             ParamColumns, ResourceTypeSchema, SchemaRegistry, is_indexed, resource_table_name,
             shared_table_for, shared_table_name,
@@ -1029,8 +1029,14 @@ async fn estimate_rows(
     })
 }
 
+/// The workers a count's scan may start: Postgres' own default. A count reads
+/// every match up to its limit, so workers pay back there as they do not on a
+/// page.
+const COUNT_PARALLEL_WORKERS: &str = "2";
+
 /// Counts matches up to one past `limit.max_rows`; the `LIMIT` stops the scan
-/// there. The transaction only scopes the timeout and rolls back on drop.
+/// there. The transaction only scopes the timeout and the workers, and rolls
+/// back on drop.
 async fn count_rows(
     pool: &Pool<Postgres>,
     query: &FinalQuery,
@@ -1042,8 +1048,10 @@ async fn count_rows(
     };
 
     let mut tx = pool.begin().await.map_err(count_failed)?;
-    let timeout = format!("SET LOCAL statement_timeout = {}", limit.timeout_ms);
-    sqlx::query(AssertSqlSafe(timeout))
+    sqlx::query("SELECT set_config('statement_timeout', $1, true), set_config($2, $3, true)")
+        .bind(limit.timeout_ms.to_string())
+        .bind(PARALLEL_WORKERS)
+        .bind(COUNT_PARALLEL_WORKERS)
         .execute(&mut *tx)
         .await
         .map_err(count_failed)?;

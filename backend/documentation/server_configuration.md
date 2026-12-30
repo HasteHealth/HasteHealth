@@ -82,6 +82,14 @@ connection pooler that rejects the `options` startup parameter (PgBouncer, unles
 `ignore_startup_parameters` lists it) needs the mode set on the server instead:
 `ALTER ROLE <search role> SET plan_cache_mode = force_custom_plan`.
 
+The same connections run with `jit = off` and
+`max_parallel_workers_per_gather = 0`: a page of results is read faster than
+Postgres compiles a statement or starts a worker. Each is chosen in the URL's
+`options`, or set on the role, the same way. A count (a search with `_total`)
+reads every match up to its limit, so it runs with 2 workers whatever the
+connection's setting is; `max_parallel_workers = 0` on the role keeps it from
+starting any.
+
 `admin migrate search` (also part of `admin migrate all`) runs the sqlx migrations
 in `backend/crates/migrations/sql/search` that have not run yet, recorded in
 the `_sqlx_search_migrations` table, and then fails if the database still lacks a
