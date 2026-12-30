@@ -206,7 +206,8 @@ pub async fn send_password_reset_email<
             meta: None,
         },
     )
-    .await?;
+    .await?
+    .issued()?;
 
     let api_url_string = &state.config.api_uri;
 
@@ -222,7 +223,7 @@ pub async fn send_password_reset_email<
             .unwrap_or_default(),
     );
 
-    api_url.set_query(Some(format!("code={}", password_reset_code.code).as_str()));
+    api_url.set_query(Some(format!("code={password_reset_code}").as_str()));
 
     let reset_button = crate::ui::email::base::base(
         &Uri::try_from(api_url.as_str()).map_err(ServerError::from)?,

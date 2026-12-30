@@ -237,15 +237,16 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                             meta: Some(sqlx::types::Json(launch_context)),
                         },
                     )
-                    .await?;
+                    .await?
+                    .issued()?;
 
                     url.query_pairs_mut()
                         .append_pair("iss", iss.as_str())
-                        .append_pair("launch", &launch.code);
+                        .append_pair("launch", &launch);
 
                     Ok(HasteHealthSmartLaunch::Output {
                         launch: FHIRString {
-                            value: Some(launch.code),
+                            value: Some(launch),
                             ..Default::default()
                         },
                         iss: FHIRUri {

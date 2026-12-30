@@ -10,10 +10,8 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{
-    admin::ProjectModelAdmin,
-    types::authorization_code::{
-        AuthorizationCode, AuthorizationCodeKind, AuthorizationCodeSearchClaims,
-    },
+    code_redemption::CodeRedemptionProvider,
+    types::authorization_code::{AuthorizationCodeKind, AuthorizationCodeSearchClaims},
 };
 
 pub fn delete_refresh_token_op<B: Backend>() -> OperationExecutor<
@@ -44,35 +42,29 @@ pub fn delete_refresh_token_op<B: Backend>() -> OperationExecutor<
                         )
                     })?;
 
-                    let refresh_token = ProjectModelAdmin::search(
-                        context.state.repo.as_ref(),
-                        &tenant,
-                        &project,
-                        &AuthorizationCodeSearchClaims {
-                            client_id: Some(client_id.clone()),
-                            code: None,
-                            kind: Some(AuthorizationCodeKind::RefreshToken),
-                            user_id: Some(context.ctx.user.claims.sub.as_ref().to_string()),
-                            user_agent: Some(user_agent),
-                            is_expired: None,
-                        },
-                    )
-                    .await?;
+                    let removed = context
+                        .state
+                        .repo
+                        .remove_codes(
+                            &tenant,
+                            Some(&project),
+                            &AuthorizationCodeSearchClaims {
+                                client_id: Some(client_id.clone()),
+                                code: None,
+                                kind: Some(AuthorizationCodeKind::RefreshToken),
+                                user_id: Some(context.ctx.user.claims.sub.as_ref().to_string()),
+                                user_agent: Some(user_agent),
+                                is_expired: None,
+                            },
+                        )
+                        .await?;
 
-                    let refresh_token = refresh_token.first().ok_or_else(|| {
-                        OperationOutcomeError::fatal(
+                    if removed == 0 {
+                        return Err(OperationOutcomeError::fatal(
                             IssueType::not_found(),
                             "Refresh token not found".to_string(),
-                        )
-                    })?;
-
-                    ProjectModelAdmin::<_, AuthorizationCode, _, _, _>::delete(
-                        context.state.repo.as_ref(),
-                        &tenant,
-                        &project,
-                        &refresh_token.code,
-                    )
-                    .await?;
+                        ));
+                    }
 
                     Ok(HasteHealthDeleteRefreshToken::Output {
                         return_: context.outcome(vec![OperationOutcomeIssue {
