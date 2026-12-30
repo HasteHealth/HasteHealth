@@ -72,21 +72,6 @@ const agentUseCases = [
   "Data quality audits",
 ];
 
-/** A feature that links somewhere. The label defaults to "Read the docs". */
-type LinkedFeature = Feature & { href: string; label?: string };
-
-const performance = [
-  { prefix: "<", value: 10, unit: "ms", label: "Create and update latency" },
-  { prefix: ">", value: 25, unit: "k/s", label: "Writes per second" },
-  { prefix: "<", value: 50, unit: "ms", label: "Typical search response" },
-  {
-    prefix: "<",
-    value: 100,
-    unit: "MB",
-    label: "Memory footprint per instance",
-  },
-];
-
 const controls: Feature[] = [
   {
     icon: "users",
@@ -117,6 +102,21 @@ const controls: Feature[] = [
     icon: "history",
     title: "Immutable history",
     body: "Every write creates a new version. Resource history is immutable at the storage layer.",
+  },
+];
+
+/** A feature that links somewhere. The label defaults to "Read the docs". */
+type LinkedFeature = Feature & { href: string; label?: string };
+
+const performance = [
+  { prefix: "<", value: 10, unit: "ms", label: "Create and update latency" },
+  { prefix: ">", value: 25, unit: "k/s", label: "Writes per second" },
+  { prefix: "<", value: 50, unit: "ms", label: "Typical search response" },
+  {
+    prefix: "<",
+    value: 100,
+    unit: "MB",
+    label: "Memory footprint per instance",
   },
 ];
 
@@ -154,7 +154,7 @@ const ways: LinkedFeature[] = [
   {
     icon: "branch",
     title: "Built in the open",
-    body: "Development happens in the public repository, and each month's changes are written up in a feature update. The conformance tests are public too, known gaps included.",
+    body: "Development happens in the public repository, and each month's changes are written up in a feature update.",
     href: "/blog",
     label: "Read the latest updates",
   },
@@ -373,6 +373,9 @@ function AiNative() {
                   Browse the MCP tools
                 </Button>
               </div>
+              <p className="m-0 mt-4 text-sm text-slate-500">
+                Also works with OpenAI and any other MCP client.
+              </p>
             </div>
 
             <div className="flex items-center border-t border-slate-200 bg-slate-50 p-4 sm:p-6 lg:col-span-7 lg:border-l lg:border-t-0 lg:p-8">
@@ -392,6 +395,61 @@ function AiNative() {
                 </h3>
                 <p className="m-0 mt-1.5 text-[0.9375rem] leading-relaxed text-slate-600">
                   {feature.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </Container>
+    </section>
+  );
+}
+
+function Security() {
+  return (
+    <section className="py-4 md:py-5">
+      <Container>
+        <Panel className="relative isolate grid lg:grid-cols-12">
+          <Backdrop
+            pattern="rings"
+            className="bottom-0 left-0 hidden lg:block"
+          />
+          <div className="p-7 md:p-10 lg:col-span-5 lg:p-12">
+            <PanelHeader
+              eyebrow="Security and governance"
+              title="The controls a security review asks for, on by default"
+            >
+              Clinical data needs more than an API key. Haste Health ships its
+              own identity provider, policy engine and audit trail, and applies
+              them to people, services and autonomous agents alike.
+            </PanelHeader>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Button
+                to="/docs/core_concepts/identity_access_control"
+                size="sm"
+              >
+                Review the security model
+              </Button>
+              <Button
+                to="/docs/auth/authorization/access_control"
+                variant="secondary"
+                size="sm"
+              >
+                Explore access policies
+              </Button>
+            </div>
+          </div>
+
+          {/* Hairlines between the cells: a 1px gap over a slate background. */}
+          <div className="grid gap-px border-t border-slate-200 bg-slate-200 sm:grid-cols-2 lg:col-span-7 lg:border-l lg:border-t-0">
+            {controls.map((control) => (
+              <div key={control.title} className="bg-white p-6 md:p-7">
+                <IconTile name={control.icon} size="sm" />
+                <h3 className="m-0 mt-4 text-[1.0625rem] font-semibold tracking-tight text-ink-950">
+                  {control.title}
+                </h3>
+                <p className="m-0 mt-1.5 text-[0.9375rem] leading-relaxed text-slate-600">
+                  {control.body}
                 </p>
               </div>
             ))}
@@ -545,61 +603,6 @@ function Proof() {
   );
 }
 
-function Security() {
-  return (
-    <section className="py-4 md:py-5">
-      <Container>
-        <Panel className="relative isolate grid lg:grid-cols-12">
-          <Backdrop
-            pattern="rings"
-            className="bottom-0 left-0 hidden lg:block"
-          />
-          <div className="p-7 md:p-10 lg:col-span-5 lg:p-12">
-            <PanelHeader
-              eyebrow="Security and governance"
-              title="The controls a security review asks for, on by default"
-            >
-              Clinical data needs more than an API key. Haste Health ships its
-              own identity provider, policy engine and audit trail, and applies
-              them to people, services and autonomous agents alike.
-            </PanelHeader>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button
-                to="/docs/core_concepts/identity_access_control"
-                size="sm"
-              >
-                Review the security model
-              </Button>
-              <Button
-                to="/docs/auth/authorization/access_control"
-                variant="secondary"
-                size="sm"
-              >
-                Explore access policies
-              </Button>
-            </div>
-          </div>
-
-          {/* Hairlines between the cells: a 1px gap over a slate background. */}
-          <div className="grid gap-px border-t border-slate-200 bg-slate-200 sm:grid-cols-2 lg:col-span-7 lg:border-l lg:border-t-0">
-            {controls.map((control) => (
-              <div key={control.title} className="bg-white p-6 md:p-7">
-                <IconTile name={control.icon} size="sm" />
-                <h3 className="m-0 mt-4 text-[1.0625rem] font-semibold tracking-tight text-ink-950">
-                  {control.title}
-                </h3>
-                <p className="m-0 mt-1.5 text-[0.9375rem] leading-relaxed text-slate-600">
-                  {control.body}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </Container>
-    </section>
-  );
-}
-
 function OpenSource() {
   return (
     <section className="relative isolate pb-8 pt-16 md:pb-10 md:pt-24">
@@ -706,10 +709,13 @@ export default function Home(): ReactNode {
           <Hero copy={copy} />
           <Products firstRow={firstRow} />
         </div>
+        {/* Below the grid, in the order a buyer's questions come up: what
+            sets it apart, whether clinical data is safe behind it, how it
+            connects to what they run, whether it holds up, what it costs. */}
         <AiNative />
+        <Security />
         <HowItFits />
         <Proof />
-        <Security />
         <OpenSource />
         <FinalCta />
       </main>
