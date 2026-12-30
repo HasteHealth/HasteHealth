@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798592903580,
+  "lastUpdate": 1798607673537,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6450,6 +6450,36 @@ window.BENCHMARK_DATA = {
             "value": 59,
             "unit": "%",
             "extra": "54315 of 92035 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6b7b98c2936345b84648a2fcb21d27c9cbc83682",
+          "message": "Require ISS for external IDPs (#1828)",
+          "timestamp": "2026-12-29T22:58:15-06:00",
+          "tree_id": "336aef7cec378ca8deeb26516a41beda4bc548f6",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6b7b98c2936345b84648a2fcb21d27c9cbc83682"
+        },
+        "date": 1798607672497,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.1,
+            "unit": "%",
+            "extra": "54457 of 92163 lines"
           }
         ]
       }
