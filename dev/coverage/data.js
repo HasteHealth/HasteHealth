@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798609256283,
+  "lastUpdate": 1798609973024,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6540,6 +6540,36 @@ window.BENCHMARK_DATA = {
             "value": 59.2,
             "unit": "%",
             "extra": "54602 of 92224 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8d122d6368ac23e05ad53346d80965313303b990",
+          "message": "Remove redundant sections on home (#1831)",
+          "timestamp": "2026-12-29T23:35:17-06:00",
+          "tree_id": "da54e54b92228a8ad5a4466f20ab0c05aa94d26d",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/8d122d6368ac23e05ad53346d80965313303b990"
+        },
+        "date": 1798609971312,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.2,
+            "unit": "%",
+            "extra": "54599 of 92224 lines"
           }
         ]
       }
