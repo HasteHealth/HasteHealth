@@ -7,11 +7,11 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
-use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
-use sqlx::{
-    Pool, Postgres,
-    postgres::{PgConnectOptions, PgPoolOptions},
+use haste_repository::{
+    config::pool_options,
+    types::{FHIRMethod, SupportedFHIRVersions},
 };
+use sqlx::{Pool, Postgres, postgres::PgConnectOptions};
 
 use crate::search_parameter_cardinality;
 use crate::{
@@ -141,8 +141,7 @@ pub async fn create_pg_search_pool(
         )
     };
 
-    PgPoolOptions::new()
-        .max_connections(max_connections)
+    pool_options(max_connections)
         .connect_with(search_connect_options(database_url).map_err(pool_failed)?)
         .await
         .map_err(pool_failed)
