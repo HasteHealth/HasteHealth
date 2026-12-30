@@ -49,7 +49,8 @@ use middleware::{
     custom_models::{
         access_policy_v3::AccessPolicyV3Validation,
         client_application::ClientApplicationValidation,
-        deidentification_policy::DeidentificationPolicyValidation, membership::MembershipSync,
+        deidentification_policy::DeidentificationPolicyValidation,
+        identity_provider::IdentityProviderValidation, membership::MembershipSync,
         project::ProjectSync, user::UserSync,
     },
     element_filtering::ElementFiltering,
@@ -767,8 +768,10 @@ impl<
                     Box::new(CheckProject::new(ProjectId::System)),
                     Box::new(Transaction),
                     // A PATCH runs as an update, so it gets the Project update
-                    // checks and the users table stays in sync.
+                    // checks and the IdentityProvider endpoint check, and the
+                    // users table stays in sync.
                     Box::new(PatchAsUpdate),
+                    Box::new(IdentityProviderValidation),
                     Box::new(ProjectSync),
                     Box::new(UserSync),
                 ],
