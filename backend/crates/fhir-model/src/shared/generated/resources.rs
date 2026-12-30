@@ -3130,6 +3130,10 @@ pub struct IdentityProviderOidc {
     #[doc = "If included will verify id token based on this jwks keys."]
     pub jwks_uri: Option<Box<FHIRString>>,
     #[primitive]
+    #[doc = "The provider's issuer identifier, as its discovery document gives it. A sign-in needs it: an id"]
+    #[doc = "token signs a user in only when its iss claim is exactly this."]
+    pub issuer: Option<Box<FHIRString>>,
+    #[primitive]
     #[doc = "Scopes to send to the OIDC provider."]
     pub scopes: Option<Vec<FHIRString>>,
     #[doc = "Registered client for the OIDC provider."]

@@ -34,6 +34,7 @@ This guide provides step-by-step instructions on integrating Google Cloud Platfo
     - authorize_endpoint: `https://accounts.google.com/o/oauth2/auth`
     - token_endpoint: `https://oauth2.googleapis.com/token`
     - jwks_uri: `https://www.googleapis.com/oauth2/v3/certs`
+    - issuer: `https://accounts.google.com`
 3. **Create IdentityProvider Resource in Haste Health**
     - Open the system console for your tenant (`https://[tenant]--system.[haste-health-host]`).
     - Open the **Identity providers** tab.
@@ -45,6 +46,7 @@ This guide provides step-by-step instructions on integrating Google Cloud Platfo
       - **Authorization_endpoint**: The OAuth 2.0 authorization endpoint copied from step 2.
       - **Token_endpoint**: The OAuth 2.0 token endpoint copied from step 2.
       - **Jwks_uri**: The Json web key set Url copied from step 2.
+      - **Issuer**: The issuer copied from step 2. Sign-ins need it: an id token is accepted only when its `iss` claim is exactly this.
       - **Scopes**: Specify the scopes required for your application (e.g., `openid profile email`; note that OpenID is required to verify the user).
       - **Client ID**: The Application (client) ID copied from GCP.
       - **Client Secret**: Copied from GCP in step 2.
