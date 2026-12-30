@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798653780879,
+  "lastUpdate": 1798654445720,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6630,6 +6630,36 @@ window.BENCHMARK_DATA = {
             "value": 59.2,
             "unit": "%",
             "extra": "54606 of 92236 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "58fec7764fe51ce161db82a0b8da5befbd604cce",
+          "message": "A transaction that registers with the sequence guard has a minute (#1837)",
+          "timestamp": "2026-12-30T11:57:15-06:00",
+          "tree_id": "5d605e6ecff8e050f51989c937e098317682a0f9",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/58fec7764fe51ce161db82a0b8da5befbd604cce"
+        },
+        "date": 1798654444551,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.2,
+            "unit": "%",
+            "extra": "54596 of 92234 lines"
           }
         ]
       }
