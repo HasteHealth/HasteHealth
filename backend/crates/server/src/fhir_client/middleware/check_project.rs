@@ -56,7 +56,8 @@ impl<B: Backend> Middleware<B> for CheckProject {
 ///
 /// A search moved from another project returns its matches alone: its
 /// `_include` and `_revinclude` would be resolved in `project_id` as well,
-/// where they reach types other than `resource_types`.
+/// where they reach types other than `resource_types`. For the same reason
+/// it takes no chained parameter and no `_list`.
 pub struct MoveReadsToProject {
     project_id: ProjectId,
     fhir_version: SupportedFHIRVersions,
@@ -108,9 +109,10 @@ fn without_includes(request: FHIRRequest) -> FHIRRequest {
 }
 
 /// The parameter of `request`, a search, that reads another resource than
-/// the one searched: a chain. A search moved to another project takes none:
-/// the other resource would be that project's too, of a type the caller's
-/// own project may not read there.
+/// the one searched: a chain, which reads what a match references, or
+/// `_list`, which reads a List. A search moved to another project takes
+/// none: the other resource would be that project's too, of a type the
+/// caller's own project may not read there.
 fn reads_another_resource(request: &FHIRRequest) -> Option<&str> {
     let FHIRRequest::Search(SearchRequest::Type(search)) = request else {
         return None;
@@ -123,7 +125,7 @@ fn reads_another_resource(request: &FHIRRequest) -> Option<&str> {
         .map(|parameter| match parameter {
             ParsedParameter::Result(parameter) | ParsedParameter::Resource(parameter) => parameter,
         })
-        .find(|parameter| !parameter.chains.is_empty())
+        .find(|parameter| parameter.is_chained() || parameter.name == "_list")
         .map(|parameter| parameter.name.as_str())
 }
 
@@ -235,6 +237,11 @@ mod tests {
         assert_eq!(
             found("_haste-health-author:ClientApplication.name=cli"),
             Some("_haste-health-author".to_owned())
+        );
+        assert_eq!(found("_list=staff"), Some("_list".to_owned()));
+        assert_eq!(
+            found("email=a@example.org&_list=staff,admins"),
+            Some("_list".to_owned())
         );
         assert_eq!(reads_another_resource(&read(AnyResourceType::User)), None);
     }
