@@ -32,7 +32,7 @@ mod version_agnostic_resource;
 pub mod views;
 
 pub use bundle::{Bundle, BundleEntry, BundleEntryResponse, BundleLink, BundleSignature};
-pub use json::Json;
+pub use json::{Json, json_text};
 pub use parameters::{ParameterValue, Parameters, ParametersParameter};
 pub use release::{PerRelease, Resource};
 pub use shared::generated::FHIRRelease;

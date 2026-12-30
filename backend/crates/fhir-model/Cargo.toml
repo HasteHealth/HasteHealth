@@ -61,3 +61,7 @@ harness = false
 [[bench]]
 name = "release_bench"
 harness = false
+
+[[bench]]
+name = "row_decode_bench"
+harness = false
