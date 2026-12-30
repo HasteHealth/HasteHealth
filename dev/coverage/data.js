@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798672886626,
+  "lastUpdate": 1798674527084,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6810,6 +6810,36 @@ window.BENCHMARK_DATA = {
             "value": 59.3,
             "unit": "%",
             "extra": "54951 of 92649 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b00e7bc1358c805bdf44a1ecf749a9c85066428c",
+          "message": "Search pages start no parallel workers; a count keeps them (#1843)",
+          "timestamp": "2026-12-30T17:31:37-06:00",
+          "tree_id": "76b183082ee461f2898d7880602f5539e836e226",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/b00e7bc1358c805bdf44a1ecf749a9c85066428c"
+        },
+        "date": 1798674525193,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.3,
+            "unit": "%",
+            "extra": "54955 of 92659 lines"
           }
         ]
       }
