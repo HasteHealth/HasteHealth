@@ -13,7 +13,7 @@ use crate::{
     AnyOf, MAX_COUNT, MAX_SORT_KEYS, ParameterLevel, ResolvedParameter, Rows, SearchEntry,
     SearchOptions, SearchParameterResolve, SearchReturn,
     pg_search::{
-        keys,
+        PARALLEL_WORKERS, keys,
         schema::{
             ParamColumns, ResourceTypeSchema, SchemaRegistry, is_indexed, resource_table_name,
             shared_table_for, shared_table_name,
@@ -310,6 +310,50 @@ pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
         indexed_only: true,
     };
     any_of_clause(&scope, filter).await
+}
+
+/// The resource types a search of `resource_type` by `parameters` reads
+/// besides the rows it returns ([`SearchEngine::read_through`]): the type
+/// each link of a chained parameter is followed into, and `List` for `_list`.
+/// Resolved as a search resolves them and not run; a type is listed once.
+///
+/// [`SearchEngine::read_through`]: crate::SearchEngine::read_through
+pub(super) async fn read_through<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    registry: &SchemaRegistry,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: Option<&AnyResourceType>,
+    parameters: &ParsedParameters,
+) -> Result<Vec<AnyResourceType>, OperationOutcomeError> {
+    let scope = SearchScope {
+        parameter_resolver,
+        registry,
+        schema: resource_type
+            .and_then(|resource_type| registry.schemas.get(resource_type.as_ref())),
+        tenant,
+        project,
+        resource_type,
+        release: registry.release,
+        indexed_only: false,
+    };
+
+    let mut read: Vec<AnyResourceType> = Vec::new();
+    for parameter in parameters.parameters() {
+        let ParsedParameter::Resource(parameter) = parameter else {
+            continue;
+        };
+        if parameter.is_chained() {
+            for target_type in chained::chain_types(&scope, parameter).await? {
+                if !read.contains(&target_type) {
+                    read.push(target_type);
+                }
+            }
+        } else if parameter.name == "_list" && !read.contains(&AnyResourceType::List) {
+            read.push(AnyResourceType::List);
+        }
+    }
+    Ok(read)
 }
 
 async fn resource_clause<ParameterResolver: SearchParameterResolve>(
@@ -985,8 +1029,14 @@ async fn estimate_rows(
     })
 }
 
+/// The workers a count's scan may start: Postgres' own default. A count reads
+/// every match up to its limit, so workers pay back there as they do not on a
+/// page.
+const COUNT_PARALLEL_WORKERS: &str = "2";
+
 /// Counts matches up to one past `limit.max_rows`; the `LIMIT` stops the scan
-/// there. The transaction only scopes the timeout and rolls back on drop.
+/// there. The transaction only scopes the timeout and the workers, and rolls
+/// back on drop.
 async fn count_rows(
     pool: &Pool<Postgres>,
     query: &FinalQuery,
@@ -998,8 +1048,10 @@ async fn count_rows(
     };
 
     let mut tx = pool.begin().await.map_err(count_failed)?;
-    let timeout = format!("SET LOCAL statement_timeout = {}", limit.timeout_ms);
-    sqlx::query(AssertSqlSafe(timeout))
+    sqlx::query("SELECT set_config('statement_timeout', $1, true), set_config($2, $3, true)")
+        .bind(limit.timeout_ms.to_string())
+        .bind(PARALLEL_WORKERS)
+        .bind(COUNT_PARALLEL_WORKERS)
         .execute(&mut *tx)
         .await
         .map_err(count_failed)?;
@@ -1307,6 +1359,72 @@ mod tests {
              AND (rt.\"subject_id\" = c0.resource_id AND rt.\"subject_type\" = 'Patient') \
              AND ((c0.\"resource_id\" = $1)))"
         );
+    }
+
+    /// The types a search of `resource_type` by `query` reads besides the
+    /// rows it returns.
+    async fn read(
+        resource_type: AnyResourceType,
+        query: &str,
+    ) -> Result<Vec<AnyResourceType>, OperationOutcomeError> {
+        read_through(
+            crate::memory::system_parameters(FHIRRelease::R4),
+            crate::pg_search::schema_registry(FHIRRelease::R4),
+            &TenantId::System,
+            &ProjectId::System,
+            Some(&resource_type),
+            &ParsedParameters::try_from(query)
+                .ok()
+                .expect("a query parses"),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_search_reads_the_types_its_chains_follow_and_list() {
+        use AnyResourceType::{List, Observation, Organization, Patient};
+
+        assert_eq!(
+            read(Observation, "code=a&status:not=final&_count=5&_sort=-date")
+                .await
+                .unwrap(),
+            []
+        );
+        assert_eq!(
+            read(Observation, "subject:Patient.family:exact=a")
+                .await
+                .unwrap(),
+            [Patient]
+        );
+        // Every link's type, outermost first, each once.
+        assert_eq!(
+            read(
+                Observation,
+                "subject:Patient.organization.name=a&patient:Patient.family=b&_list=l-1&_list=l-2"
+            )
+            .await
+            .unwrap(),
+            [Patient, Organization, List]
+        );
+    }
+
+    /// A chain a search would refuse is refused before anything is read.
+    #[tokio::test]
+    async fn a_chain_that_does_not_resolve_reads_nothing() {
+        for query in [
+            // Several targets, none named.
+            "subject.family=a",
+            // Not a reference.
+            "code.family=a",
+            // Not a parameter of the type followed into.
+            "subject:Patient.no-such-parameter=a",
+            "subject:Patient.organization.partof.partof.name=a",
+        ] {
+            assert!(
+                read(AnyResourceType::Observation, query).await.is_err(),
+                "{query}"
+            );
+        }
     }
 
     #[tokio::test]

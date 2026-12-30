@@ -9,6 +9,9 @@
 //   setup/         TestScripts run as the admin: the data, the principal's
 //                  access policies, the client and any user
 //   tests/         TestScripts run as the principal
+//   tests-postgres-only/  more of them, run only when the server searches
+//                  with Postgres: what the Elasticsearch backend does not
+//                  support, such as a chained search parameter
 //
 // Run the phases in order against a running server (test_e2e_access_control.yml):
 //   node .github/scripts/access_control.mjs setup
@@ -28,6 +31,7 @@
 //      HASTE_API_URI (http://localhost:3000),
 //      SCENARIOS (testscripts/access-control, relative to backend/). Its last
 //      path segment names the CLI profiles and the reports directory.
+//      HASTE_SEARCH.backend (postgres), the server's own setting.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
@@ -40,6 +44,7 @@ const {
   PROJECT = "system",
   HASTE_API_URI = "http://localhost:3000",
   SCENARIOS = "testscripts/access-control",
+  "HASTE_SEARCH.backend": SEARCH_BACKEND = "postgres",
 } = process.env;
 
 const backendDir = join(import.meta.dirname, "../../backend");
@@ -70,6 +75,12 @@ const phases = {
   test(scenario) {
     cli(`profile use ${scenario.profile}`);
     runTestScripts(join(scenario.dir, "tests"), `${scenario.name}.json`);
+    if (SEARCH_BACKEND === "postgres") {
+      runTestScripts(
+        join(scenario.dir, "tests-postgres-only"),
+        `${scenario.name}-postgres-only.json`,
+      );
+    }
   },
 };
 
