@@ -56,11 +56,6 @@ function agentFeatures(mcpTools: number): Feature[] {
       body: "Each agent is its own OAuth client with SMART scopes and access policies. Give one read-only access to three resource types, not the keys to the dataset.",
     },
     {
-      icon: "shieldCheck",
-      title: "The same guardrails as people",
-      body: "Tool calls pass through the same scope checks, policy engine and audit trail as a REST request. There is no side door for AI.",
-    },
-    {
       icon: "alert",
       title: "Errors an agent can fix",
       body: "Errors carry the FHIR OperationOutcome behind them wherever there is one, so an agent can see what was wrong, correct its request and try again.",
@@ -388,7 +383,7 @@ function AiNative() {
           </div>
 
           {/* Hairlines between the cells: a 1px gap over a slate background. */}
-          <div className="grid gap-px border-t border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-px border-t border-slate-200 bg-slate-200 md:grid-cols-3">
             {agentFeatures(mcpTools).map((feature) => (
               <div key={feature.title} className="bg-white p-6 md:p-7">
                 <IconTile name={feature.icon} size="sm" />
