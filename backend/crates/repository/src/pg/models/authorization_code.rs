@@ -18,7 +18,7 @@ use std::fmt::Write;
 /// What is stored of `code`: its SHA-256 in lowercase hex, which is how the
 /// migration that hashed the codes already stored wrote theirs. A code is 45
 /// random characters, so its hash needs no salt.
-fn stored(code: &str) -> String {
+fn hash_code(code: &str) -> String {
     Sha256::digest(code)
         .iter()
         .fold(String::with_capacity(64), |mut hex, byte| {
@@ -69,7 +69,7 @@ where
     .bind(project)
     .bind(authorization_code.client_id)
     .bind(authorization_code.kind)
-    .bind(stored(&code))
+    .bind(hash_code(&code))
     .bind(expires_in)
     .bind(authorization_code.user_id)
     .bind(authorization_code.pkce_code_challenge)
@@ -118,7 +118,7 @@ where
     query_builder.push("tenant = ").push_bind(tenant.as_ref());
     query_builder
         .push(" AND code_hash = ")
-        .push_bind(stored(code));
+        .push_bind(hash_code(code));
 
     if let Some(project) = project {
         query_builder
@@ -157,7 +157,7 @@ where
     query_builder.push(" tenant = ").push_bind(tenant.as_ref());
     query_builder
         .push(" AND code_hash = ")
-        .push_bind(stored(code));
+        .push_bind(hash_code(code));
 
     if let Some(project) = project {
         query_builder
@@ -198,7 +198,7 @@ fn push_claims(
     if let Some(code) = &clauses.code {
         query_builder
             .push(" AND code_hash = ")
-            .push_bind(stored(code));
+            .push_bind(hash_code(code));
     }
 
     if let Some(user_id) = &clauses.user_id {
