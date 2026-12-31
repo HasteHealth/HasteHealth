@@ -23,7 +23,7 @@ const sources: Endpoint[] = [
   { label: "MEDITECH", via: "FHIR, HL7v2", href: EHR },
   { label: "athenahealth", via: "FHIR R4", href: EHR },
   { label: "HL7v2 feeds", via: "MLLP", href: "/docs/guides/hl7v2" },
-  { label: "Any FHIR API", via: "REST", href: FHIR_API },
+  { label: "FHIR API", via: "REST", href: FHIR_API },
 ];
 
 const consumers: Endpoint[] = [
