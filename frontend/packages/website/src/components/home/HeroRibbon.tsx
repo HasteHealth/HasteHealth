@@ -17,19 +17,25 @@ import {
 
 /*
  * The ribbon behind the homepage hero (see ribbon.tsx). It comes down from
- * under the navbar beside the hero's copy and out to the right, and runs on
- * behind what follows the hero as far as the bottom of an element it is
- * given, where it is cut off. It is drawn only where there is room beside the
- * copy, so not on a narrow screen.
+ * under the navbar and runs on behind what follows the hero as far as the
+ * bottom of an element it is given, where it is cut off. Where there is room
+ * beside the hero's copy it keeps to that room and goes out to the right.
+ * Where there is none, on a phone or a tablet, it runs down the right two
+ * fifths of the page behind the copy, with fewer strands so that the copy
+ * still reads, and on down the page's edge beside what follows the hero.
  */
 
 /**
  * The room beside the copy the ribbon was drawn for. In more or less it
- * scales, and in less than `MIN_ROOM` it is left out.
+ * scales, and in less than `MIN_ROOM` it runs behind the copy.
  */
 const ROOM = 680;
 const MIN_ROOM = 380;
 const GAP = 16;
+/** The share of the page's width the ribbon has where it runs behind the copy. */
+const SHARE = 0.4;
+/** The most strands to a pixel of that width: more of them hide the copy. */
+const DENSITY = 0.4;
 /** How far a strand may lie from the ribbon's middle, at its start and end. */
 const THIN = 8;
 const THICKNESS = 20;
@@ -68,6 +74,10 @@ function heroShape(
   let left = 0;
   let room = 0;
   let height = 0;
+  /** There is no room beside the copy: the ribbon runs behind it. */
+  let narrow = false;
+  /** How far down the canvas `until` starts. */
+  let fold = 0;
 
   return {
     start: 84,
@@ -75,32 +85,49 @@ function heroShape(
 
     measure() {
       const width = canvas.clientWidth;
-      // Not displayed, on a narrow screen: there is nothing to size.
+      // Not laid out: there is nothing to size.
       if (!width) return undefined;
       height = bottomWithin(until, canvas.offsetParent);
       canvas.style.height = `${height}px`;
+      fold = height - until.offsetHeight;
       left =
         copy.getBoundingClientRect().right -
         canvas.getBoundingClientRect().left +
         GAP;
       room = width - left;
-      return room < MIN_ROOM ? undefined : { width, height };
+      narrow = room < MIN_ROOM;
+      if (!narrow) return { width, height };
+      room = SHARE * width;
+      left = width - room;
+      return { width, height, strands: DENSITY * room };
     },
 
-    // A cubic curve from under the navbar down and out past the right edge.
-    // It stops at the first point whose whole width is under the canvas.
+    // A cubic curve from under the navbar down and out past the right edge
+    // or, behind the copy, down to the page's edge beside `until`. It stops
+    // at the first point whose whole width is under the canvas.
     lay(line, time) {
       const scale = room / ROOM;
       const sway = (reach: number, speed: number, phase: number) =>
         reach * Math.sin(time * speed + phase);
-      curve[0] = left + 0.153 * room + sway(24 * scale, 0.13, 0);
-      curve[1] = -102;
-      curve[2] = left + 0.068 * room + sway(44 * scale, 0.1, 1);
-      curve[3] = 294;
-      curve[4] = left + 0.851 * room + sway(40 * scale, 0.08, 2);
-      curve[5] = 210 + sway(26, 0.11, 3);
-      curve[6] = left + 1.043 * room;
-      curve[7] = 1028;
+      if (narrow) {
+        curve[0] = left + 0.62 * room + sway(0.04 * room, 0.13, 0);
+        curve[1] = -0.1 * fold;
+        curve[2] = left + 0.1 * room + sway(0.08 * room, 0.1, 1);
+        curve[3] = 0.45 * fold;
+        curve[4] = left + 0.9 * room + sway(0.08 * room, 0.08, 2);
+        curve[5] = 0.7 * fold + sway(0.03 * fold, 0.11, 3);
+        curve[6] = left + 0.94 * room;
+        curve[7] = height;
+      } else {
+        curve[0] = left + 0.153 * room + sway(24 * scale, 0.13, 0);
+        curve[1] = -102;
+        curve[2] = left + 0.068 * room + sway(44 * scale, 0.1, 1);
+        curve[3] = 294;
+        curve[4] = left + 0.851 * room + sway(40 * scale, 0.08, 2);
+        curve[5] = 210 + sway(26, 0.11, 3);
+        curve[6] = left + 1.043 * room;
+        curve[7] = 1028;
+      }
 
       for (let j = 0; j <= SEGMENTS; j++) {
         const u = j * STEP;
@@ -110,10 +137,9 @@ function heroShape(
         layCubicPoint(line, at, curve, u);
         line[at + COS] = Math.cos(turn);
         line[at + SIN] = Math.sin(turn);
-        line[at + HALF] = Math.min(
-          0.402 * room,
-          (50 + 230 * u ** 0.85) * scale,
-        );
+        line[at + HALF] = narrow
+          ? (0.3 + 0.2 * Math.min(1, u) ** 0.85) * room
+          : Math.min(0.402 * room, (50 + 230 * u ** 0.85) * scale);
         line[at + DEPTH] = THIN + (THICKNESS - THIN) * u;
         line[at + WAVE] = u * 11 + time * 0.45;
         if (line[at + Y] - line[at + HALF] - THICKNESS > height) return j;
@@ -126,8 +152,8 @@ function heroShape(
 /**
  * The hero's ribbon, for the top of a `relative isolate` box that holds the
  * hero and what follows it: it is drawn behind them. `beside` is the hero's
- * copy, which the ribbon is drawn to the right of, and the ribbon is cut off
- * at the bottom of `until`.
+ * copy, which the ribbon is drawn to the right of where there is room, and
+ * the ribbon is cut off at the bottom of `until`.
  */
 export default function HeroRibbon({
   beside,
@@ -145,9 +171,6 @@ export default function HeroRibbon({
   );
 
   return (
-    <RibbonCanvas
-      shape={shape}
-      className="inset-x-0 top-0 hidden w-full lg:block"
-    />
+    <RibbonCanvas shape={shape} className="inset-x-0 top-0 w-full" />
   );
 }

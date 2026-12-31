@@ -247,7 +247,8 @@ function FeatureCard({ feature }: Readonly<{ feature: LinkedFeature }>) {
 /**
  * `copy` is the headline, the pitch and the buttons: one column on the left,
  * which leaves the right of the hero to the ribbon (HeroRibbon) drawn behind
- * it.
+ * it. Below `lg` the copy fills the hero and the ribbon runs behind its right
+ * side, so the greys of the copy are a step darker there.
  */
 function Hero({ copy }: Readonly<{ copy: RefObject<HTMLDivElement | null> }>) {
   return (
@@ -282,7 +283,7 @@ function Hero({ copy }: Readonly<{ copy: RefObject<HTMLDivElement | null> }>) {
             {/* The first sentence is the social card's subhead, word for
                 word, so a link preview and the page it opens say the same
                 thing. */}
-            <p className="m-0 text-lg leading-relaxed text-slate-600 text-balance">
+            <p className="m-0 text-lg leading-relaxed text-slate-700 text-balance lg:text-slate-600">
               <span className="font-medium text-ink-950">
                 Epic, Oracle Health and HL7v2 in. FHIR, SQL and MCP out.
               </span>{" "}
@@ -302,7 +303,7 @@ function Hero({ copy }: Readonly<{ copy: RefObject<HTMLDivElement | null> }>) {
                 Book a demo
               </Button>
             </div>
-            <p className="m-0 mt-4 text-sm text-slate-500">
+            <p className="m-0 mt-4 text-sm text-slate-600 lg:text-slate-500">
               Free hosted tenant, no credit card. Or{" "}
               <Link
                 to={QUICK_START_URL}
@@ -718,7 +719,8 @@ export default function Home(): ReactNode {
       </Head>
       <main id="tw-scope" ref={page} className="text-ink-950">
         {/* The ribbon is drawn behind the hero and the first row of the
-            product grid, and is cut off at the bottom of that row. */}
+            product grid, and is cut off at the bottom of that row: of the
+            first tile, where the grid is one column. */}
         <div className="relative isolate">
           <HeroRibbon beside={copy} until={firstRow} />
           <Hero copy={copy} />
