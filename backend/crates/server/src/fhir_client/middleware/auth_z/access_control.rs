@@ -2430,6 +2430,71 @@ mod tests {
         assert!(one_policy.included(&[nothing], Patient).await.is_none());
     }
 
+    /// A constraint nested under a rule that targets its type narrows what
+    /// is included of that type: the rule's target is read for a search of
+    /// the included type, not for the search in hand.
+    #[tokio::test]
+    async fn an_included_type_is_narrowed_by_a_constraint_under_its_own_rule() {
+        use AnyResourceType::{Observation, Patient};
+
+        /// Permits requests on Patient, and on Observation by a rule that
+        /// holds `constraint`.
+        fn policy_with(constraint: AccessPolicyV3Rule) -> RequestPolicy<FakeClient> {
+            let mut policy = v3_policy("typed", "permit", "%request.resource_type = 'Patient'");
+            policy.rule.as_mut().unwrap().push(AccessPolicyV3Rule {
+                kind: Accesspolicyv3rulekind::decision(),
+                type_: Accesspolicyv3ruletype::permit(),
+                combining: Some(Accesspolicyv3combining::deny_overrides()),
+                target: Some(AccessPolicyV3RuleTarget {
+                    expression: Box::new(FHIRString::from(
+                        "%request.resource_type = 'Observation'".to_string(),
+                    )),
+                }),
+                rule: Some(vec![
+                    AccessPolicyV3Rule {
+                        kind: Accesspolicyv3rulekind::decision(),
+                        type_: Accesspolicyv3ruletype::permit(),
+                        ..Default::default()
+                    },
+                    constraint,
+                ]),
+                ..Default::default()
+            });
+            request_policy(v3_only(vec![policy]))
+        }
+
+        /// Of [`rows`], the ids `filters` let through.
+        async fn shown(filters: &[AccessFilter]) -> Vec<String> {
+            let mut ids = Vec::new();
+            for row in rows() {
+                let release = haste_fhir_model::FHIRRelease::R4;
+                if super::super::access_filters::reaches(release, filters, &row).await {
+                    ids.extend(row.id().clone());
+                }
+            }
+            ids
+        }
+
+        let patients = SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: Patient,
+            parameters: ParsedParameters::try_from("_revinclude=Observation:subject").unwrap(),
+        });
+
+        let permits_a = policy_with(observation_constraint("permit", "patient=Patient/A"));
+        let own = permits_a.check_search(&patients).await.unwrap();
+        assert!(own.is_empty());
+        let filters = permits_a.included(&own, Observation).await.unwrap();
+        assert_eq!(narrowed(&filters), [(Observation, Some(1), 0)]);
+        assert_eq!(shown(&filters).await, ["obs-a"]);
+
+        let denies_b = policy_with(observation_constraint("deny", "patient=Patient/B"));
+        let own = denies_b.check_search(&patients).await.unwrap();
+        assert!(own.is_empty());
+        let filters = denies_b.included(&own, Observation).await.unwrap();
+        assert_eq!(narrowed(&filters), [(Observation, None, 1)]);
+        assert_eq!(shown(&filters).await, ["obs-a", "obs-c"]);
+    }
+
     /// A write is held to the rows of the types its policies constrain, as a
     /// search is: storage checks the versions it changes against them.
     #[tokio::test]
