@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/operation-execution",
-  "version": "0.138.5",
+  "version": "0.140.0",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -28,7 +28,7 @@
     "@haste-health/hl7.fhir.r4.core": "workspace:^",
     "@jest/globals": "^30.5.2",
     "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "6.0.3"
   },
   "files": [

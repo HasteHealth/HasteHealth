@@ -28,6 +28,7 @@ import {
   IconTile,
   LinkCard,
   SectionHeader,
+  type Surface,
 } from "@site/src/components/site/ui";
 import {
   DEMO_URL,
@@ -96,7 +97,7 @@ const controls: Feature[] = [
   {
     icon: "clipboard",
     title: "Audit trail in FHIR",
-    body: "Requests can be recorded as AuditEvent resources that name the caller, the action and the outcome.",
+    body: "With auditing switched on, every request is recorded as an AuditEvent resource that names the caller, the action and the outcome.",
   },
   {
     icon: "history",
@@ -166,16 +167,27 @@ const ways: LinkedFeature[] = [
 
 /**
  * A large feature card. Below the product grid the page is a column of
- * these, each one subject on a white panel, instead of full-bleed bands.
+ * these, each one subject on a panel, instead of full-bleed bands. They are
+ * white with a grey hairline, but for one: the `tint` panel is washed in the
+ * palest teal with a teal hairline, so that the page is not one white card
+ * after another and is still a light page throughout.
  */
 function Panel({
   children,
+  surface = "white",
   className,
-}: Readonly<{ children: ReactNode; className?: string }>) {
+}: Readonly<{
+  children: ReactNode;
+  surface?: Surface;
+  className?: string;
+}>) {
   return (
     <div
       className={clsx(
-        "overflow-hidden rounded-3xl border border-slate-200 bg-white",
+        "overflow-hidden rounded-3xl border",
+        surface === "tint"
+          ? "border-brand-200 bg-brand-50"
+          : "border-slate-200 bg-white",
         className,
       )}
       data-reveal=""
@@ -334,7 +346,10 @@ function AiNative() {
   return (
     <section className="py-4 md:py-5">
       <Container>
-        <Panel>
+        {/* The page's one tinted panel: the palest teal, with what is white
+            elsewhere (chips, the second button, the session, the icons'
+            tiles) standing out on it as white. */}
+        <Panel surface="tint">
           <div className="grid lg:grid-cols-12">
             <div className="p-7 md:p-10 lg:col-span-5 lg:p-12">
               <PanelHeader
@@ -348,20 +363,20 @@ function AiNative() {
               </PanelHeader>
 
               <div className="mt-8 flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-[0.9375rem] font-medium text-slate-500">
+                <span className="mr-1 text-[0.9375rem] font-medium text-slate-600">
                   What you can build:
                 </span>
                 {agentUseCases.map((useCase) => (
                   <span
                     key={useCase}
-                    className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[0.8125rem] font-medium text-slate-600"
+                    className="rounded-full border border-brand-200 bg-white px-3 py-1 text-[0.8125rem] font-medium text-slate-600"
                   >
                     {useCase}
                   </span>
                 ))}
               </div>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-8 flex flex-wrap gap-3">
                 <Button to="/docs/category/ai" size="sm">
                   Connect Claude or Gemini
                 </Button>
@@ -373,23 +388,23 @@ function AiNative() {
                   Browse the MCP tools
                 </Button>
               </div>
-              <p className="m-0 mt-4 text-sm text-slate-500">
+              <p className="m-0 mt-4 text-sm text-slate-600">
                 Also works with OpenAI and any other MCP client.
               </p>
             </div>
 
-            <div className="flex items-center border-t border-slate-200 bg-slate-50 p-4 sm:p-6 lg:col-span-7 lg:border-l lg:border-t-0 lg:p-8">
+            <div className="flex items-center border-t border-brand-200 bg-brand-100/50 p-4 sm:p-6 lg:col-span-7 lg:border-l lg:border-t-0 lg:p-8">
               <div className="w-full">
                 <AgentSession />
               </div>
             </div>
           </div>
 
-          {/* Hairlines between the cells: a 1px gap over a slate background. */}
-          <div className="grid gap-px border-t border-slate-200 bg-slate-200 md:grid-cols-3">
+          {/* Hairlines between the cells: a 1px gap over a teal background. */}
+          <div className="grid gap-px border-t border-brand-200 bg-brand-200 md:grid-cols-3">
             {agentFeatures(mcpTools).map((feature) => (
-              <div key={feature.title} className="bg-white p-6 md:p-7">
-                <IconTile name={feature.icon} size="sm" />
+              <div key={feature.title} className="bg-brand-50 p-6 md:p-7">
+                <IconTile name={feature.icon} size="sm" on="tint" />
                 <h3 className="m-0 mt-4 text-[1.0625rem] font-semibold tracking-tight text-ink-950">
                   {feature.title}
                 </h3>
@@ -417,13 +432,13 @@ function Security() {
           <div className="p-7 md:p-10 lg:col-span-5 lg:p-12">
             <PanelHeader
               eyebrow="Security and governance"
-              title="The controls a security review asks for, on by default"
+              title="The controls a security review asks for, built in"
             >
               Clinical data needs more than an API key. Haste Health ships its
               own identity provider, policy engine and audit trail, and applies
               them to people, services and autonomous agents alike.
             </PanelHeader>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-wrap gap-3">
               <Button
                 to="/docs/core_concepts/identity_access_control"
                 size="sm"
@@ -472,8 +487,8 @@ function HowItFits() {
               centered
             >
               Point EHRs, HL7v2 interfaces and other FHIR servers at Haste
-              Health. What comes out is a single, normalized FHIR R4 API for
-              your applications, your analysts and your AI agents.
+              Health. What comes out is a single, normalized FHIR API, R4 or R5,
+              for your applications, your analysts and your AI agents.
             </PanelHeader>
           </div>
           <div className="p-5 sm:p-8 md:p-12">
@@ -557,7 +572,7 @@ function Proof() {
             <p className="m-0 mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-[2.25rem] font-semibold leading-none tracking-[-0.03em] text-ink-950 md:text-[2.75rem]">
                 <CountUp value={conformance.passing} />
-                <span className="text-slate-400">
+                <span className="text-slate-500">
                   {" "}
                   / {conformance.resourceTypes}
                 </span>
@@ -676,7 +691,7 @@ const STRUCTURED_DATA = JSON.stringify({
   applicationCategory: "HealthApplication",
   operatingSystem: "Linux, macOS, Windows (Docker)",
   description:
-    "Open-source, self-hosted FHIR R4 server and clinical data repository for AI-native health apps, normalizing Epic, Oracle Health, HL7v2 and any FHIR R4 API into one API. Built-in OAuth2 authorization, SMART on FHIR standalone launch and MCP tools for AI agent access.",
+    "Open-source, self-hosted FHIR R4 and R5 server and clinical data repository for AI-native health apps, normalizing Epic, Oracle Health, HL7v2 and any FHIR API into one API. Built-in OAuth2 authorization, SMART on FHIR standalone launch and MCP tools for AI agent access.",
   url: "https://haste.health",
   license: "https://www.apache.org/licenses/LICENSE-2.0",
   offers: {
@@ -695,7 +710,7 @@ export default function Home(): ReactNode {
     <Layout
       wrapperClassName="bg-white"
       title="Open-Source FHIR Server for AI-Native Health Apps"
-      description="Haste Health is an open-source, self-hosted FHIR R4 server and clinical data repository for AI-native health apps. It normalizes Epic, Oracle Health, HL7v2 and any FHIR R4 API into one API, with OAuth2, SMART standalone launch and MCP tools built in. Apache-2.0, or hosted from $1,500/month with a BAA."
+      description="Haste Health is an open-source, self-hosted FHIR R4 and R5 server and clinical data repository for AI-native health apps. It normalizes Epic, Oracle Health, HL7v2 and any FHIR API into one API, with OAuth2, SMART standalone launch and MCP tools built in. Apache-2.0, or hosted from $1,500/month with a BAA."
     >
       <Head>
         <meta name="algolia-site-verification" content="A94F28B6A640A6FE" />

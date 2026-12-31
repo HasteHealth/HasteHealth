@@ -62,7 +62,7 @@ function ProjectCard({
     >
       <div className="text-sm font-semibold text-ink-950">{title}</div>
       {badge ? (
-        <div className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-brand-800">
+        <div className="mt-0.5 text-[0.75rem] font-medium uppercase tracking-wide text-brand-800">
           {badge}
         </div>
       ) : null}
@@ -105,7 +105,7 @@ export function RequestFlowDiagram() {
         <div key={step.title} className="flex flex-1 flex-col items-stretch gap-2 md:flex-row md:items-center">
           <div className="flex-1 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
             <div className="flex items-center gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-800 text-[11px] font-bold text-white">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-800 text-[0.75rem] font-bold text-white">
                 {i + 1}
               </span>
               <span className="text-sm font-semibold text-ink-950">

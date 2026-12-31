@@ -392,7 +392,7 @@ function ScriptDetail({
                   {assertion.label}
                   {assertion.expression &&
                   assertion.expression !== assertion.label ? (
-                    <code className="ml-2 break-all text-[11px] text-slate-500 dark:text-slate-400">
+                    <code className="ml-2 break-all text-[0.75rem] text-slate-500 dark:text-slate-400">
                       {assertion.expression}
                     </code>
                   ) : null}

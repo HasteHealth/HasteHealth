@@ -58,7 +58,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.138.5"
+version = "0.140.0"
 authors = ["Haste Health"]
 license = "Apache-2.0"
 homepage = "https://haste.health"
@@ -191,7 +191,7 @@ argon2 = { version = "0.6.0", default-features = false, features = [
 axum = { version = "0.8.9", default-features = false }
 base64 = { version = "0.23.1", default-features = false }
 bytes = { version = "1.12.2", default-features = false }
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 clap = { version = "4.6.10", default-features = false }
 criterion = { version = "0.8", default-features = false }
 derivative = { version = "2.2.0", default-features = false }
@@ -200,14 +200,14 @@ elasticsearch = { version = "9.1.0-alpha.1", default-features = false, features 
     "rustls-tls",
 ] }
 figment = { version = "0.10.19", default-features = false }
-json-patch = { version = "5.0.0", default-features = false }
+json-patch = { version = "6.0.0", default-features = false }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = [
     "use_pem",
 ] }
-mimalloc = { version = "0.1.52", default-features = false }
+mimalloc = { version = "3.7.3", default-features = false }
 moka = { version = "0.12.16", default-features = false }
 quote = { version = "1.0.47", default-features = false }
-proc-macro2 = { version = "1.0.107", default-features = false }
+proc-macro2 = { version = "1.0.113", default-features = false }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 regex = { version = "1.13.2", default-features = false, features = [
     "std",
@@ -219,7 +219,7 @@ rust-embed = { version = "8.14.0", default-features = false }
 sentry = { version = "0.49.6", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["alloc"] }
 serde_path_to_error = "0.1.20"
-serde_json = { version = "1.0.157", default-features = false, features = [
+serde_json = { version = "1.0.158", default-features = false, features = [
     "alloc",
 ] }
 sqlx = { version = "0.9.1", default-features = false, features = [
@@ -228,11 +228,11 @@ sqlx = { version = "0.9.1", default-features = false, features = [
     "migrate",
 ] }
 sqlx-postgres = { version = "0.9.1", default-features = false }
-syn = { version = "3.0.10", default-features = false }
-thiserror = { version = "2.0.21", default-features = false }
-tokio = { version = "1.54.1", default-features = false }
-tracing = { version = "0.1.44", default-features = false }
-walkdir = { version = "3.1.0", default-features = false }
+syn = { version = "3.0.14", default-features = false }
+thiserror = { version = "2.0.27", default-features = false }
+tokio = { version = "1.55.1", default-features = false }
+tracing = { version = "0.1.45", default-features = false }
+walkdir = { version = "3.1.1", default-features = false }
 
 [dependencies]
 base64 = { workspace = true, features = ["alloc"] }
@@ -262,7 +262,7 @@ rand = { version = "0.10", default-features = false, features = ["std"] }
 reqwest = { workspace = true }
 sentry = { workspace = true, features = ["tracing"] }
 sha2 = { version = "0.11.3", default-features = false }
-similar = { version = "3.2.1", default-features = false, features = ["text"] }
+similar = { version = "3.3.0", default-features = false, features = ["text"] }
 serde = { workspace = true }
 # `preserve_order`: the CLI indents a resource from its JSON value, which
 # keeps the keys in the order they were written.
@@ -285,7 +285,7 @@ toml = { version = "1.2.3", default-features = false, features = [
 ] }
 tracing = { workspace = true }
 tracing-opentelemetry = { version = "0.34.0", default-features = false }
-tracing-subscriber = { version = "0.3.23", default-features = false, features = [
+tracing-subscriber = { version = "0.3.24", default-features = false, features = [
     "env-filter",
     "json",
 ] }

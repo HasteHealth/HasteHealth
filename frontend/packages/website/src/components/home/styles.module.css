@@ -45,9 +45,10 @@
   background-color: var(--color-brand-50);
 }
 
-/* A status code with a dot before it; the dot lights on hover. */
+/* A status code with a dot before it; the dot lights on hover. The code is
+   text, so at rest it is a grey that reads on white (slate-600, 7.6:1). */
 .status {
-  color: var(--color-slate-400);
+  color: var(--color-slate-600);
   transition: color 250ms ease calc(var(--i, 0) * 90ms);
 }
 
@@ -256,7 +257,7 @@
  * light's path does not repeat for minutes.
  */
 .dots {
-  --clear: 780px;
+  --clear: 860px;
   background: var(--color-slate-300);
   mask:
     radial-gradient(circle, #000 1px, transparent 1.6px) 50% 0 / 20px 20px,

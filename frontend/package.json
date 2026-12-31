@@ -9,9 +9,9 @@
     "check:codemirror": "node scripts/check-codemirror.mjs"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.1.0",
+    "@changesets/cli": "^3.2.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
-    "wrangler": "^4.172.1"
+    "wrangler": "^4.177.0"
   }
 }

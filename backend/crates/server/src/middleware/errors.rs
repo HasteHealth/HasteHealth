@@ -1,12 +1,20 @@
-use crate::{ui::components::TenantContext, ui::pages::error::error_html};
+use crate::{
+    extract::path_tenant::TenantIdentifier,
+    services::ServerState,
+    tenants::{read_tenant, tenant_name},
+    ui::pages::error::error_html,
+};
 use axum::{
-    extract::{OriginalUri, Request},
+    extract::{OriginalUri, Request, State},
     http::{HeaderName, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 use axum_extra::extract::Cached;
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_search::SearchEngine;
+use haste_fhir_terminology::FHIRTerminology;
+use haste_repository::Repository;
 use maud::html;
 use std::sync::Arc;
 
@@ -53,8 +61,18 @@ pub async fn log_operationoutcome_errors(request: Request, next: Next) -> Respon
 
 /// Answers an `OperationOutcomeError` as an HTML error page when the client
 /// accepts HTML, otherwise as the FHIR `OperationOutcome` JSON.
-pub async fn operation_outcome_error_handle(
-    Cached(TenantContext { tenant, branding }): Cached<TenantContext>,
+///
+/// The tenant is read only to render the page, which shows its name: this
+/// runs on every request under `/w/{tenant}`. Whether the tenant exists is
+/// answered by what runs inside (authentication, the project's row, a page's
+/// own `TenantContext`).
+pub async fn operation_outcome_error_handle<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+>(
+    State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
+    Cached(TenantIdentifier { tenant }): Cached<TenantIdentifier>,
     request: Request,
     next: Next,
 ) -> Response {
@@ -75,6 +93,13 @@ pub async fn operation_outcome_error_handle(
         if accepts_html {
             let (parts, _) = response.into_parts();
 
+            // None for a tenant that is not found: the page then names the
+            // id from the URL under the default logo.
+            let branding = read_tenant(state.as_ref(), &tenant)
+                .await
+                .ok()
+                .map(|tenant| tenant_name(&tenant));
+
             let outcome = err.outcome();
             let issue = outcome.issue.first();
             let body_html = error_html(
@@ -90,7 +115,7 @@ pub async fn operation_outcome_error_handle(
                             .unwrap_or("An unexpected error occurred."))
                     }
                 },
-                Some(&branding),
+                branding.as_ref(),
             );
             let mut html_response = body_html.into_response();
             let status_mut = html_response.status_mut();

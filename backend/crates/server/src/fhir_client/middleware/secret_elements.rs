@@ -135,6 +135,9 @@ async fn store_secret(
     replaced: Option<&Resource>,
 ) -> Result<SecretWrite, OperationOutcomeError> {
     let is_client = written.resource_type() == AnyResourceType::ClientApplication;
+    // Read before the secret is borrowed to be changed.
+    let moves_secret =
+        secret_elements::sent_to(written) != replaced.and_then(secret_elements::sent_to);
     // An identity provider without `oidc` has nowhere to hold a secret.
     let Some(slot) = secret_elements::secret_mut(written) else {
         return Ok(SecretWrite::Delete);
@@ -147,6 +150,15 @@ async fn store_secret(
             .and_then(secret_elements::secret)
             .filter(|kept| secret_elements::set_at(kept).is_some());
         if let Some(kept) = kept {
+            // A provider's secret is kept for where it is sent, and whoever
+            // moves that sends the secret too.
+            if moves_secret {
+                return Err(OperationOutcomeError::error(
+                    IssueType::invalid(),
+                    "A masked secret is kept only with the token endpoint it was set for. Send the secret to change the token endpoint."
+                        .to_string(),
+                ));
+            }
             *slot = Some(Box::new(kept.clone()));
             return Ok(SecretWrite::Keep);
         }
@@ -631,6 +643,47 @@ mod tests {
             ));
             assert!(secret_elements::secret(&written).is_none());
         }
+    }
+
+    /// The server sends a provider's secret to its token endpoint, so a
+    /// write that keeps the secret keeps the endpoint.
+    #[tokio::test]
+    async fn a_providers_secret_is_kept_only_with_its_token_endpoint() {
+        let stored = stored_provider(7);
+        let shown = shown_secret(&stored);
+        let written = |change: fn(&mut Value), secret: Option<Value>| {
+            let shown = secret.is_none().then(|| shown.clone());
+            let mut provider = provider(secret, shown);
+            change(&mut provider);
+            resource(provider)
+        };
+        let moved: fn(&mut Value) =
+            |provider| provider["oidc"]["token_endpoint"] = json!("https://other.example/token");
+        let renamed: fn(&mut Value) = |provider| {
+            provider["name"] = json!("Another name");
+            provider["oidc"]["authorization_endpoint"] = json!("https://idp.example/auth2");
+        };
+
+        // Anything else changes, and the secret stays.
+        let mut kept = written(renamed, None);
+        assert!(matches!(
+            store_secret(&mut kept, Some(&stored)).await.unwrap(),
+            SecretWrite::Keep
+        ));
+        assert_eq!(set_at_of(&kept), Some(7));
+
+        // The token endpoint changes: not with the masked secret.
+        let Err(refused) = store_secret(&mut written(moved, None), Some(&stored)).await else {
+            panic!("the secret was kept for another token endpoint");
+        };
+        assert_eq!(refused.outcome().issue[0].code, IssueType::invalid());
+
+        // With the secret it does.
+        let mut sent = written(moved, Some(json!("s3cret")));
+        assert!(matches!(
+            store_secret(&mut sent, Some(&stored)).await.unwrap(),
+            SecretWrite::PutEncrypted { .. }
+        ));
     }
 
     /// An empty secret reads as an element without one, which no client

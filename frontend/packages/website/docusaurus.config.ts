@@ -34,7 +34,7 @@ const config: Config = {
         url: "https://haste.health",
         logo: "https://haste.health/img/logo.svg",
         description:
-          "Haste Health is an open-source, self-hosted FHIR R4 server and clinical data repository that normalizes Epic, Oracle Health, HL7v2, and any FHIR R4 API into one API for apps and AI agents.",
+          "Haste Health is an open-source, self-hosted FHIR R4 and R5 server and clinical data repository that normalizes Epic, Oracle Health, HL7v2, and any FHIR API into one API for apps and AI agents.",
         sameAs: ["https://github.com/hastehealth/hastehealth"],
       }),
     },
@@ -153,7 +153,7 @@ const config: Config = {
       {
         name: "keywords",
         content:
-          "FHIR server, open source FHIR server, FHIR clinical data repository, FHIR CDR, HL7 FHIR R4 API, HL7v2 to FHIR, SMART on FHIR, OAuth2 provider, healthcare interoperability, MCP AI agents, self-hosted FHIR server, Medplum alternative, Aidbox alternative, headless EHR",
+          "FHIR server, open source FHIR server, FHIR clinical data repository, FHIR CDR, HL7 FHIR R4 API, HL7 FHIR R5 API, HL7v2 to FHIR, SMART on FHIR, OAuth2 provider, healthcare interoperability, MCP AI agents, self-hosted FHIR server, Medplum alternative, Aidbox alternative, headless EHR",
       },
       { name: "robots", content: "index, follow" },
       { name: "twitter:card", content: "summary_large_image" },

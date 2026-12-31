@@ -21,6 +21,9 @@ use crate::terminology::{BoundCode, FHIRVersion};
 use crate::{Bundle, Parameters, Resource, types::Extension};
 use serde_json::{Error, Value};
 
+/// What [`implement_json`](crate::implement_json) reads bytes through.
+pub use haste_fhir_serialization_json::json_text;
+
 /// JSON read and written by code that is compiled once, next to the type.
 pub trait Json: Sized {
     /// Reads JSON text.
@@ -81,7 +84,7 @@ macro_rules! implement_json {
         impl $crate::Json for $type {
             #[inline(never)]
             fn from_json(json: &[u8]) -> ::core::result::Result<Self, ::serde_json::Error> {
-                ::serde_json::from_slice(json)
+                ::serde_json::from_str($crate::json_text(json)?)
             }
 
             #[inline(never)]

@@ -108,9 +108,13 @@ export function CountUp({
       ([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        const started = performance.now();
+        // The count starts at its first frame's time. A frame's time is when
+        // the frame was due, which on a busy page is before the clock read
+        // here, and a count measured from the clock then ran below zero.
+        let started: number | undefined;
         const tick = (now: number) => {
-          const progress = Math.min(1, (now - started) / COUNT_MS);
+          started ??= now;
+          const progress = Math.min(1, Math.max(0, (now - started) / COUNT_MS));
           if (progress === 1) {
             setCounting(null);
             return;
