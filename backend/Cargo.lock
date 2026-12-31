@@ -3378,7 +3378,7 @@ dependencies = [
  "chrono",
  "derivative",
  "dotenvy",
- "email_address 0.2.10",
+ "email_address 0.3.1",
  "futures-util",
  "haste-access-control",
  "haste-artifacts",
