@@ -536,12 +536,12 @@ async fn conditional_reference_match<B: Backend>(
     let filters =
         scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
-    // Held to the member's policies as their own search is, rows and the
-    // types its parameters read through included, so a reference cannot
-    // resolve to a resource they could not find.
-    let rows = match policy {
+    // Held to the member's policies as their own search is, the types its
+    // parameters read through included, so a reference cannot resolve to a
+    // resource they could not find.
+    let access_filters = match policy {
         Some(policy) => {
-            let rows = policy.check_search(&search).await?;
+            let own = policy.check_search(&search).await?;
             let (resource_type, parameters) = match &search {
                 SearchRequest::Type(search) => (Some(&search.resource_type), &search.parameters),
                 SearchRequest::System(search) => (None, &search.parameters),
@@ -549,10 +549,9 @@ async fn conditional_reference_match<B: Backend>(
             // The engine resolves a chain here before the search does, so one
             // it cannot build is refused as the search's would be.
             policy
-                .check_read_through(state, ctx, resource_type, parameters)
+                .check_read_through(state, ctx, own, resource_type, parameters)
                 .await
-                .map_err(|error| invalid_search(&search_uri, error))?;
-            rows
+                .map_err(|error| invalid_search(&search_uri, error))?
         }
         None => Arc::default(),
     };
@@ -568,7 +567,7 @@ async fn conditional_reference_match<B: Backend>(
                 // Two tell one match from several.
                 count_limit: Some(2),
                 filters,
-                rows,
+                access_filters,
             }),
         )
         .await

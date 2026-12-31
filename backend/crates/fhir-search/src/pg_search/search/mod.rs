@@ -10,7 +10,7 @@ use haste_jwt::{ProjectId, TenantId};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
 
 use crate::{
-    AnyOf, MAX_COUNT, MAX_SORT_KEYS, ParameterLevel, ResolvedParameter, Rows, SearchEntry,
+    AccessFilter, AnyOf, MAX_COUNT, MAX_SORT_KEYS, ParameterLevel, ResolvedParameter, SearchEntry,
     SearchOptions, SearchParameterResolve, SearchReturn,
     pg_search::{
         PARALLEL_WORKERS, keys,
@@ -89,6 +89,11 @@ struct SearchScope<'a, ParameterResolver> {
     /// A search lets one match nothing; a filter checked before it is kept
     /// must not.
     indexed_only: bool,
+    /// What the caller may read of each type, for the rows the search's own
+    /// parameters read through ([`SearchOptions::access_filters`]). Empty for
+    /// what the server adds: a filter or a constraint reads what it was
+    /// written to.
+    access_filters: &'a [AccessFilter],
 }
 
 /// The statements one search runs, sharing one bind list.
@@ -140,7 +145,11 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         resource_type,
         release: schema_registry.release,
         indexed_only: false,
+        access_filters: options
+            .map(|options| &*options.access_filters)
+            .unwrap_or_default(),
     };
+    let row = scope.root_row();
 
     let mut where_clauses = Vec::new();
     let mut state = QueryState {
@@ -152,7 +161,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
     for parameter in parameters.parameters() {
         match parameter {
             ParsedParameter::Resource(param) => {
-                where_clauses.push(resource_clause(&scope, param).await?);
+                where_clauses.push(resource_clause(&scope, &row, param).await?);
             }
             ParsedParameter::Result(param) => {
                 state = apply_result_parameter(&scope, param, state).await?;
@@ -308,8 +317,9 @@ pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
         resource_type: Some(resource_type),
         release: registry.release,
         indexed_only: true,
+        access_filters: &[],
     };
-    any_of_clause(&scope, filter).await
+    any_of_clause(&scope, &scope.root_row(), filter).await
 }
 
 /// The resource types a search of `resource_type` by `parameters` reads
@@ -336,6 +346,7 @@ pub(super) async fn read_through<ParameterResolver: SearchParameterResolve>(
         resource_type,
         release: registry.release,
         indexed_only: false,
+        access_filters: &[],
     };
 
     let mut read: Vec<AnyResourceType> = Vec::new();
@@ -356,19 +367,22 @@ pub(super) async fn read_through<ParameterResolver: SearchParameterResolve>(
     Ok(read)
 }
 
+/// The clause `param` is for `row`, a row of the scope's type: the searched
+/// row, or one a search reads through.
 async fn resource_clause<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
+    row: &ClauseRow<'_>,
     param: &Parameter,
 ) -> Result<SqlClause, OperationOutcomeError> {
     if param.is_chained() {
-        return chained::chained_clause(scope, param).await;
+        return chained::chained_clause(scope, row, param).await;
     }
     if param.name == "_list" {
-        return list_clause(scope, param).await;
+        return list_clause(scope, row, param).await;
     }
 
     let parameter = resolve_parameter(scope, scope.resource_type, &param.name).await?;
-    let target = clause_target(scope, &scope.root_row(), &parameter);
+    let target = clause_target(scope, row, &parameter);
     Ok(parameter_to_sql_clause(
         scope.release,
         &parameter,
@@ -379,9 +393,11 @@ async fn resource_clause<ParameterResolver: SearchParameterResolve>(
 
 /// `_list=id[,id]`: rows named by an `entry.item` of one of the `List`s, as
 /// `EXISTS (SELECT 1 FROM anchor l JOIN items v ON ... WHERE l.id IN (...) AND
-/// <item is this row>)`.
+/// <item is this row>)`. A `List` counts only if it is one of the caller's
+/// rows of the type ([`read_through_sql`]).
 async fn list_clause<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
+    row: &ClauseRow<'_>,
     param: &Parameter,
 ) -> Result<SqlClause, OperationOutcomeError> {
     if param.modifier.is_some() {
@@ -413,15 +429,17 @@ async fn list_clause<ParameterResolver: SearchParameterResolve>(
     }
 
     let item = resolve_parameter(scope, Some(&AnyResourceType::List), "item").await?;
+    let within = row.alias_suffix();
+    let list = format!("l{within}");
     let list_row = ClauseRow {
-        anchor: Cow::Borrowed("l"),
+        anchor: Cow::Owned(list.clone()),
         type_table: None,
     };
     let target = clause_target(scope, &list_row, &item);
     let (type_column, id_column) = clauses::reference_exprs(&target)?;
     let is_item = format!(
-        "{id_column} = {ANCHOR_TABLE_ALIAS}.resource_id \
-         AND {type_column} = {ANCHOR_TABLE_ALIAS}.resource_type"
+        "{id_column} = {item}.resource_id AND {type_column} = {item}.resource_type",
+        item = row.anchor,
     );
 
     let placeholders = (1..=ids.len())
@@ -453,15 +471,27 @@ async fn list_clause<ParameterResolver: SearchParameterResolve>(
         ClauseTarget::DirectColumn { .. } => (String::new(), format!("({is_item})")),
     };
 
+    // Only a List that is one of the caller's rows of the type is read.
+    let list_row = ClauseRow {
+        type_table: scope
+            .registry
+            .schemas
+            .get(AnyResourceType::List.as_ref())
+            .map(|schema| (Cow::Owned(format!("lt{within}")), schema)),
+        ..list_row
+    };
+    let (type_join, narrowed) =
+        read_through_sql(scope, &list_row, &AnyResourceType::List, false, &mut params).await?;
+
     let anchor_table = resource_table_name(scope.registry.release);
     Ok(SqlClause {
         sql: format!(
-            "EXISTS (SELECT 1 FROM {anchor_table} l{items_join} \
-             WHERE l.tenant = {ANCHOR_TABLE_ALIAS}.tenant \
-             AND l.project = {ANCHOR_TABLE_ALIAS}.project \
-             AND l.resource_type = 'List' AND l.resource_id IN ({placeholders}) \
-             AND {indexed} AND {is_item_sql})",
-            indexed = is_indexed("l"),
+            "EXISTS (SELECT 1 FROM {anchor_table} {list}{items_join}{type_join} \
+             WHERE {list}.tenant = {ANCHOR_TABLE_ALIAS}.tenant \
+             AND {list}.project = {ANCHOR_TABLE_ALIAS}.project \
+             AND {list}.resource_type = 'List' AND {list}.resource_id IN ({placeholders}) \
+             AND {indexed} AND {is_item_sql}{narrowed})",
+            indexed = is_indexed(&list),
         ),
         params,
     })
@@ -494,6 +524,7 @@ fn type_clause(types: &[AnyResourceType]) -> SqlClause {
 /// fail closed. A branch with no parameter is `TRUE`: nothing to match.
 async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
+    row: &ClauseRow<'_>,
     any_of: &AnyOf,
 ) -> Result<SqlClause, OperationOutcomeError> {
     let mut branches = Vec::with_capacity(any_of.0.len());
@@ -501,7 +532,7 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     for branch in &any_of.0 {
         let mut conjuncts = Vec::with_capacity(branch.0.len());
         for param in &branch.0 {
-            let clause = resource_clause(scope, param).await?;
+            let clause = resource_clause(scope, row, param).await?;
             conjuncts.push(rebase_placeholders(
                 &clause.sql,
                 clause.params.len(),
@@ -534,41 +565,51 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     options: Option<&SearchOptions>,
 ) -> Result<Vec<SqlClause>, OperationOutcomeError> {
-    let strict = SearchScope {
-        indexed_only: true,
+    // Not the caller's parameters, so what they read through is not narrowed.
+    let added = SearchScope {
+        access_filters: &[],
         ..*scope
     };
+    let strict = SearchScope {
+        indexed_only: true,
+        ..added
+    };
+    let row = scope.root_row();
     let mut clauses = Vec::new();
     for any_of in options
         .map(|options| options.filters.as_slice())
         .unwrap_or_default()
     {
-        clauses.push(any_of_clause(scope, any_of).await?);
+        clauses.push(any_of_clause(&added, &row, any_of).await?);
     }
-    for rows in options.map(|options| &*options.rows).unwrap_or_default() {
+    for filter in options
+        .map(|options| &*options.access_filters)
+        .unwrap_or_default()
+    {
         match strict.resource_type {
-            Some(searched) if *searched != rows.resource_type => {}
-            Some(_) => clauses.extend(rows_clauses(&strict, rows).await?),
-            None => clauses.push(typed_rows_clause(&strict, rows).await?),
+            Some(searched) if *searched != filter.resource_type => {}
+            Some(_) => clauses.extend(access_filter_clauses(&strict, &row, filter).await?),
+            None => clauses.push(typed_access_filter_clause(&strict, filter).await?),
         }
     }
     Ok(clauses)
 }
 
-/// What `rows` requires of a row of its type, read in `scope`, a scope of that
-/// type: one of the permit branches, and none of the deny branches. A deny
-/// clause that is unknown for a row (a comparison with no value) does not hide
-/// it: only a match does.
-async fn rows_clauses<ParameterResolver: SearchParameterResolve>(
+/// What `filter` requires of `row`, a row of its type, read in `scope`, a scope
+/// of that type: one of the permit branches, and none of the deny branches. A
+/// deny clause that is unknown for a row (a comparison with no value) does not
+/// hide it: only a match does.
+async fn access_filter_clauses<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
-    rows: &Rows,
+    row: &ClauseRow<'_>,
+    filter: &AccessFilter,
 ) -> Result<Vec<SqlClause>, OperationOutcomeError> {
     let mut clauses = Vec::with_capacity(2);
-    if let Some(permit) = &rows.permit {
-        clauses.push(any_of_clause(scope, permit).await?);
+    if let Some(permit) = &filter.permit {
+        clauses.push(any_of_clause(scope, row, permit).await?);
     }
-    if !rows.deny.0.is_empty() {
-        let deny = any_of_clause(scope, &rows.deny).await?;
+    if !filter.deny.0.is_empty() {
+        let deny = any_of_clause(scope, row, &filter.deny).await?;
         clauses.push(SqlClause {
             sql: format!("{} IS NOT TRUE", deny.sql),
             params: deny.params,
@@ -577,24 +618,24 @@ async fn rows_clauses<ParameterResolver: SearchParameterResolve>(
     Ok(clauses)
 }
 
-/// [`rows_clauses`] in a search across types, where `rows`' type is one of
+/// [`access_filter_clauses`] in a search across types, where `filter`'s type is one of
 /// several: a row of another type passes, and one of this type must meet them.
 /// Its type table is not joined there, so a clause that reads it does so for
 /// the row's own entry in it.
-async fn typed_rows_clause<ParameterResolver: SearchParameterResolve>(
+async fn typed_access_filter_clause<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
-    rows: &Rows,
+    filter: &AccessFilter,
 ) -> Result<SqlClause, OperationOutcomeError> {
-    let schema = scope.registry.schemas.get(rows.resource_type.as_ref());
+    let schema = scope.registry.schemas.get(filter.resource_type.as_ref());
     let typed = SearchScope {
-        resource_type: Some(&rows.resource_type),
+        resource_type: Some(&filter.resource_type),
         schema,
         ..*scope
     };
 
-    let mut params = vec![SqlParam::Text(rows.resource_type.as_ref().to_string())];
+    let mut params = vec![SqlParam::Text(filter.resource_type.as_ref().to_string())];
     let mut conjuncts = Vec::new();
-    for clause in rows_clauses(&typed, rows).await? {
+    for clause in access_filter_clauses(&typed, &typed.root_row(), filter).await? {
         conjuncts.push(rebase_placeholders(
             &clause.sql,
             clause.params.len(),
@@ -629,11 +670,99 @@ async fn typed_rows_clause<ParameterResolver: SearchParameterResolve>(
     })
 }
 
+/// What a subquery adds for `row`, a row of `resource_type` that the search
+/// reads through (one a chained parameter is followed into, or a `_list`'s
+/// `List`): the join of the row's type table, and ` AND` what every access
+/// filter of the type ([`SearchOptions::access_filters`]) requires of the
+/// row, which is nothing for a type they do not narrow. Binds are added to
+/// `params`.
+///
+/// The type table is joined when `reads_type_table`, or for a column a
+/// constraint reads: the join filters nothing, so it is left out otherwise.
+///
+/// The constraints are built as a search of the type builds them
+/// ([`access_filter_clauses`]), against the row the subquery already reads. What a
+/// constraint reads through in turn is not narrowed: its policy wrote it.
+async fn read_through_sql<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    row: &ClauseRow<'_>,
+    resource_type: &AnyResourceType,
+    reads_type_table: bool,
+    params: &mut Vec<SqlParam>,
+) -> Result<(String, String), OperationOutcomeError> {
+    let mut required = Vec::new();
+    for filter in AccessFilter::of(scope.access_filters, resource_type) {
+        let typed = SearchScope {
+            resource_type: Some(resource_type),
+            schema: scope.registry.schemas.get(resource_type.as_ref()),
+            indexed_only: true,
+            access_filters: &[],
+            ..*scope
+        };
+        // Boxed: a constraint may itself hold a chained parameter or `_list`.
+        required.extend(
+            Box::pin(access_filter_clauses(&typed, row, filter))
+                .await
+                .map_err(|error| unapplied_filter(&error))?,
+        );
+    }
+
+    let type_join = match &row.type_table {
+        // A clause writes a column of the table as `alias."column"`.
+        Some((alias, schema))
+            if reads_type_table
+                || required
+                    .iter()
+                    .any(|clause| clause.sql.contains(&format!("{alias}.\""))) =>
+        {
+            params.push(SqlParam::Int64(keys::scope_key(
+                scope.tenant.as_ref(),
+                scope.project.as_ref(),
+            )));
+            format!(
+                " JOIN {table} {alias} ON {alias}.res_key = {anchor}.res_key \
+                 AND {alias}.scope = ${bind}",
+                table = schema.table_name,
+                anchor = row.anchor,
+                bind = params.len(),
+            )
+        }
+        _ => String::new(),
+    };
+    let narrowed = required.into_iter().fold(String::new(), |mut sql, clause| {
+        sql.push_str(" AND ");
+        sql.push_str(&bound_after(params, clause));
+        sql
+    });
+    Ok((type_join, narrowed))
+}
+
+/// `clause`'s SQL once its binds follow `params`, which they are added to.
+fn bound_after(params: &mut Vec<SqlParam>, clause: SqlClause) -> String {
+    let sql = rebase_placeholders(&clause.sql, clause.params.len(), params.len());
+    params.extend(clause.params);
+    sql
+}
+
 /// A resource row clauses are read against: its anchor row, and its type
 /// table when one is joined.
+#[derive(Clone)]
 struct ClauseRow<'a> {
     anchor: Cow<'static, str>,
     type_table: Option<(Cow<'static, str>, &'a ResourceTypeSchema)>,
+}
+
+impl ClauseRow<'_> {
+    /// What a subquery that reads from this row ends its aliases with, so
+    /// they are not those of a subquery it is written inside: nothing for the
+    /// searched row, this row's alias for one read through.
+    fn alias_suffix(&self) -> String {
+        if self.anchor == ANCHOR_TABLE_ALIAS {
+            String::new()
+        } else {
+            format!("_{}", self.anchor)
+        }
+    }
 }
 
 impl<ParameterResolver> SearchScope<'_, ParameterResolver> {
@@ -1142,6 +1271,7 @@ mod tests {
             resource_type: Some(&AnyResourceType::Observation),
             release: FHIRRelease::R4,
             indexed_only: false,
+            access_filters: &[],
         };
 
         for (query, joined, not_joined) in [
@@ -1172,7 +1302,7 @@ mod tests {
             let Some(ParsedParameter::Resource(param)) = parameters.parameters().first() else {
                 panic!("'{query}' is a resource parameter");
             };
-            let clause = chained::chained_clause(&scope, param)
+            let clause = chained::chained_clause(&scope, &scope.root_row(), param)
                 .await
                 .ok()
                 .expect("a chain builds");
@@ -1195,7 +1325,23 @@ mod tests {
     /// The clause of the one parameter in `query`, in a search of
     /// `resource_type`.
     async fn clause(resource_type: AnyResourceType, query: &str) -> SqlClause {
-        let scope = scope(Some(&resource_type));
+        clause_reading(resource_type, query, &[])
+            .await
+            .ok()
+            .expect("the parameter is searchable")
+    }
+
+    /// [`clause`] for a caller who may read of each type what
+    /// `access_filters` let through.
+    async fn clause_reading(
+        resource_type: AnyResourceType,
+        query: &str,
+        access_filters: &[AccessFilter],
+    ) -> Result<SqlClause, OperationOutcomeError> {
+        let scope = SearchScope {
+            access_filters,
+            ..scope(Some(&resource_type))
+        };
         let parameters = ParsedParameters::try_from(query)
             .ok()
             .expect("a query parses");
@@ -1203,17 +1349,23 @@ mod tests {
             panic!("'{query}' is not one search parameter");
         };
 
-        let clause = resource_clause(&scope, parameter)
-            .await
-            .ok()
-            .expect("the parameter is searchable");
-        assert_eq!(
-            highest_placeholder(&clause.sql),
-            clause.params.len(),
-            "{}",
-            clause.sql
-        );
-        clause
+        let clause = resource_clause(&scope, &scope.root_row(), parameter).await?;
+        assert_binds(&clause);
+        Ok(clause)
+    }
+
+    /// The caller's rows of `resource_type`: those `permit` matches, when
+    /// given, less those `deny` matches.
+    fn access_filter(
+        resource_type: AnyResourceType,
+        permit: Option<&str>,
+        deny: Option<&str>,
+    ) -> AccessFilter {
+        AccessFilter {
+            resource_type,
+            permit: permit.map(filter),
+            deny: deny.map_or_else(|| AnyOf(vec![]), filter),
+        }
     }
 
     fn sort(target: ClauseTarget, param_type: &str) -> SortEntry {
@@ -1442,6 +1594,259 @@ mod tests {
         );
     }
 
+    /// A level's row must be one of the caller's rows of its type, tested on
+    /// the row the level already reads.
+    #[tokio::test]
+    async fn a_chain_follows_only_the_callers_rows_of_a_type() {
+        use AnyResourceType::{Observation, Organization, Patient};
+
+        // An anchor column: nothing is joined for it.
+        let own = [access_filter(Patient, Some("_id=p-1,p-2"), Some("_id=p-2"))];
+        let narrowed = clause_reading(Observation, "subject:Patient._id=a", &own)
+            .await
+            .unwrap();
+        assert_eq!(
+            narrowed.sql,
+            "EXISTS (SELECT 1 FROM r4_resource_idx c0 \
+             WHERE c0.tenant = sr.tenant AND c0.project = sr.project \
+             AND c0.resource_type = 'Patient' AND c0.deleted_at IS NULL \
+             AND (rt.\"subject_id\" = c0.resource_id AND rt.\"subject_type\" = 'Patient') \
+             AND ((c0.\"resource_id\" = ANY($1::text[]))) \
+             AND ((c0.\"resource_id\" = $2)) IS NOT TRUE \
+             AND ((c0.\"resource_id\" = $3)))"
+        );
+
+        // A column of the type's table: joined for the constraint alone.
+        let women = [access_filter(Patient, Some("gender=female"), None)];
+        let unnarrowed = clause(Observation, "subject:Patient.name=Smith").await;
+        assert!(!unnarrowed.sql.contains("r4_patient_idx"));
+        let narrowed = clause_reading(Observation, "subject:Patient.name=Smith", &women)
+            .await
+            .unwrap();
+        assert!(
+            narrowed
+                .sql
+                .contains("JOIN r4_patient_idx ct0 ON ct0.res_key = c0.res_key AND ct0.scope = $1"),
+            "{}",
+            narrowed.sql
+        );
+        assert!(
+            narrowed.sql.contains("AND ((ct0.\"gender"),
+            "{}",
+            narrowed.sql
+        );
+
+        // Each level by the rows of its own type; a type not listed, in full.
+        let both = [
+            access_filter(Organization, Some("_id=o-1"), None),
+            access_filter(Patient, None, Some("_id=p-2")),
+        ];
+        let chain = "subject:Patient.organization.name=Clinic";
+        let narrowed = clause_reading(Observation, chain, &both).await.unwrap();
+        assert!(
+            narrowed
+                .sql
+                .contains("AND ((c0.\"resource_id\" = $2)) IS NOT TRUE AND (EXISTS"),
+            "{}",
+            narrowed.sql
+        );
+        assert!(
+            narrowed
+                .sql
+                .contains("AND ((c1.\"resource_id\" = $3)) AND ("),
+            "{}",
+            narrowed.sql
+        );
+        let patients_only = clause_reading(Observation, chain, &both[1..])
+            .await
+            .unwrap();
+        assert!(!patients_only.sql.contains("c1.\"resource_id\""));
+
+        // AccessFilter that let none through: the level matches nothing.
+        let none = [AccessFilter {
+            resource_type: Patient,
+            permit: Some(AnyOf(vec![])),
+            deny: AnyOf(vec![]),
+        }];
+        let narrowed = clause_reading(Observation, "subject:Patient._id=a", &none)
+            .await
+            .unwrap();
+        assert!(
+            narrowed.sql.contains(" AND FALSE AND ("),
+            "{}",
+            narrowed.sql
+        );
+    }
+
+    /// `_list` reads a `List` only if it is one of the caller's.
+    #[tokio::test]
+    async fn a_list_is_read_only_if_it_is_one_of_the_callers_rows() {
+        use AnyResourceType::{List, Patient};
+
+        let own = [access_filter(List, Some("_id=l-1"), None)];
+        let narrowed = clause_reading(Patient, "_list=a,b", &own).await.unwrap();
+        assert_eq!(
+            narrowed.sql,
+            "EXISTS (SELECT 1 FROM r4_resource_idx l \
+             JOIN r4_param_reference_idx v ON v.res_key = l.res_key \
+             WHERE l.tenant = sr.tenant AND l.project = sr.project \
+             AND l.resource_type = 'List' AND l.resource_id IN ($1, $2) \
+             AND l.deleted_at IS NULL \
+             AND v.param_identity = $3 AND v.target_id = sr.resource_id \
+             AND v.target_resource_type = sr.resource_type \
+             AND ((l.\"resource_id\" = $4)))"
+        );
+
+        // A column of the List table is joined for.
+        let current = [access_filter(List, Some("status=current"), None)];
+        let narrowed = clause_reading(Patient, "_list=a", &current).await.unwrap();
+        assert!(
+            narrowed
+                .sql
+                .contains("JOIN r4_list_idx lt ON lt.res_key = l.res_key AND lt.scope = $3"),
+            "{}",
+            narrowed.sql
+        );
+        assert!(
+            narrowed.sql.contains("lt.\"status_code\" = $4"),
+            "{}",
+            narrowed.sql
+        );
+    }
+
+    /// A constraint that itself follows a chain or reads a `List` is written
+    /// inside the level it narrows, under aliases of its own, and reads what
+    /// its policy wrote: the caller's rows do not narrow it in turn.
+    #[tokio::test]
+    async fn a_constraint_reads_through_under_its_own_aliases() {
+        use AnyResourceType::{List, Observation, Organization, Patient};
+
+        let own = [
+            access_filter(
+                Patient,
+                Some("organization.name=Clinic"),
+                Some("_list=hidden"),
+            ),
+            access_filter(Organization, Some("_id=o-1"), None),
+            access_filter(List, Some("_id=l-1"), None),
+        ];
+        let narrowed = clause_reading(Observation, "subject:Patient.name=Smith", &own)
+            .await
+            .unwrap();
+        // The constraint's chain reads the reference on the level's row.
+        assert!(
+            narrowed.sql.contains(
+                "FROM r4_resource_idx c0_c0 WHERE c0_c0.tenant = sr.tenant \
+                 AND c0_c0.project = sr.project AND c0_c0.resource_type = 'Organization' \
+                 AND c0_c0.deleted_at IS NULL \
+                 AND (ct0.\"organization_id\" = c0_c0.resource_id \
+                 AND ct0.\"organization_type\" = 'Organization')"
+            ),
+            "{}",
+            narrowed.sql
+        );
+        // So the level joins the Patient table, which nothing else reads.
+        assert!(narrowed.sql.contains("JOIN r4_patient_idx ct0 "));
+        // Its `_list` names the level's row, not the searched one.
+        assert!(
+            narrowed.sql.contains(
+                "FROM r4_resource_idx l_c0 JOIN r4_param_reference_idx v \
+                 ON v.res_key = l_c0.res_key"
+            ),
+            "{}",
+            narrowed.sql
+        );
+        assert!(
+            narrowed.sql.contains(
+                "v.target_id = c0.resource_id AND v.target_resource_type = c0.resource_type"
+            ),
+            "{}",
+            narrowed.sql
+        );
+        // Neither is narrowed by the caller's Organizations or Lists.
+        assert!(!narrowed.sql.contains("c0_c0.\"resource_id\""));
+        assert!(!narrowed.sql.contains("l_c0.\"resource_id\" ="));
+    }
+
+    /// What the server adds reads what it was written to: only the caller's
+    /// own parameters are narrowed.
+    #[tokio::test]
+    async fn what_the_server_adds_is_not_narrowed() {
+        use AnyResourceType::{Observation, Patient};
+
+        let options = SearchOptions {
+            filters: vec![filter("subject:Patient.name=Smith")],
+            access_filters: vec![
+                access_filter(Observation, Some("patient:Patient.gender=female"), None),
+                access_filter(Patient, Some("_id=p-1"), None),
+            ]
+            .into(),
+            ..Default::default()
+        };
+        let searched = SearchScope {
+            access_filters: &options.access_filters,
+            ..scope(Some(&Observation))
+        };
+        // The filter and the searched type's entry; another type's entry is
+        // for what the caller's own parameters read of it.
+        let added = added_clauses(&searched, Some(&options)).await.unwrap();
+        assert_eq!(added.len(), 2);
+        for clause in &added {
+            assert!(clause.sql.contains("c0.resource_type = 'Patient'"));
+            assert!(!clause.sql.contains("c0.\"resource_id\""), "{}", clause.sql);
+        }
+    }
+
+    /// A type listed more than once is held to every entry, and the searched
+    /// type's own entry holds where a parameter is followed back into it.
+    #[tokio::test]
+    async fn every_access_filter_of_a_type_is_applied() {
+        use AnyResourceType::{Observation, Patient};
+
+        let twice = [
+            access_filter(Patient, Some("_id=p-1,p-2"), None),
+            access_filter(Patient, None, Some("_id=p-2")),
+        ];
+        let narrowed = clause_reading(Observation, "subject:Patient._id=a", &twice)
+            .await
+            .unwrap();
+        assert!(
+            narrowed.sql.contains(
+                "AND ((c0.\"resource_id\" = ANY($1::text[]))) \
+                 AND ((c0.\"resource_id\" = $2)) IS NOT TRUE \
+                 AND ((c0.\"resource_id\" = $3)))"
+            ),
+            "{}",
+            narrowed.sql
+        );
+
+        let own = [access_filter(Patient, Some("_id=p-1"), None)];
+        let narrowed = clause_reading(Patient, "link:Patient._id=a", &own)
+            .await
+            .unwrap();
+        assert!(
+            narrowed
+                .sql
+                .contains("AND ((c0.\"resource_id\" = $2)) AND ((c0.\"resource_id\" = $3)))"),
+            "{}",
+            narrowed.sql
+        );
+    }
+
+    /// A constraint this backend cannot apply refuses the search, as one on
+    /// the searched type does: it is not read through without it.
+    #[tokio::test]
+    async fn rows_that_cannot_be_applied_refuse_the_chain() {
+        use AnyResourceType::{Observation, Patient};
+
+        let unindexed = [access_filter(Patient, None, Some("_text=secret"))];
+        let error = clause_reading(Observation, "subject:Patient.name=Smith", &unindexed)
+            .await
+            .expect_err("nothing is indexed for _text");
+        assert_eq!(error.http_status(), 403);
+        assert!(!error.to_string().contains("_text"), "{error}");
+    }
+
     #[test]
     fn type_clause_binds_each_type() {
         let clause = type_clause(&[AnyResourceType::Patient, AnyResourceType::Observation]);
@@ -1625,6 +2030,7 @@ mod tests {
             resource_type: Some(&AnyResourceType::Patient),
             release: FHIRRelease::R4,
             indexed_only: false,
+            access_filters: &[],
         };
         assert!(
             resolve_parameter(&scope, Some(&AnyResourceType::Patient), "_text")
@@ -1650,6 +2056,7 @@ mod tests {
             resource_type,
             release: FHIRRelease::R4,
             indexed_only: false,
+            access_filters: &[],
         }
     }
 
@@ -1731,8 +2138,8 @@ mod tests {
     }
 
     /// Patient A's Observations, not patient B's.
-    fn a_not_b() -> Rows {
-        Rows {
+    fn a_not_b() -> AccessFilter {
+        AccessFilter {
             resource_type: AnyResourceType::Observation,
             permit: Some(filter("patient=Patient/A")),
             deny: filter("patient=Patient/B"),
@@ -1757,7 +2164,9 @@ mod tests {
     #[tokio::test]
     async fn a_search_of_the_type_gets_its_rows_in_the_query() {
         let observations = AnyResourceType::Observation;
-        let clauses = rows_clauses(&scope(Some(&observations)), &a_not_b())
+        let searched = scope(Some(&observations));
+        let row = searched.root_row();
+        let clauses = access_filter_clauses(&searched, &row, &a_not_b())
             .await
             .unwrap();
         let [permit, deny] = clauses.as_slice() else {
@@ -1770,25 +2179,25 @@ mod tests {
         assert_binds(deny);
 
         // No permit side lets every row through; no deny side hides none.
-        let everything = Rows {
+        let everything = AccessFilter {
             permit: None,
             deny: AnyOf(vec![]),
             ..a_not_b()
         };
         assert!(
-            rows_clauses(&scope(Some(&observations)), &everything)
+            access_filter_clauses(&searched, &row, &everything)
                 .await
                 .unwrap()
                 .is_empty()
         );
         // An empty permit side lets none through.
-        let nothing = Rows {
+        let nothing = AccessFilter {
             permit: Some(AnyOf(vec![])),
             deny: AnyOf(vec![]),
             ..a_not_b()
         };
-        assert!(nothing.is_none());
-        let clauses = rows_clauses(&scope(Some(&observations)), &nothing)
+        assert!(nothing.matches_nothing());
+        let clauses = access_filter_clauses(&searched, &row, &nothing)
             .await
             .unwrap();
         assert_eq!(clauses.len(), 1);
@@ -1797,7 +2206,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_search_across_types_narrows_only_the_rows_of_the_type() {
-        let clause = typed_rows_clause(&scope(None), &a_not_b()).await.unwrap();
+        let clause = typed_access_filter_clause(&scope(None), &a_not_b())
+            .await
+            .unwrap();
         assert!(
             clause.sql.starts_with(
                 "(sr.resource_type <> $1 OR EXISTS (SELECT 1 FROM r4_observation_idx rt "
@@ -1812,12 +2223,14 @@ mod tests {
         assert_binds(&clause);
 
         // One whose clauses read only the shared rows joins no type table.
-        let tagged = Rows {
+        let tagged = AccessFilter {
             resource_type: AnyResourceType::Observation,
             permit: Some(filter("_tag=a")),
             deny: AnyOf(vec![]),
         };
-        let clause = typed_rows_clause(&scope(None), &tagged).await.unwrap();
+        let clause = typed_access_filter_clause(&scope(None), &tagged)
+            .await
+            .unwrap();
         assert!(!clause.sql.contains("r4_observation_idx"), "{}", clause.sql);
         assert_binds(&clause);
     }
@@ -1829,7 +2242,7 @@ mod tests {
     async fn a_constraint_is_applied_as_strictly_as_it_was_checked() {
         let observations = AnyResourceType::Observation;
         let options = |deny: &str| SearchOptions {
-            rows: vec![Rows {
+            access_filters: vec![AccessFilter {
                 deny: filter(deny),
                 ..a_not_b()
             }]
