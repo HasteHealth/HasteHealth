@@ -719,8 +719,9 @@ export default function Home(): ReactNode {
       </Head>
       <main id="tw-scope" ref={page} className="text-ink-950">
         {/* The ribbon is drawn behind the hero and the first row of the
-            product grid, and is cut off at the bottom of that row: of the
-            first tile, where the grid is one column. */}
+            product grid, and is cut off at the bottom of that row. On a
+            phone, where that row is the first tile, it turns under the
+            tile's bottom instead. */}
         <div className="relative isolate">
           <HeroRibbon beside={copy} until={firstRow} />
           <Hero copy={copy} />
