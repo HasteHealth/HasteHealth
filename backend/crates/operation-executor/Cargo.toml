@@ -16,10 +16,10 @@ haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*"
 haste-fhir-serialization-json = { path = "../fhir-serialization-json", version = "0.*" }
 haste-reflect = { path = "../reflect", version = "0.*" }
 
-deno_ast = { version = "0.53.3", default-features = false, features = [
+deno_ast = { version = "0.54.0", default-features = false, features = [
     "transpiling",
 ] }
-deno_core = { version = "=0.414.0", default-features = false, features = [
+deno_core = { version = "=0.415.0", default-features = false, features = [
     "v8",
     "reactor-tokio",
 ] }
@@ -31,7 +31,7 @@ json-patch = { workspace = true }
 serde = { workspace = true }
 
 [build-dependencies]
-deno_core = { version = "=0.414.0", default-features = false, features = [
+deno_core = { version = "=0.415.0", default-features = false, features = [
     "v8",
     "reactor-tokio",
 ] }

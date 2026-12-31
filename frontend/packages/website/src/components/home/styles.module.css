@@ -1,17 +1,18 @@
 /*
  * Homepage-only styles: the product tiles and what moves inside them when
- * they are hovered, the agent session's step-by-step reveal, and the
- * conformance cells. What the marketing pages share (hero backdrop, load-in,
- * card hover) is in src/components/site/styles.module.css. Everything here
- * is switched off under `prefers-reduced-motion` at the bottom of this file.
+ * they are hovered, the agent session's step-by-step reveal, the conformance
+ * cells and the panels' backdrops. What the marketing pages share (hero
+ * backdrop, load-in, card hover) is in src/components/site/styles.module.css.
+ * Everything here is switched off under `prefers-reduced-motion` at the
+ * bottom of this file.
  */
 
 /* ---------------------------------------------------------------------------
  * Product tiles
  *
  * A tile is a link. Hovering it tints the border and lets the illustration
- * inside respond: a few elements take the brand colour or lift, one after
- * another (`--i` is the element's place in the sequence). Every illustration
+ * inside respond: a few elements take the brand colour, one after another
+ * (`--i` is the element's place in the sequence). Every illustration
  * is complete at rest; the hover only adds the accent, so a touch screen or
  * a keyboard sees the same picture.
  * ------------------------------------------------------------------------- */
@@ -30,7 +31,7 @@
     0 16px 40px -24px rgb(15 23 42 / 0.2);
 }
 
-/* A chip, a row, a verdict: grey at rest, brand on hover. */
+/* A chip or a row: grey at rest, brand on hover. */
 .accent {
   transition:
     color 250ms ease calc(var(--i, 0) * 80ms),
@@ -44,9 +45,10 @@
   background-color: var(--color-brand-50);
 }
 
-/* A status code with a dot before it; the dot lights on hover. */
+/* A status code with a dot before it; the dot lights on hover. The code is
+   text, so at rest it is a grey that reads on white (slate-600, 7.6:1). */
 .status {
-  color: var(--color-slate-400);
+  color: var(--color-slate-600);
   transition: color 250ms ease calc(var(--i, 0) * 90ms);
 }
 
@@ -68,18 +70,6 @@
 
 .tile:hover .status::before {
   background: var(--color-brand-500);
-}
-
-/* A small card that lifts a little. */
-.lift {
-  transition:
-    transform 250ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 60ms),
-    border-color 250ms ease calc(var(--i, 0) * 60ms);
-}
-
-.tile:hover .lift {
-  transform: translate3d(0, -0.1875rem, 0);
-  border-color: var(--color-brand-300);
 }
 
 /* A text cursor at the end of a line of code, blinking while hovered. */
@@ -225,6 +215,228 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * Backdrops
+ *
+ * A quiet pattern behind a section's copy (Backdrop.tsx). The element is a
+ * grey fill that a mask cuts the pattern out of: dots, ticks or rings.
+ * Behind the mask one or two lights in the ribbon's colours (`--ribbon-0` to
+ * `--ribbon-4`) move, slowly, so the pattern takes their colour where they
+ * pass. Only transforms are animated. A browser without the mask shows
+ * nothing.
+ * ------------------------------------------------------------------------- */
+
+.backdrop {
+  position: absolute;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-slate-200);
+}
+
+@supports not (mask-composite: intersect) {
+  .backdrop {
+    display: none;
+  }
+}
+
+.backdrop::before,
+.backdrop::after {
+  content: "";
+  position: absolute;
+  opacity: 0.75;
+}
+
+/*
+ * Dots either side of the page's middle, where the copy is: a column
+ * `--clear` wide is left empty, and the dots are laid out from the middle so
+ * that it ends between two of them. Each side has a light that wanders. A
+ * light is at the middle of a box twice the size of the backdrop, so moving
+ * the box by a share of itself moves the light by twice that share of the
+ * backdrop. Across and down are two animations of different lengths: a
+ * light's path does not repeat for minutes.
+ */
+.dots {
+  --clear: 860px;
+  background: var(--color-slate-300);
+  mask:
+    radial-gradient(circle, #000 1px, transparent 1.6px) 50% 0 / 20px 20px,
+    linear-gradient(
+      90deg,
+      #000 calc(50% - var(--clear) / 2),
+      transparent 0 calc(50% + var(--clear) / 2),
+      #000 0
+    );
+  mask-composite: intersect;
+}
+
+.dots::before,
+.dots::after {
+  inset: -50%;
+}
+
+.dots::before {
+  --from: -24%;
+  --to: -15%;
+  background: radial-gradient(
+    11rem circle,
+    var(--ribbon-0),
+    var(--ribbon-1) 45%,
+    transparent
+  );
+  translate: -19% 0;
+  transform: translateY(-9%);
+  animation:
+    wander-across 23s ease-in-out -9s infinite alternate,
+    wander-down 37s ease-in-out -30s infinite alternate;
+}
+
+.dots::after {
+  --from: 15%;
+  --to: 24%;
+  background: radial-gradient(
+    12rem circle,
+    var(--ribbon-3),
+    var(--ribbon-4) 50%,
+    transparent
+  );
+  translate: 20% 0;
+  transform: translateY(6%);
+  animation:
+    wander-across 29s ease-in-out -11s infinite alternate,
+    wander-down 31s ease-in-out -4s infinite alternate-reverse;
+}
+
+@keyframes wander-across {
+  from {
+    translate: var(--from) 0;
+  }
+  to {
+    translate: var(--to) 0;
+  }
+}
+
+@keyframes wander-down {
+  from {
+    transform: translateY(-19%);
+  }
+  to {
+    transform: translateY(19%);
+  }
+}
+
+/*
+ * Ticks along a line, short at rest (`--rest` is the room above them). A
+ * swell `--swell` wide runs along the line: under it the ticks take the
+ * ribbon's colours and stand as tall as its outline. The swell is the left
+ * end of a box that is the line and the swell long, so moving the box its
+ * own length takes the swell from off one end to off the other.
+ */
+.ticks {
+  --rest: calc(100% - 0.4rem);
+  --swell: 16rem;
+  mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 8px);
+  background: linear-gradient(
+    transparent var(--rest),
+    var(--color-slate-300) var(--rest)
+  );
+}
+
+.ticks::before {
+  inset: 0 0 0 calc(-1 * var(--swell));
+  background: linear-gradient(
+      90deg,
+      var(--ribbon-0),
+      var(--ribbon-1),
+      var(--ribbon-2),
+      var(--ribbon-3),
+      var(--ribbon-4)
+    )
+    0 0 / var(--swell) 100% no-repeat;
+  clip-path: polygon(
+    0 var(--rest),
+    calc(var(--swell) * 0.0625) calc(var(--rest) * 0.962),
+    calc(var(--swell) * 0.125) calc(var(--rest) * 0.854),
+    calc(var(--swell) * 0.1875) calc(var(--rest) * 0.691),
+    calc(var(--swell) * 0.25) calc(var(--rest) * 0.500),
+    calc(var(--swell) * 0.3125) calc(var(--rest) * 0.309),
+    calc(var(--swell) * 0.375) calc(var(--rest) * 0.146),
+    calc(var(--swell) * 0.4375) calc(var(--rest) * 0.038),
+    calc(var(--swell) * 0.5) 0,
+    calc(var(--swell) * 0.5625) calc(var(--rest) * 0.038),
+    calc(var(--swell) * 0.625) calc(var(--rest) * 0.146),
+    calc(var(--swell) * 0.6875) calc(var(--rest) * 0.309),
+    calc(var(--swell) * 0.75) calc(var(--rest) * 0.500),
+    calc(var(--swell) * 0.8125) calc(var(--rest) * 0.691),
+    calc(var(--swell) * 0.875) calc(var(--rest) * 0.854),
+    calc(var(--swell) * 0.9375) calc(var(--rest) * 0.962),
+    var(--swell) var(--rest),
+    var(--swell) 100%,
+    0 100%
+  );
+  transform: translate3d(42%, 0, 0);
+  animation: swell 18s linear infinite;
+}
+
+@keyframes swell {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/*
+ * Rings about the box's bottom left corner, a quarter of each, one every
+ * 25px out to the box's edge. A pulse spreads from the corner across them
+ * and fades as it leaves.
+ */
+.rings {
+  width: 225px;
+  height: 225px;
+  border-top-right-radius: 100%;
+  mask: repeating-radial-gradient(
+    circle at 0 100%,
+    transparent 0 22.6px,
+    #000 23px 24px,
+    transparent 24.4px 25px
+  );
+}
+
+.rings::before {
+  inset: 0;
+  background: radial-gradient(
+    circle farthest-side at 0 100%,
+    transparent 50%,
+    var(--ribbon-0) 58%,
+    var(--ribbon-2) 68%,
+    var(--ribbon-4) 78%,
+    transparent 86%
+  );
+  transform-origin: 0 100%;
+  transform: scale(0.85);
+  animation: pulse 10s cubic-bezier(0.3, 0.5, 0.5, 1) infinite;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0;
+    transform: scale(0.08);
+  }
+  12% {
+    opacity: 0.75;
+  }
+  55% {
+    opacity: 0.75;
+  }
+  85%,
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
 /* Paper has no scroll position: print everything, armed or not. */
 @media print {
   .session[data-reveal="armed"] .step,
@@ -244,19 +456,16 @@
   .accent,
   .status,
   .status::before,
-  .lift,
   .session .step,
   .session .tick,
   .cells .cell {
     transition: none;
   }
 
-  .tile:hover .lift {
-    transform: none;
-  }
-
   .tile:hover .caret,
-  .live::after {
+  .live::after,
+  .backdrop::before,
+  .backdrop::after {
     animation: none;
   }
 

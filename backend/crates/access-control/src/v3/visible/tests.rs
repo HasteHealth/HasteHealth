@@ -1,7 +1,7 @@
 //! The visible set: per granting policy, deny constraints from every policy, gates,
 //! substitution, failing closed, and normalization.
 
-use super::{Branch, Visible, constrained_types, visible};
+use super::{Branch, Visible, constrained_types, constrains, visible};
 use crate::{
     request_reflection::RequestReflection,
     v3::{AttributeValues, Environment, Principal},
@@ -317,6 +317,24 @@ fn the_constrained_types_are_types_of_the_release() {
             AnyResourceType::DeviceAssociation
         ]
     );
+}
+
+/// A type is constrained when a constraint rule names it, at any depth, in any policy.
+#[test]
+fn a_type_is_constrained_when_a_constraint_rule_names_it() {
+    let nested = policy(
+        "nested",
+        vec![decision(
+            "permit",
+            "true",
+            vec![constraint("deny", "Observation", "status=cancelled")],
+        )],
+    );
+    let plain = policy("plain", vec![decision("permit", "true", vec![])]);
+    assert!(constrains([&plain, &nested], AnyResourceType::Observation));
+    assert!(!constrains([&plain, &nested], AnyResourceType::Patient));
+    assert!(!constrains([&plain], AnyResourceType::Observation));
+    assert!(!constrains([], AnyResourceType::Observation));
 }
 
 #[test]

@@ -184852,9 +184852,10 @@ export default {
         token_endpoint: 8,
         userinfo_endpoint: 9,
         jwks_uri: 10,
-        scopes: 11,
-        client: 12,
-        pkce: 15,
+        issuer: 11,
+        scopes: 12,
+        client: 13,
+        pkce: 16,
       },
       cardinality: "single",
     },
@@ -184927,6 +184928,22 @@ export default {
       base: "IdentityProvider",
       type: "string",
       definition: {
+        path: "IdentityProvider.oidc.issuer",
+        min: 0,
+        max: "1",
+        type: [
+          {
+            code: "string",
+          },
+        ],
+      },
+      cardinality: "single",
+    },
+    {
+      _type_: "type",
+      base: "IdentityProvider",
+      type: "string",
+      definition: {
         path: "IdentityProvider.oidc.scopes",
         min: 0,
         max: "*",
@@ -184953,8 +184970,8 @@ export default {
         ],
       },
       properties: {
-        clientId: 13,
-        secret: 14,
+        clientId: 14,
+        secret: 15,
       },
       cardinality: "single",
     },
@@ -185005,8 +185022,8 @@ export default {
         ],
       },
       properties: {
-        code_challenge_method: 16,
-        enabled: 17,
+        code_challenge_method: 17,
+        enabled: 18,
       },
       cardinality: "single",
     },

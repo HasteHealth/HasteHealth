@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/fhir-types",
-  "version": "0.138.2",
+  "version": "0.140.0",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -32,7 +32,7 @@
     "./shared/types": "./lib/generated/shared/types.js"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "typescript": "6.0.3"
   },
   "files": [

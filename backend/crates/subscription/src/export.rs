@@ -5,8 +5,8 @@
 //! `cargo run subscription export` and committed; CI re-runs it with `--check`.
 
 use crate::{
-    OPERATION_POINTS, OperationPoints, REQUEST_BUDGET_WINDOW_MINUTES, RequestBudget, ResourceLimit,
-    TIERS, TierLimits,
+    InstallBudget, OPERATION_POINTS, OperationPoints, REQUEST_BUDGET_WINDOW_MINUTES, RequestBudget,
+    ResourceLimit, TIERS, TierLimits,
 };
 use serde::Serialize;
 
@@ -52,6 +52,9 @@ pub struct ExportedTier<'a> {
     pub request_budget_label: String,
     /// The total resource cap rendered for display, e.g. `"250,000"`.
     pub total_resources_label: String,
+    /// What a package install may take rendered for display, e.g.
+    /// `"1 every 2 minutes, up to 10 packages and 100 MiB"`.
+    pub package_installs_label: String,
     /// What the budget buys, for the explanatory line under it.
     pub budget_examples: BudgetExamples,
 }
@@ -109,6 +112,30 @@ fn resource_label(limit: &ResourceLimit) -> String {
     }
 }
 
+fn installs_label(budget: &InstallBudget) -> String {
+    const MIB: u64 = 1024 * 1024;
+
+    match budget {
+        InstallBudget::Metered {
+            interval_seconds,
+            max_packages,
+            max_bytes,
+        } => {
+            let every = match interval_seconds {
+                60 => "minute".to_string(),
+                seconds if seconds.is_multiple_of(60) => format!("{} minutes", seconds / 60),
+                seconds => format!("{seconds} seconds"),
+            };
+
+            format!(
+                "1 every {every}, up to {max_packages} packages and {} MiB",
+                with_separators(max_bytes / MIB)
+            )
+        }
+        InstallBudget::Unmetered => "Unmetered".to_string(),
+    }
+}
+
 /// Builds the export from [`TIERS`].
 pub fn build() -> Export<'static> {
     Export {
@@ -121,6 +148,7 @@ pub fn build() -> Export<'static> {
                 limits,
                 request_budget_label: budget_label(&limits.request_budget),
                 total_resources_label: resource_label(&limits.total_resources),
+                package_installs_label: installs_label(&limits.package_installs),
                 budget_examples: BudgetExamples::for_budget(
                     &limits.request_budget,
                     &OPERATION_POINTS,
@@ -153,10 +181,15 @@ mod tests {
         assert_eq!(free.limits.tier, SubscriptionTier::Free);
         assert_eq!(free.request_budget_label, "500,000 points / 15 minutes");
         assert_eq!(free.total_resources_label, "250,000");
+        assert_eq!(
+            free.package_installs_label,
+            "1 every 2 minutes, up to 10 packages and 100 MiB"
+        );
 
         let self_hosted = export.tiers.last().expect("tiers are not empty");
         assert_eq!(self_hosted.request_budget_label, "Unmetered");
         assert_eq!(self_hosted.total_resources_label, "Unlimited");
+        assert_eq!(self_hosted.package_installs_label, "Unmetered");
     }
 
     #[test]
@@ -207,8 +240,18 @@ mod tests {
             serde_json::json!({"points": 500_000})
         );
 
+        assert_eq!(
+            tiers[0]["package_installs"],
+            serde_json::json!({"metered": {
+                "interval_seconds": 120,
+                "max_packages": 10,
+                "max_bytes": 104_857_600
+            }})
+        );
+
         // Uncapped limits are the bare tag string, not `{"unlimited": null}`.
         assert_eq!(tiers[1]["total_resources"], serde_json::json!("unlimited"));
+        assert_eq!(tiers[1]["package_installs"], serde_json::json!("unmetered"));
         assert_eq!(tiers[3]["request_budget"], serde_json::json!("unmetered"));
     }
 

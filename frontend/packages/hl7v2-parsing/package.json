@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/hl7v2-parsing",
-  "version": "0.138.2",
+  "version": "0.140.0",
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
@@ -12,7 +12,7 @@
   "devDependencies": {
     "@jest/globals": "^30.5.2",
     "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "6.0.3"
   },
   "files": [

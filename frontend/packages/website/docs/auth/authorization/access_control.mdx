@@ -130,11 +130,21 @@ Each rule has an optional `target` (should this rule run at all?) and a `conditi
 - **effect**: `permit` (default) or `deny`
 - **combineBehavior**: `all-of` (every child rule must pass) or `any` (one is enough)
 
+A policy grants a request when at least one of its rules permits it and none denies it. A rule whose `target` is false is skipped. A `permit` rule whose target holds and whose `condition` is false denies the request, so several rules without targets must all pass; give each rule a `target` to make them alternatives. A `deny` rule denies where its condition is true and is skipped otherwise.
+
 ## Policy Evaluation
 
 1. Each request looks up every `AccessPolicyV2` reachable through the user's (or client's) `AccessPolicyV2Assignment`s, in its current version. A server keeps what it looked up for [`access_control.policy_cache_seconds`](/docs/reference/configuration#access_control) (30 seconds by default), so a policy edited or deleted, or an assignment removed, applies within that time without signing in again. A new assignment applies the same way once the search index has it.
 2. Each policy runs its engine
 3. **Any** policy granting access is enough — the request is denied only if every policy denies
+
+### Searches that read another type
+
+A search parameter can match by what another resource holds: a chained parameter (`Observation?subject:Patient.family=Smith`) by the resources a match references, and `_list` by the entries of a `List`. Such a search is held to the policies for each type it reads that way, as a search of that type is. `subject:Patient.organization.name` reads `Patient` and `Organization`; `_list` reads `List`.
+
+The search is refused (`forbidden`) when the policies don't grant searching one of those types. Where they grant only some resources of a type, the search reads only those: a chained parameter follows a reference only to a resource the caller could find by searching its type, and `_list` reads only a `List` the caller could find. A resource outside them matches nothing, as if it weren't there. The same holds for the search of a conditional update or delete, and of a conditional reference in a transaction.
+
+`_include` and `_revinclude` add resources of other types to what a search returns. One is added only if the policies grant searching its type and a search of that type would return it, and only if they grant reading it. The rest are left out; the search still returns its matches.
 
 ## Best Practices
 

@@ -89,12 +89,16 @@ pub struct IDPSessionInfo {
     pub code_verifier: Option<String>,
 }
 
-fn federated_session_info_key(idp_id: &str) -> String {
-    format!("federated_initiate_{}", idp_id)
+/// Where a session keeps the login started in `tenant` with the identity
+/// provider. Neither id holds a `/`.
+fn federated_session_info_key(tenant: &TenantId, idp_id: &str) -> String {
+    format!("federated_initiate_{}/{}", tenant.as_ref(), idp_id)
 }
 
+/// The login the session started in `tenant` with `idp`.
 pub async fn get_idp_session_info(
     session: &Session,
+    tenant: &TenantId,
     idp: &IdentityProvider,
 ) -> Result<IDPSessionInfo, OperationOutcomeError> {
     let idp_id = idp
@@ -103,7 +107,7 @@ pub async fn get_idp_session_info(
         .ok_or(AuthError::IdentityProviderMissingId)?;
 
     let info: IDPSessionInfo = session
-        .get(federated_session_info_key(idp_id).as_str())
+        .get(federated_session_info_key(tenant, idp_id).as_str())
         .await
         .map_err(|_| {
             OperationOutcomeError::error(
@@ -123,6 +127,7 @@ pub async fn get_idp_session_info(
 
 async fn set_session_info(
     session: &mut Session,
+    tenant: &TenantId,
     project_id: ProjectId,
     idp: &IdentityProvider,
     uri: &OriginalUri,
@@ -156,7 +161,7 @@ async fn set_session_info(
     }
 
     session
-        .insert(federated_session_info_key(idp_id).as_str(), &info)
+        .insert(federated_session_info_key(tenant, idp_id).as_str(), &info)
         .await
         .map_err(|_| {
             OperationOutcomeError::error(
@@ -241,7 +246,8 @@ async fn create_federated_authorization_url(
                 )?,
             );
 
-        let info = set_session_info(session, project, identity_provider, original_uri).await?;
+        let info =
+            set_session_info(session, tenant, project, identity_provider, original_uri).await?;
         authorization_url
             .query_pairs_mut()
             .append_pair("state", &info.state);
@@ -305,6 +311,45 @@ pub async fn federated_initiate<
 mod tests {
     use super::*;
     use haste_fhir_model::shared::generated::resources::IdentityProviderOidcClient;
+    use tower_sessions_sqlx_store::PostgresStore;
+
+    /// A session that is never saved, so its store is never reached.
+    fn unsaved_session() -> Session {
+        let pool = sqlx::PgPool::connect_lazy("postgres://unused.invalid/unused").unwrap();
+        Session::new(None, Arc::new(PostgresStore::new(pool)), None)
+    }
+
+    /// Two tenants may each have an identity provider of one id, and a
+    /// browser has one session for both.
+    #[tokio::test]
+    async fn a_login_is_found_only_in_the_tenant_that_started_it() {
+        let tenant = |id: &str| TenantId::new(id.to_string()).unwrap();
+        let (started_in, other) = (tenant("tenant-a"), tenant("tenant-b"));
+        let idp = IdentityProvider {
+            id: Some("sso".to_string()),
+            ..Default::default()
+        };
+        let uri = OriginalUri(
+            "/w/tenant-a/prod/api/v1/oidc/federated/sso/initiate"
+                .parse()
+                .unwrap(),
+        );
+        let mut session = unsaved_session();
+
+        let started = set_session_info(
+            &mut session,
+            &started_in,
+            ProjectId::new("prod".to_string()).unwrap(),
+            &idp,
+            &uri,
+        )
+        .await
+        .unwrap();
+
+        let found = get_idp_session_info(&session, &started_in, &idp).await;
+        assert_eq!(found.unwrap().state, started.state);
+        assert!(get_idp_session_info(&session, &other, &idp).await.is_err());
+    }
 
     fn oidc(scopes: Option<Vec<&str>>) -> IdentityProviderOidc {
         IdentityProviderOidc {

@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/operation-outcomes",
-  "version": "0.138.2",
+  "version": "0.140.0",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -19,7 +19,7 @@
     "@jest/globals": "^30.5.2",
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "6.0.3"
   },
   "files": [

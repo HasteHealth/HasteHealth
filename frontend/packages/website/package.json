@@ -1,6 +1,6 @@
 {
 	"name": "@haste-health/website",
-	"version": "0.138.2",
+	"version": "0.140.0",
 	"private": true,
 	"scripts": {
 		"docusaurus": "docusaurus",
@@ -36,10 +36,10 @@
 		"@haste-health/fhir-types": "workspace:^",
 		"@tailwindcss/postcss": "^4.3.5",
 		"autoprefixer": "^10.7.1",
-		"postcss": "^8.5.34",
+		"postcss": "^8.5.35",
 		"tailwindcss": "^4.3.5",
 		"typescript": "~6.0.3",
-		"wrangler": "^4.172.1"
+		"wrangler": "^4.177.0"
 	},
 	"browserslist": {
 		"production": [

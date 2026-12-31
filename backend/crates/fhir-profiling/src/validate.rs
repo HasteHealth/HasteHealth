@@ -17,6 +17,7 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 
 use crate::{
+    budget::{Budget, SLICE_COST},
     compile::{MaxCardinality, Node, NodeId, Slicing, SlicingError},
     graph::{BindingCodes, GraphProfile, Link, ProfileGraph, TargetError},
     slicing::{items, matches_discriminator},
@@ -37,25 +38,72 @@ struct State<'g> {
     /// as `(profile, value address)` pairs, so a profile that names itself, or
     /// a cycle of profiles, is applied to a value once.
     applied: Vec<(usize, usize)>,
+    budget: Budget,
 }
 
-/// Validates `value` against the graph's root profile.
+impl State<'_> {
+    /// Spends `cost` of the validation's budget.
+    fn spend(&self, cost: usize) -> Result<(), OperationOutcomeError> {
+        if self.budget.spend(cost) {
+            Ok(())
+        } else {
+            Err(too_costly())
+        }
+    }
+
+    /// Adds an issue. Each byte of its text costs one: an issue quotes its pattern or
+    /// fixed value, of any size, for each value that does not match.
+    fn report(
+        &mut self,
+        location: String,
+        severity: BoundCode<IssueSeverity>,
+        code: BoundCode<IssueType>,
+        diagnostic: String,
+    ) -> Result<(), OperationOutcomeError> {
+        self.spend(location.len() + diagnostic.len())?;
+        self.issues
+            .push(issue(location, severity, code, diagnostic));
+        Ok(())
+    }
+}
+
+/// What a validation out of budget answers: 422, as the resource and its profile are
+/// well formed but together past this server's limits.
+fn too_costly() -> OperationOutcomeError {
+    let error = OperationOutcomeError::error(
+        IssueType::too_costly(),
+        "Validating the resource against its profile takes too much work: the profile \
+         holds too many slices, types or pattern values for the values of the resource."
+            .to_string(),
+    );
+    OperationOutcomeError::unprocessable(error.outcome().clone())
+}
+
+/// Validates `value` against the graph's root profile, at a cost of at most `max_cost`
+/// ([`crate::budget`]).
 ///
 /// # Errors
 ///
 /// Returns an error when the profile cannot be evaluated: a nested profile
 /// that does not resolve, a discriminator that is not supported, an invalid
-/// cardinality.
+/// cardinality. Returns `too-costly` (422) when the budget runs out.
 pub(crate) fn validate(
     graph: &ProfileGraph,
     value: &dyn MetaValue,
+    max_cost: u64,
 ) -> Result<Vec<OperationOutcomeIssue>, OperationOutcomeError> {
     let mut state = State {
         location: Vec::with_capacity(16),
         issues: Vec::new(),
         applied: vec![(0, std::ptr::from_ref(value).addr())],
+        budget: Budget::new(max_cost),
     };
     validate_node(graph, &mut state, 0, 0, Some(value))?;
+    // A comparison out of budget answers without having compared, and the walk ends the
+    // next time it spends. This ends one that had nothing more to spend on.
+    if state.budget.exhausted() {
+        return Err(too_costly());
+    }
     Ok(state.issues)
 }
 
@@ -112,6 +160,7 @@ fn validate_node<'g>(
 ) -> Result<(), OperationOutcomeError> {
     let definition = &graph.profiles[profile].compiled.nodes[node];
     let count = value.map_or(0, |value| items(value).count());
+    state.spend(1 + count)?;
     check_cardinality(state, definition, count)?;
     let Some(value) = value else {
         return Ok(());
@@ -136,7 +185,7 @@ fn check_cardinality(
 ) -> Result<(), OperationOutcomeError> {
     let count = count as u64;
     if count < definition.min {
-        state.issues.push(issue(
+        state.report(
             location(&state.location),
             IssueSeverity::error(),
             IssueType::required(),
@@ -144,14 +193,14 @@ fn check_cardinality(
                 "Element: '{}' Minimum number of required values not met expected at least '{}', found '{count}'",
                 definition.element_id, definition.min
             ),
-        ));
+        )?;
         return Ok(());
     }
     match &definition.max {
         MaxCardinality::Unbounded | MaxCardinality::Missing => Ok(()),
         MaxCardinality::Fixed(max) => {
             if count > *max {
-                state.issues.push(issue(
+                state.report(
                     location(&state.location),
                     IssueSeverity::error(),
                     IssueType::required(),
@@ -159,7 +208,7 @@ fn check_cardinality(
                         "Element: '{}' Too many values: expected at most '{max}', found '{count}'",
                         definition.element_id
                     ),
-                ));
+                )?;
             }
             Ok(())
         }
@@ -189,25 +238,25 @@ fn validate_item<'g>(
     validate_types(graph, state, profile, definition, item)?;
 
     if let Some(pattern) = definition.pattern.as_ref().map(PatternValue::value)
-        && !validate_pattern(item, pattern)?
+        && !validate_pattern(item, pattern, &state.budget)?
     {
-        state.issues.push(issue(
+        state.report(
             location(&state.location),
             IssueSeverity::error(),
             IssueType::value(),
             format!("Value does not match pattern: {pattern:?}"),
-        ));
+        )?;
     }
 
     if let Some(fixed) = definition.fixed.as_ref().map(FixedValue::value)
-        && !is_equal(item, fixed)?
+        && !is_equal(item, fixed, &state.budget)?
     {
-        state.issues.push(issue(
+        state.report(
             location(&state.location),
             IssueSeverity::error(),
             IssueType::value(),
             format!("Value does not match fixed value: {fixed:?}"),
-        ));
+        )?;
     }
 
     for &child in &definition.children {
@@ -252,12 +301,14 @@ fn validate_types<'g>(
     let Some(types) = definition.types.as_ref() else {
         return Ok(());
     };
-    let Some(matching) = types
+    let matching = types
         .iter()
-        .find(|type_| conformant_to_type(type_.code.as_deref(), value_type))
-    else {
+        .position(|type_| conformant_to_type(type_.code.as_deref(), value_type));
+    // The first type is read with the value; each type passed over costs one.
+    state.spend(matching.unwrap_or(types.len()))?;
+    let Some(matching) = matching.map(|at| &types[at]) else {
         // Reported without a location, as it always has been.
-        state.issues.push(issue(
+        state.report(
             String::new(),
             IssueSeverity::error(),
             IssueType::value(),
@@ -265,10 +316,11 @@ fn validate_types<'g>(
                 "Type '{value_type}' is not allowed for element '{}'",
                 definition.element_id
             ),
-        ));
+        )?;
         return Ok(());
     };
     for slot in &matching.profiles {
+        state.spend(1)?;
         let nested = match &graph.profiles[profile].links[*slot] {
             Link::Profile(nested) => *nested,
             link => return Err(link.error()),
@@ -311,6 +363,7 @@ fn validate_slicing<'g>(
     };
 
     let discriminators = slicing.discriminators.as_ref().map_err(slicing_error)?;
+    state.spend(slicing.slices.len() + candidates.len())?;
 
     // Each value goes to the first slice it matches, in slice order.
     let mut remaining = candidates;
@@ -348,12 +401,14 @@ fn validate_slicing<'g>(
                         ));
                     }
                     let target = &graph.profiles[target_profile].compiled.nodes[target_node];
+                    state.spend(SLICE_COST + discriminator.path.depth())?;
                     if !matches_discriminator(
                         discriminator.kind,
                         &discriminator.path,
                         target,
                         &matcher.binding,
                         candidate.1,
+                        &state.budget,
                     )? {
                         return Ok(false);
                     }
@@ -376,7 +431,7 @@ fn validate_slicing<'g>(
 
     for (slice, values) in slicing.slices.iter().zip(&assigned) {
         let slice_definition = &nodes[slice.node];
-        validate_slice_cardinality(state, graph_profile, root, slice_definition, values);
+        validate_slice_cardinality(state, graph_profile, root, slice_definition, values)?;
         for (index, value) in values {
             state.location.push(Segment::Field(&root.field));
             if let Some(index) = index {
@@ -445,11 +500,11 @@ fn validate_slice_cardinality<'g>(
     root: &'g Node,
     slice: &Node,
     values: &[Candidate<'_>],
-) {
+) -> Result<(), OperationOutcomeError> {
     let (min, max) = slice_cardinality(slice);
     let count = values.len() as u64;
     if count >= min && max.is_none_or(|max| count <= max) {
-        return;
+        return Ok(());
     }
     // Issues point at the first value of the slice, or nowhere when it has none.
     let first = values.first().map_or_else(String::new, |(index, _)| {
@@ -465,7 +520,7 @@ fn validate_slice_cardinality<'g>(
         rendered
     });
     if count < min {
-        state.issues.push(issue(
+        state.report(
             first.clone(),
             IssueSeverity::error(),
             IssueType::value(),
@@ -473,16 +528,17 @@ fn validate_slice_cardinality<'g>(
                 "Profile: '{}' Element: '{}' Minimum number of required values not met expected at least '{min}', found '{count}'",
                 graph_profile.compiled.id, slice.element_id
             ),
-        ));
+        )?;
     }
     if let Some(max) = max
         && count > max
     {
-        state.issues.push(issue(
+        state.report(
             first,
             IssueSeverity::error(),
             IssueType::value(),
             format!("Cardinality too high: expected at most '{max}', found '{count}'"),
-        ));
+        )?;
     }
+    Ok(())
 }

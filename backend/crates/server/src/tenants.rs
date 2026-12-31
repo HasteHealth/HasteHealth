@@ -226,6 +226,9 @@ pub fn suggested_tenant_id_variant(base: &str) -> String {
     format!("{base}-{}", random_hostname_id(SUFFIX_LEN))
 }
 
+/// Creates a tenant, its system project and `owner`. `signup_email` is the
+/// address creating it through sign-up, which is refused a second tenant;
+/// an operator creates one for any address, with `None`.
 pub async fn create_tenant<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
@@ -234,6 +237,7 @@ pub async fn create_tenant<
     services: &ServerState<Repo, Search, Terminology>,
     tenant_id: Option<String>,
     subscription_tier: &SubscriptionTier,
+    signup_email: Option<&str>,
     owner: User,
     owner_password: Option<&str>,
 ) -> Result<CreateTenantOutput, OperationOutcomeError> {
@@ -253,6 +257,7 @@ pub async fn create_tenant<
             display_name: None,
             logo_data: None,
             logo_content_type: None,
+            signup_email: signup_email.map(str::to_string),
         },
     )
     .await?;

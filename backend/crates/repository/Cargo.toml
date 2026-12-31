@@ -31,6 +31,7 @@ nanoid = { version = "0.5.0", default-features = false }
 regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { version = "0.11.3", default-features = false }
 sqlx = { workspace = true, features = [
     "runtime-tokio",
     "tls-rustls-ring-native-roots",
@@ -46,4 +47,8 @@ tokio = { workspace = true, features = ["rt", "macros", "rt-multi-thread"] }
 
 [[bench]]
 name = "write_bench"
+harness = false
+
+[[bench]]
+name = "pool_bench"
 harness = false

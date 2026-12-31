@@ -1,4 +1,4 @@
-use crate::document_storage::DocumentStorageConfig;
+use crate::{document_storage::DocumentStorageConfig, safe_fetch::Reach};
 use derivative::Derivative;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -37,6 +37,7 @@ pub struct ServerConfig {
     pub jobs: JobsConfig,
     pub packages: PackagesConfig,
     pub sql_on_fhir: SqlOnFhirConfig,
+    pub validation: ValidationConfig,
     pub terminology: TerminologyConfig,
     pub access_control: AccessControlConfig,
     pub deidentify: DeidentifyConfig,
@@ -187,6 +188,35 @@ impl Default for SqlOnFhirConfig {
     }
 }
 
+/// Validation of a resource against a profile: on a write, each profile its
+/// `meta.profile` claims, and on `$validate-resource`, the profile given.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct ValidationConfig {
+    /// The most the validation of one resource against one profile may cost.
+    /// Cost is added for each value read against an element, a type, a slice or
+    /// an entry of a pattern. A validation that would cost more is refused with
+    /// `too-costly`.
+    pub max_cost: u64,
+}
+
+impl ValidationConfig {
+    #[must_use]
+    pub fn limits(&self) -> haste_fhir_profiling::ValidationLimits {
+        haste_fhir_profiling::ValidationLimits {
+            max_cost: self.max_cost,
+        }
+    }
+}
+
+impl Default for ValidationConfig {
+    fn default() -> Self {
+        Self {
+            max_cost: haste_fhir_profiling::ValidationLimits::default().max_cost,
+        }
+    }
+}
+
 /// Asynchronous jobs: an operation invoked with `Prefer: respond-async` today,
 /// Bulk Data exports next. The first three apply to the server's kick-off and
 /// status endpoints; the rest to the worker that runs the jobs.
@@ -275,16 +305,10 @@ pub struct PackagesConfig {
     pub max_install_bytes: u64,
     /// Installs this server runs at once; one more is refused with 429. One
     /// install at the byte limit can peak near 800 MB, so the default is 1.
+    /// The installs of a plan that meters them (the Developer plan) are not
+    /// among these: they run one at a time besides, each within the plan's
+    /// own budget.
     pub max_concurrent_installs: usize,
-    /// How often one Free tier tenant may start an install, in seconds;
-    /// another within this time is refused with 429. 0 turns the wait off.
-    pub free_tier_install_interval_seconds: u64,
-    /// How often any Free tier tenant may start an install, all of them
-    /// together, in seconds; another within this time is refused with 429.
-    /// It keeps many Free tier tenants taking turns from holding the
-    /// install slot, so set it well above how long one install takes.
-    /// 0 turns the wait off.
-    pub free_tier_shared_install_interval_seconds: u64,
 }
 
 impl Default for PackagesConfig {
@@ -309,8 +333,6 @@ impl Default for PackagesConfig {
             max_install_packages: 50,
             max_install_bytes: 200 * 1024 * 1024,
             max_concurrent_installs: 1,
-            free_tier_install_interval_seconds: 120,
-            free_tier_shared_install_interval_seconds: 60,
         }
     }
 }
@@ -353,6 +375,12 @@ pub struct SecurityConfig {
     /// tenant key off them.
     pub retired_platform_keys: Vec<PlatformKey>,
     pub certification_key: Option<String>,
+    /// The URLs an identity provider's token endpoint and JWKS may have.
+    /// `public_https`: `https` URLs at public addresses. `any`: `http` as
+    /// well, at any address, for a deployment whose identity providers are
+    /// on its own network, where whoever may write one is trusted with that
+    /// network.
+    pub identity_provider_urls: Reach,
 }
 
 /// A key that wraps tenant keys, with what its kind needs to be used.
@@ -539,6 +567,7 @@ impl Default for ServerConfig {
             jobs: JobsConfig::default(),
             packages: PackagesConfig::default(),
             sql_on_fhir: SqlOnFhirConfig::default(),
+            validation: ValidationConfig::default(),
             terminology: TerminologyConfig::default(),
             access_control: AccessControlConfig::default(),
             deidentify: DeidentifyConfig::default(),
@@ -574,6 +603,7 @@ impl Default for SecurityConfig {
             platform_key: None,
             retired_platform_keys: Vec::new(),
             certification_key: None,
+            identity_provider_urls: Reach::PublicHttps,
         }
     }
 }
@@ -674,6 +704,29 @@ mod tests {
         ] {
             let error = serde_json::from_value::<SecurityConfig>(removed).unwrap_err();
             assert!(error.to_string().contains("platform_key"), "{error}");
+        }
+    }
+
+    /// The URLs an identity provider may have are said by name, and nothing
+    /// else is read as one: not a boolean, nor a name the server lacks.
+    #[test]
+    fn identity_provider_urls_are_read_by_name() {
+        let urls = |value: serde_json::Value| {
+            serde_json::from_value::<SecurityConfig>(
+                serde_json::json!({ "identity_provider_urls": value }),
+            )
+            .map(|security| security.identity_provider_urls)
+        };
+
+        assert_eq!(
+            SecurityConfig::default().identity_provider_urls,
+            Reach::PublicHttps
+        );
+        assert_eq!(urls("public_https".into()).unwrap(), Reach::PublicHttps);
+        assert_eq!(urls("any".into()).unwrap(), Reach::Any);
+
+        for unreadable in ["private".into(), "Any".into(), true.into()] {
+            assert!(urls(unreadable).is_err());
         }
     }
 

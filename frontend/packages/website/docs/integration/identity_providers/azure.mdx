@@ -41,6 +41,7 @@ This guide provides step-by-step instructions on integrating Microsoft Azure Act
          - **OAuth 2.0 authorization endpoint (v2)**: URL for authorization requests.
          - **OAuth 2.0 token endpoint (v2)**: URL for token requests.
          - **Json web key set Url**: This will be in the format `https://login.microsoftonline.com/[directory-tenant-id]/discovery/v2.0/keys`
+         - **Issuer**: `https://login.microsoftonline.com/[directory-tenant-id]/v2.0`, the `issuer` of the OpenID Connect metadata document listed there.
 3. **Create IdentityProvider Resource in Haste Health**
     - Open the system console for your tenant (`https://[tenant]--system.[haste-health-host]`).
     - Open the **Identity providers** tab.
@@ -52,6 +53,7 @@ This guide provides step-by-step instructions on integrating Microsoft Azure Act
       - **Authorization_endpoint**: The OAuth 2.0 authorization endpoint copied from Azure.
       - **Token_endpoint**: The OAuth 2.0 token endpoint copied from Azure.
       - **Jwks_uri**: The Json web key set Url copied from Azure.
+      - **Issuer**: The Issuer from step 2. Sign-ins need it: an id token is accepted only when its `iss` claim is exactly this, which is what keeps the sign-in to your directory.
       - **Scopes**: Specify the scopes required for your application (e.g., `openid profile email`; note that OpenID is required to verify the user).
       - **Client ID**: The Application (client) ID copied from Azure.
       - **Client Secret**: You will need to create a client secret in Azure:

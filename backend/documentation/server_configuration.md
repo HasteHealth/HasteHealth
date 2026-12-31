@@ -82,6 +82,14 @@ connection pooler that rejects the `options` startup parameter (PgBouncer, unles
 `ignore_startup_parameters` lists it) needs the mode set on the server instead:
 `ALTER ROLE <search role> SET plan_cache_mode = force_custom_plan`.
 
+The same connections run with `jit = off` and
+`max_parallel_workers_per_gather = 0`: a page of results is read faster than
+Postgres compiles a statement or starts a worker. Each is chosen in the URL's
+`options`, or set on the role, the same way. A count (a search with `_total`)
+reads every match up to its limit, so it runs with 2 workers whatever the
+connection's setting is; `max_parallel_workers = 0` on the role keeps it from
+starting any.
+
 `admin migrate search` (also part of `admin migrate all`) runs the sqlx migrations
 in `backend/crates/migrations/sql/search` that have not run yet, recorded in
 the `_sqlx_search_migrations` table, and then fails if the database still lacks a
@@ -255,6 +263,9 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | `security.platform_key.key_id`     | `HASTE_SECURITY.platform_key.key_id`     |
 | `security.retired_platform_keys`   | `HASTE_SECURITY.retired_platform_keys`   |
 | `security.certification_key`       | `HASTE_SECURITY.certification_key`       |
+| `security.identity_provider_urls`  | `HASTE_SECURITY.identity_provider_urls`  |
+
+`security.identity_provider_urls` (default `public_https`): the URLs an `IdentityProvider`'s `token_endpoint` and `jwks_uri`, which the server requests, may have. `public_https`: only `https` URLs whose host resolves to public addresses, and a write with any other is refused. `any`: `http` or `https` URLs at any address, for a deployment whose identity provider is on its own network; `backend/haste.toml` sets it for local development. Any other value stops the server from starting.
 
 ##### `[security.mfa]`
 

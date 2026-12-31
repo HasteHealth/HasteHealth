@@ -17,13 +17,14 @@
 //! bound a pathological request. All truncate rather than fail: a partial set
 //! of includes is more useful than an error.
 //!
-//! What is included gets the rows the caller's access policies let a search of
-//! its type reach ([`ServerCTX::rows`]): `_revinclude` in its search's query,
-//! `_include` on each target once read. A type none of whose rows are visible
-//! is not read or searched at all.
+//! What is included is a resource the caller did not search for, so it is held
+//! to what a search of its type returns for them, besides the request's own
+//! access filters of the type ([`ServerCTX::access_filters`]): `_revinclude`
+//! in its search's query, `_include` on each target once read. A type the
+//! caller may search none of is not read or searched at all.
 
 use std::collections::{HashMap, HashSet, hash_map::Entry};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use haste_fhir_client::{
     request::{FHIRSearchTypeRequest, SearchRequest},
@@ -32,7 +33,8 @@ use haste_fhir_client::{
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
-    ResolvedParameter, SearchEngine, SearchOptions, indexing_conversion, memory::system_parameters,
+    AccessFilter, ResolvedParameter, SearchEngine, SearchOptions, indexing_conversion,
+    memory::system_parameters,
 };
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ResourceId, VersionId, scopes::SmartResourceScopePermission};
@@ -42,7 +44,7 @@ use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{
         Backend,
-        auth_z::{granular_scope, patient_scope, rows},
+        auth_z::{access_control::RequestPolicy, access_filters, granular_scope, patient_scope},
     },
 };
 
@@ -94,6 +96,47 @@ struct IncludeTarget {
 /// same lookups, so each pair is resolved once per search.
 type ExpressionCache = HashMap<(usize, AnyResourceType), Vec<String>>;
 
+/// What the caller may be shown of each type a search includes, worked out
+/// when a type is first met: the types are known only once the matches are.
+///
+/// A caller held to access policies is shown of a type what
+/// [`RequestPolicy::included`] lets through; any other, what the request's
+/// own access filters do.
+struct Included<'a, B: Backend> {
+    ctx: &'a ServerCTX<B>,
+    /// The caller's access policies; `None` for a role held to none.
+    policy: Option<RequestPolicy<B>>,
+    /// Each type met: its access filters, or `None` when none of it is shown.
+    filters: HashMap<AnyResourceType, Option<Arc<[AccessFilter]>>>,
+}
+
+impl<B: Backend> Included<'_, B> {
+    /// The access filters an included `resource_type` is held to; `None` when
+    /// none of it is shown.
+    async fn filters(&mut self, resource_type: AnyResourceType) -> Option<Arc<[AccessFilter]>> {
+        let own = &self.ctx.access_filters;
+        let Some(policy) = &self.policy else {
+            return (!access_filters::hidden(own, resource_type)).then(|| own.clone());
+        };
+        if let Some(known) = self.filters.get(&resource_type) {
+            return known.clone();
+        }
+        let filters = policy.included(own, resource_type).await;
+        self.filters.insert(resource_type, filters.clone());
+        filters
+    }
+
+    /// Whether `resource`, read for an include, is one the caller is shown.
+    async fn shows(&mut self, resource: &Resource) -> bool {
+        match self.filters(resource.resource_type()).await {
+            Some(filters) => {
+                access_filters::reaches(self.ctx.fhir_version.release(), &filters, resource).await
+            }
+            None => false,
+        }
+    }
+}
+
 /// Everything the `_include` and `_revinclude` parameters add to one page of
 /// matches.
 ///
@@ -124,6 +167,11 @@ pub async fn resolve<B: Backend>(
         })
         .collect();
     let mut cache = ExpressionCache::new();
+    let mut included = Included {
+        ctx,
+        policy: RequestPolicy::of_caller(state, ctx).await?,
+        filters: HashMap::new(),
+    };
     let mut added: Vec<Resource> = Vec::new();
     let iterates = includes.iter().chain(&revincludes).any(|d| d.iterate);
     // Where the previous hop's additions start in `added`.
@@ -155,6 +203,7 @@ pub async fn resolve<B: Backend>(
         let referrers = find_referrers(
             state,
             ctx,
+            &mut included,
             frontier,
             &revincludes,
             iterate_only,
@@ -163,7 +212,7 @@ pub async fn resolve<B: Backend>(
         )
         .await?;
 
-        added.extend(read_targets(state, ctx, &targets).await);
+        added.extend(read_targets(state, ctx, &mut included, &targets).await);
         added.extend(read_versions(state, ctx, &referrers).await);
     }
 
@@ -439,6 +488,7 @@ fn source_ids(sources: &[Resource], directive: &IncludeDirective) -> Vec<String>
 async fn find_referrers<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
+    included: &mut Included<'_, B>,
     sources: &[Resource],
     directives: &[IncludeDirective],
     iterate_only: bool,
@@ -459,13 +509,13 @@ async fn find_referrers<B: Backend>(
         let Some(resource_type) = referring_type(ctx, directive).await? else {
             continue;
         };
-        if rows::hidden(&ctx.rows, resource_type) {
-            continue;
-        }
         let ids = source_ids(sources, directive);
         if ids.is_empty() {
             continue;
         }
+        let Some(access_filters) = included.filters(resource_type).await else {
+            continue;
+        };
 
         // `Type/id` values, so a Group and a Patient sharing an id are not
         // confused.
@@ -496,7 +546,8 @@ async fn find_referrers<B: Backend>(
         let options = SearchOptions {
             count_limit: Some(MAX_REVINCLUDE_PER_DIRECTIVE),
             filters: compartment.into_iter().chain(granular).collect(),
-            rows: ctx.rows.clone(),
+            access_filters,
+            ..Default::default()
         };
 
         let result = match state
@@ -550,19 +601,21 @@ async fn find_referrers<B: Backend>(
     Ok(found)
 }
 
-/// Reads `targets` in one round trip, those the caller's access policies let a
-/// search reach. Deleted or unreadable targets are dropped rather than failing
-/// the search: one dangling reference must not hide every match.
+/// Reads `targets` in one round trip, those the caller is shown
+/// ([`Included`]). Deleted or unreadable targets are dropped rather than
+/// failing the search: one dangling reference must not hide every match.
 async fn read_targets<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
+    included: &mut Included<'_, B>,
     targets: &[IncludeTarget],
 ) -> Vec<Resource> {
-    let keys: Vec<(AnyResourceType, ResourceId)> = targets
-        .iter()
-        .filter(|target| !rows::hidden(&ctx.rows, target.resource_type))
-        .map(|target| (target.resource_type, ResourceId::new(target.id.clone())))
-        .collect();
+    let mut keys: Vec<(AnyResourceType, ResourceId)> = Vec::with_capacity(targets.len());
+    for target in targets {
+        if included.filters(target.resource_type).await.is_some() {
+            keys.push((target.resource_type, ResourceId::new(target.id.clone())));
+        }
+    }
     if keys.is_empty() {
         return Vec::new();
     }
@@ -580,13 +633,13 @@ async fn read_targets<B: Backend>(
                     keys.len()
                 );
             }
-            rows::reached(
-                ctx.fhir_version.release(),
-                &ctx.rows,
-                resources,
-                |resource| resource,
-            )
-            .await
+            let mut shown = Vec::with_capacity(resources.len());
+            for resource in resources {
+                if included.shows(&resource).await {
+                    shown.push(resource);
+                }
+            }
+            shown
         }
         Err(e) => {
             tracing::warn!("_include: {} targets could not be read: {e}", targets.len());

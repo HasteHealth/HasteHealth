@@ -166,6 +166,20 @@ pub async fn bundle_entry_to_fhir_request<B: Backend>(
     }
 }
 
+/// Refuses a batch or transaction as the entry of another: it is sent as a
+/// request of its own, so what limits one bundle limits one request.
+fn refuse_nested_bundle(request: &FHIRRequest) -> Result<(), OperationOutcomeError> {
+    match request {
+        FHIRRequest::Batch(_) | FHIRRequest::Transaction(_) => Err(OperationOutcomeError::error(
+            IssueType::invalid(),
+            "A batch or transaction cannot be an entry of another Bundle. Send it as a request \
+             of its own."
+                .to_string(),
+        )),
+        _ => Ok(()),
+    }
+}
+
 pub async fn process_batch_bundle<Client: Backend>(
     fhir_client: &Client,
     ctx: Arc<ServerCTX<Client>>,
@@ -174,6 +188,7 @@ pub async fn process_batch_bundle<Client: Backend>(
     let mut bundle_response_entries = Vec::with_capacity(request_bundle_entries.len());
     for e in request_bundle_entries.into_iter() {
         let fhir_request = bundle_entry_to_fhir_request(e, &ctx).await?;
+        refuse_nested_bundle(&fhir_request)?;
 
         let fhir_response = fhir_client.request(ctx.clone(), fhir_request).await;
         bundle_response_entries.push(convert_bundle_entry(
@@ -521,10 +536,23 @@ async fn conditional_reference_match<B: Backend>(
     let filters =
         scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
-    // Held to the member's policies as their own search is, rows included, so a
-    // reference cannot resolve to a resource they could not find.
-    let rows = match policy {
-        Some(policy) => policy.check_search(&search).await?,
+    // Held to the member's policies as their own search is, the types its
+    // parameters read through included, so a reference cannot resolve to a
+    // resource they could not find.
+    let access_filters = match policy {
+        Some(policy) => {
+            let own = policy.check_search(&search).await?;
+            let (resource_type, parameters) = match &search {
+                SearchRequest::Type(search) => (Some(&search.resource_type), &search.parameters),
+                SearchRequest::System(search) => (None, &search.parameters),
+            };
+            // The engine resolves a chain here before the search does, so one
+            // it cannot build is refused as the search's would be.
+            policy
+                .check_read_through(state, ctx, own, resource_type, parameters)
+                .await
+                .map_err(|error| invalid_search(&search_uri, error))?
+        }
         None => Arc::default(),
     };
 
@@ -539,7 +567,7 @@ async fn conditional_reference_match<B: Backend>(
                 // Two tell one match from several.
                 count_limit: Some(2),
                 filters,
-                rows,
+                access_filters,
             }),
         )
         .await
@@ -675,6 +703,7 @@ pub async fn process_transaction_bundle<Client: Backend>(
         })?;
 
         let fhir_request = bundle_entry_to_fhir_request(entry, &ctx).await?;
+        refuse_nested_bundle(&fhir_request)?;
         let resource_type = request_to_resource_type(&fhir_request).copied();
 
         let fhir_response = fhir_client.request(ctx.clone(), fhir_request).await?;
@@ -716,6 +745,7 @@ pub async fn process_transaction_bundle<Client: Backend>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_client::request::{FHIRBatchRequest, FHIRTransactionRequest};
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{
         r4::generated::resources::Patient,
@@ -923,6 +953,24 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_or_transaction_is_refused_as_an_entry() {
+        let nested = [
+            FHIRRequest::Batch(FHIRBatchRequest {
+                resource: Bundle::default(),
+            }),
+            FHIRRequest::Transaction(FHIRTransactionRequest {
+                resource: Bundle::default(),
+            }),
+        ];
+        for request in &nested {
+            let error = refuse_nested_bundle(request).unwrap_err();
+            assert_eq!(error.http_status(), 400);
+        }
+
+        assert!(refuse_nested_bundle(&FHIRRequest::Capabilities).is_ok());
+    }
+
+    #[test]
     fn responses_are_put_in_the_order_of_the_request() {
         for order in [
             vec![],
@@ -1118,6 +1166,16 @@ mod tests {
         assert_eq!(
             invalid_search("Practitioner?identifier=1", server_failure).http_status(),
             500
+        );
+
+        // What the caller's policies refuse stays forbidden.
+        let refused = OperationOutcomeError::error(
+            IssueType::forbidden(),
+            "The caller's access policies do not grant the search.".to_string(),
+        );
+        assert_eq!(
+            invalid_search("Observation?subject:Patient.name=a", refused).http_status(),
+            403
         );
     }
 

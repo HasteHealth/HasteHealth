@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::{
-    AnyOf, DEFAULT_COUNT, MAX_COUNT, ParameterLevel, ResolvedParameter, Rows, SearchEntry,
+    AccessFilter, AnyOf, DEFAULT_COUNT, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchEntry,
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::{
         DYNAMIC_PARAMETER_INDEX_FIELD, ElasticSearchResponse, SearchError,
@@ -306,16 +306,23 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
         );
     }
 
-    for rows in options.map(|options| &*options.rows).unwrap_or_default() {
+    for filter in options
+        .map(|options| &*options.access_filters)
+        .unwrap_or_default()
+    {
         match resource_type {
-            Some(searched) if *searched != rows.resource_type => {}
+            Some(searched) if *searched != filter.resource_type => {}
             Some(_) => {
-                clauses
-                    .push(rows_clause(parameter_resolver, tenant, project, release, rows).await?);
+                clauses.push(
+                    access_filter_clause(parameter_resolver, tenant, project, release, filter)
+                        .await?,
+                );
             }
             None => {
-                let met = rows_clause(parameter_resolver, tenant, project, release, rows).await?;
-                let of_type = json!({ "term": { "resource_type": rows.resource_type.as_ref() } });
+                let met =
+                    access_filter_clause(parameter_resolver, tenant, project, release, filter)
+                        .await?;
+                let of_type = json!({ "term": { "resource_type": filter.resource_type.as_ref() } });
                 clauses.push(json!({
                     "bool": {
                         "should": [
@@ -331,17 +338,17 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     Ok(clauses)
 }
 
-/// What `rows` requires of a row of its type: one of the permit branches, and
+/// What `filter` requires of a row of its type: one of the permit branches, and
 /// none of the deny branches.
-async fn rows_clause<ParameterResolver: SearchParameterResolve>(
+async fn access_filter_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
     release: FHIRRelease,
-    rows: &Rows,
+    filter: &AccessFilter,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
-    let resource_type = Some(&rows.resource_type);
-    let permit = match &rows.permit {
+    let resource_type = Some(&filter.resource_type);
+    let permit = match &filter.permit {
         Some(permit) => {
             any_of_clause(
                 parameter_resolver,
@@ -356,7 +363,7 @@ async fn rows_clause<ParameterResolver: SearchParameterResolve>(
         }
         None => json!({ "match_all": {} }),
     };
-    let deny = if rows.deny.0.is_empty() {
+    let deny = if filter.deny.0.is_empty() {
         Vec::new()
     } else {
         vec![
@@ -366,7 +373,7 @@ async fn rows_clause<ParameterResolver: SearchParameterResolve>(
                 project,
                 release,
                 resource_type,
-                &rows.deny,
+                &filter.deny,
                 true,
             )
             .await?,
@@ -998,7 +1005,7 @@ mod tests {
             )])
         };
         let options = SearchOptions {
-            rows: vec![Rows {
+            access_filters: vec![AccessFilter {
                 resource_type: AnyResourceType::Observation,
                 permit: Some(any_of(permit)),
                 deny: any_of(deny),

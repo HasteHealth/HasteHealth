@@ -110,6 +110,33 @@ The identity provider must also be listed in `Project.identityProvider`; a setti
 - [Keycloak Integration Guide](/docs/integration/identity_providers/keycloak)
 - [Haste Health Integration Guide](/docs/integration/identity_providers/haste-health)
 
+## Endpoints the server requests
+
+During a login the server itself sends the authorization code to the provider's
+`token_endpoint` and reads its keys from `jwks_uri`. Both must be `https` URLs
+whose host resolves to public addresses: an `IdentityProvider` written with any
+other URL is refused, and a login fails if the host later resolves to an address
+that is not public. The server follows no redirect from either.
+
+A deployment whose identity provider is on its own network (a Keycloak beside the
+server, or one on `localhost` during development) sets
+[`security.identity_provider_urls`](/docs/reference/configuration#security) to
+`any`, which accepts `http` and `https` URLs at any address.
+
+## Issuer
+
+`IdentityProvider.oidc.issuer` is the provider's issuer identifier: the `issuer`
+of its discovery document (`[issuer]/.well-known/openid-configuration`). An id
+token signs a user in only when its `iss` claim is that value, character for
+character, so copy it as the provider writes it: Auth0's ends with a `/`, Okta's
+does not, Microsoft Entra ID's names the directory
+(`https://login.microsoftonline.com/[directory-tenant-id]/v2.0`).
+
+A sign-in needs it. Through a provider without one the login fails with
+`Identity Provider is missing issuer`, before the server sends the code to the
+provider. A provider written before the element existed has none: add its issuer
+when upgrading, or its users cannot sign in.
+
 ## Client secret
 
 `IdentityProvider.oidc.client.secret` is the secret of the client registered
@@ -160,6 +187,22 @@ without them the user is created with only its federated id.
 
 **Solution**: Register the provider's client for the `openid` scope. Some
 providers only return an id token when the client is explicitly allowed it.
+
+### Issuer does not match
+
+**Error**: The id token's issuer is not the identity provider's issuer (IdentityProvider.oidc.issuer).
+
+**Solution**: Set `IdentityProvider.oidc.issuer` to the `issuer` of the provider's
+discovery document, exactly as written there (see [Issuer](#issuer)). The id
+token's `iss` claim is compared with it character for character, a closing `/`
+included.
+
+### Missing issuer
+
+**Error**: Identity Provider is missing issuer
+
+**Solution**: Add `IdentityProvider.oidc.issuer` to the provider. No user signs
+in through a provider without one.
 
 ### Token Validation Failed
 

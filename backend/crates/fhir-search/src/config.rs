@@ -216,6 +216,26 @@ impl SearchEngine for SearchEngineBackend {
         }
     }
 
+    async fn read_through(
+        &self,
+        fhir_version: &haste_repository::types::SupportedFHIRVersions,
+        tenant: &haste_jwt::TenantId,
+        project: &haste_jwt::ProjectId,
+        resource_type: Option<&AnyResourceType>,
+        parameters: &haste_fhir_client::url::ParsedParameters,
+    ) -> Result<Vec<AnyResourceType>, OperationOutcomeError> {
+        match self {
+            SearchEngineBackend::Elasticsearch(e) => {
+                e.read_through(fhir_version, tenant, project, resource_type, parameters)
+                    .await
+            }
+            SearchEngineBackend::Postgres(e) => {
+                e.read_through(fhir_version, tenant, project, resource_type, parameters)
+                    .await
+            }
+        }
+    }
+
     async fn index(
         &self,
         fhir_version: haste_repository::types::SupportedFHIRVersions,

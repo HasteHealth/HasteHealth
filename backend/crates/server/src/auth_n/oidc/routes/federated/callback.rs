@@ -37,8 +37,33 @@ use crate::{
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
     fhir_client::{ServerCTX, version_agnostic_to_resource},
     project_version::project_fhir_version,
+    safe_fetch::{self, FetchError, Reach},
     services::ServerState,
 };
+
+/// The most a provider's token response or JWKS may hold.
+const MAX_PROVIDER_RESPONSE_BYTES: usize = 256 * 1024;
+
+/// The error for a request to a provider's `endpoint` that was not made or
+/// not answered. Why is said when it is the URL that was refused, which
+/// whoever configured the provider can fix.
+fn provider_request_failed(endpoint: &str, error: &FetchError) -> OperationOutcomeError {
+    tracing::error!(%error, "Request to the identity provider's {endpoint} failed");
+    OperationOutcomeError::error(
+        IssueType::invalid(),
+        match error {
+            FetchError::NotPublicHttps
+            | FetchError::NotHttp
+            | FetchError::Unresolvable
+            | FetchError::PrivateAddress => {
+                format!("The identity provider's {endpoint} cannot be used: {error}.")
+            }
+            FetchError::Request(_) | FetchError::Status(_) | FetchError::TooLarge => {
+                format!("Failed at sending request to identity provider {endpoint}")
+            }
+        },
+    )
+}
 
 #[derive(TypedPath, Deserialize)]
 #[typed_path("/federated/{identity_provider_id}/callback")]
@@ -114,12 +139,14 @@ fn is_asymmetric(algorithm: jsonwebtoken::Algorithm) -> bool {
 /// Verifies the provider's id token and returns its claims.
 ///
 /// The token must be signed with an asymmetric algorithm by a key in the
-/// provider's JWKS, be unexpired, and name `client_id` in its audience
-/// (OpenID Connect Core §3.1.3.7).
+/// provider's JWKS, be unexpired, name `client_id` in its audience and have
+/// `issuer` as its issuer (OpenID Connect Core §3.1.3.7).
 async fn decode_using_jwk(
     token: &str,
     jwk_url: &str,
+    reach: Reach,
     client_id: &str,
+    issuer: &str,
 ) -> Result<FederatedTokenClaims, OperationOutcomeError> {
     let header = jsonwebtoken::decode_header(token).map_err(|_| {
         OperationOutcomeError::error(
@@ -135,23 +162,29 @@ async fn decode_using_jwk(
         ));
     }
 
-    let res = reqwest::get(jwk_url).await.map_err(|_e| {
+    let jwks = safe_fetch::get(jwk_url, reach, MAX_PROVIDER_RESPONSE_BYTES)
+        .await
+        .map_err(|error| provider_request_failed("JWKS URI", &error))?;
+
+    let jwk_set = serde_json::from_slice::<jsonwebtoken::jwk::JwkSet>(&jwks).map_err(|_e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
-            "Failed to fetch JWKs from identity provider".to_string(),
+            "Failed to parse JWKs from identity provider".to_string(),
         )
     })?;
 
-    let jwk_set = res
-        .json::<jsonwebtoken::jwk::JwkSet>()
-        .await
-        .map_err(|_e| {
-            OperationOutcomeError::error(
-                IssueType::invalid(),
-                "Failed to parse JWKs from identity provider".to_string(),
-            )
-        })?;
+    verify_id_token(token, &header, &jwk_set, client_id, issuer)
+}
 
+/// The claims of an id token with `header` that a key of `jwk_set` signed,
+/// for `client_id` and as `issuer`.
+fn verify_id_token(
+    token: &str,
+    header: &jsonwebtoken::Header,
+    jwk_set: &jsonwebtoken::jwk::JwkSet,
+    client_id: &str,
+    issuer: &str,
+) -> Result<FederatedTokenClaims, OperationOutcomeError> {
     let jwk = if let Some(kid) = header.kid.as_ref() {
         jwk_set.find(kid)
     } else {
@@ -173,10 +206,13 @@ async fn decode_using_jwk(
     })?;
 
     let mut token_validation_settings = jsonwebtoken::Validation::new(header.alg);
-    // An id token must carry both (OpenID Connect Core §2). Without this a
-    // token with no `aud` at all would pass the audience check.
-    token_validation_settings.set_required_spec_claims(&["exp", "aud"]);
+    // An id token must carry all three (OpenID Connect Core §2). Without this
+    // a token with no `aud` or no `iss` at all would pass that claim's check.
+    token_validation_settings.set_required_spec_claims(&["exp", "aud", "iss"]);
     token_validation_settings.set_audience(&[client_id]);
+    // The provider's keys can be those of other issuers too (one key set for
+    // every directory of a hosted provider): the token names this one.
+    token_validation_settings.set_issuer(&[issuer]);
 
     let result = jsonwebtoken::decode::<FederatedTokenClaims>(
         token,
@@ -186,9 +222,18 @@ async fn decode_using_jwk(
     .map_err(|e| {
         tracing::error!("Federated token decode error: {:?}", e);
 
+        let not_this_issuers = match e.kind() {
+            jsonwebtoken::errors::ErrorKind::InvalidIssuer => true,
+            jsonwebtoken::errors::ErrorKind::MissingRequiredClaim(claim) => claim == "iss",
+            _ => false,
+        };
         OperationOutcomeError::error(
             IssueType::invalid(),
-            "Failed to decode and verify token. Ensure openid is in scope and claims contain a sub claim.".to_string(),
+            if not_this_issuers {
+                "The id token's issuer is not the identity provider's issuer (IdentityProvider.oidc.issuer).".to_string()
+            } else {
+                "Failed to decode and verify token. Ensure openid is in scope and claims contain a sub claim.".to_string()
+            },
         )
     })?;
 
@@ -551,7 +596,7 @@ pub async fn federated_callback<
     )
     .await?;
 
-    let idp_session_info = get_idp_session_info(&session, &identity_provider).await?;
+    let idp_session_info = get_idp_session_info(&session, &tenant, &identity_provider).await?;
 
     let client_id = identity_provider
         .oidc
@@ -654,26 +699,33 @@ pub async fn federated_callback<
             )
         })?;
 
-    let client = reqwest::Client::new();
-    let res = client
-        .post(token_url)
-        .form(&federated_token_body)
-        .send()
-        .await
-        .map_err(|_e| {
-            tracing::error!("Failed to send request to token endpoint: {:?}", _e);
-
+    // Read before the code is spent at the provider: a sign-in needs it.
+    let issuer = identity_provider
+        .oidc
+        .as_ref()
+        .and_then(|oidc| oidc.issuer.as_ref())
+        .and_then(|issuer| issuer.value.as_ref())
+        .ok_or_else(|| {
             OperationOutcomeError::error(
                 IssueType::invalid(),
-                "Failed at sending request to identity provider token endpoint".to_string(),
+                "Identity Provider is missing issuer".to_string(),
             )
         })?;
 
-    if !res.status().is_success() {
-        let status = res.status();
+    let reach = app_state.config.security.identity_provider_urls;
+    let (status, token_response) = safe_fetch::post_form(
+        token_url,
+        reach,
+        &federated_token_body,
+        MAX_PROVIDER_RESPONSE_BYTES,
+    )
+    .await
+    .map_err(|error| provider_request_failed("token endpoint", &error))?;
+
+    if !status.is_success() {
         tracing::error!(
             "Token endpoint returned: '{}'",
-            res.text().await.unwrap_or_default()
+            String::from_utf8_lossy(&token_response)
         );
         tracing::error!("Token endpoint returned error status: {}", status);
         return Err(OperationOutcomeError::error(
@@ -685,9 +737,7 @@ pub async fn federated_callback<
         ));
     }
 
-    let token_response_body = res
-        .json::<FederatedTokenBodyResponse>()
-        .await
+    let token_response_body = serde_json::from_slice::<FederatedTokenBodyResponse>(&token_response)
         .map_err(|_e| {
             tracing::error!("Failed to parse token response body: {:?}", _e);
 
@@ -707,7 +757,7 @@ pub async fn federated_callback<
         ));
     };
 
-    let claims = decode_using_jwk(&id_token, jwk_url, client_id).await?;
+    let claims = decode_using_jwk(&id_token, jwk_url, reach, client_id, issuer).await?;
 
     let user = create_user_if_not_exists(
         &app_state,
@@ -765,4 +815,152 @@ pub fn create_federated_callback_url(
         ))
         .unwrap()
         .to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        auth_n::certificates::{
+            providers::local::LocalCertifications, traits::CertificationProvider,
+        },
+        config::ServerConfig,
+    };
+    use serde_json::json;
+
+    const ISSUER: &str = "https://idp.example.com/tenant-a";
+    const CLIENT: &str = "haste-health";
+    const FAR_FUTURE: usize = 4_102_444_800;
+
+    /// A provider's signing keys, made in a directory that is then removed.
+    fn keys(name: &str) -> LocalCertifications {
+        let certification_dir =
+            std::env::temp_dir().join(format!("haste-federated-{name}-{}", std::process::id()));
+        let keys = LocalCertifications::new(&ServerConfig {
+            certification_dir: certification_dir.clone(),
+            ..ServerConfig::default()
+        })
+        .unwrap_or_else(|_| panic!("keys are made"));
+        std::fs::remove_dir_all(&certification_dir).unwrap();
+        keys
+    }
+
+    /// What the provider publishes at its JWKS URI.
+    fn published(keys: &LocalCertifications) -> jsonwebtoken::jwk::JwkSet {
+        serde_json::from_value(serde_json::to_value(keys.jwk_set().as_ref()).unwrap()).unwrap()
+    }
+
+    /// An id token with `claims`, signed by `keys`.
+    fn id_token(keys: &LocalCertifications, claims: &serde_json::Value) -> String {
+        let key = keys.encoding_key().unwrap();
+        let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
+        header.kid = Some(key.kid.clone());
+        jsonwebtoken::encode(&header, claims, &key.encoding_key).unwrap()
+    }
+
+    /// Whether the provider `ISSUER`, whose client is `CLIENT`, accepts an id
+    /// token with `claims` signed by `signed_by`, given the keys `published`:
+    /// the subject it signs in, or why not.
+    fn signs_in(
+        signed_by: &LocalCertifications,
+        published_by: &LocalCertifications,
+        claims: &serde_json::Value,
+    ) -> Result<String, String> {
+        let token = id_token(signed_by, claims);
+        let header = jsonwebtoken::decode_header(&token).unwrap();
+        verify_id_token(&token, &header, &published(published_by), CLIENT, ISSUER)
+            .map(|claims| claims.sub)
+            .map_err(|error| {
+                error.outcome().issue[0]
+                    .diagnostics
+                    .as_ref()
+                    .and_then(|diagnostics| diagnostics.value.clone())
+                    .unwrap_or_default()
+            })
+    }
+
+    const NOT_THE_ISSUER: &str = "The id token's issuer is not the identity provider's issuer (IdentityProvider.oidc.issuer).";
+
+    #[test]
+    fn the_providers_own_id_token_signs_in() {
+        let keys = keys("own");
+
+        assert_eq!(
+            signs_in(
+                &keys,
+                &keys,
+                &json!({ "iss": ISSUER, "aud": CLIENT, "sub": "alice", "exp": FAR_FUTURE })
+            ),
+            Ok("alice".to_string())
+        );
+    }
+
+    /// The same keys and the same client, under an issuer that is not the
+    /// provider's: any other, however near to it.
+    #[test]
+    fn an_id_token_of_another_issuer_does_not() {
+        let keys = keys("other-issuer");
+
+        for issuer in [
+            "https://idp.example.com/tenant-b",
+            "https://idp.example.com/tenant-a/",
+            "https://idp.example.com/tenant-a/v2.0",
+            "https://idp.example.com",
+            "HTTPS://IDP.EXAMPLE.COM/tenant-a",
+            "",
+        ] {
+            assert_eq!(
+                signs_in(
+                    &keys,
+                    &keys,
+                    &json!({ "iss": issuer, "aud": CLIENT, "sub": "alice", "exp": FAR_FUTURE })
+                ),
+                Err(NOT_THE_ISSUER.to_string()),
+                "{issuer}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_id_token_that_names_no_issuer_does_not() {
+        let keys = keys("no-issuer");
+
+        assert_eq!(
+            signs_in(
+                &keys,
+                &keys,
+                &json!({ "aud": CLIENT, "sub": "alice", "exp": FAR_FUTURE })
+            ),
+            Err(NOT_THE_ISSUER.to_string())
+        );
+    }
+
+    /// What was checked before the issuer still is: the audience, the expiry
+    /// and whose key signed it.
+    #[test]
+    fn the_providers_issuer_alone_does_not_sign_in() {
+        let keys = keys("rest");
+        let others = self::keys("rest-others");
+        let own = |claims: serde_json::Value| signs_in(&keys, &keys, &claims);
+
+        assert!(
+            own(
+                json!({ "iss": ISSUER, "aud": "another-client", "sub": "alice", "exp": FAR_FUTURE })
+            )
+            .is_err()
+        );
+        assert!(own(json!({ "iss": ISSUER, "sub": "alice", "exp": FAR_FUTURE })).is_err());
+        assert!(
+            own(json!({ "iss": ISSUER, "aud": CLIENT, "sub": "alice", "exp": 1_700_000_000 }))
+                .is_err()
+        );
+        assert!(
+            signs_in(
+                &others,
+                &keys,
+                &json!({ "iss": ISSUER, "aud": CLIENT, "sub": "alice", "exp": FAR_FUTURE })
+            )
+            .is_err()
+        );
+    }
 }

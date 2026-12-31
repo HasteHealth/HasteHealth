@@ -2,6 +2,7 @@ import React from "react";
 import Link from "@docusaurus/Link";
 
 import { Icon, LogoMark } from "./site/icons";
+import { shade } from "./site/palette";
 import styles from "./DataFlowDiagram.module.css";
 
 type Endpoint = {
@@ -22,7 +23,7 @@ const sources: Endpoint[] = [
   { label: "MEDITECH", via: "FHIR, HL7v2", href: EHR },
   { label: "athenahealth", via: "FHIR R4", href: EHR },
   { label: "HL7v2 feeds", via: "MLLP", href: "/docs/guides/hl7v2" },
-  { label: "Any FHIR R4 API", via: "REST", href: FHIR_API },
+  { label: "FHIR API", via: "REST", href: FHIR_API },
 ];
 
 const consumers: Endpoint[] = [
@@ -53,7 +54,7 @@ const consumers: Endpoint[] = [
     via: "SQL on FHIR",
     href: "/docs/guides/sql_on_fhir",
   },
-  { label: "Partner systems", via: "FHIR R4", href: FHIR_API },
+  { label: "Partner systems", via: "FHIR", href: FHIR_API },
 ];
 
 const core = [
@@ -152,7 +153,7 @@ function Endpoints({
         <Link
           key={item.label}
           to={item.href}
-          className={`group/chip flex h-[2.75rem] items-center gap-2.5 rounded-lg border bg-white px-3 text-[0.9375rem] font-medium no-underline shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-colors hover:border-brand-500 hover:no-underline ${
+          className={`group/chip flex h-[2.75rem] items-center gap-2 rounded-lg border bg-white px-2.5 text-[0.8125rem] font-medium leading-tight no-underline shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-colors hover:border-brand-500 hover:no-underline @3xl:gap-2.5 @3xl:px-3 @3xl:text-[0.9375rem] ${
             item.accent
               ? "border-brand-300 text-brand-950 hover:text-brand-950"
               : "border-slate-200 text-slate-800 hover:text-slate-950"
@@ -166,7 +167,9 @@ function Endpoints({
             }`}
             aria-hidden="true"
           />
-          <span className="truncate">{item.label}</span>
+          {/* Two to a row on a narrow screen, a chip is small: its label is
+              set a size down there, and a long one takes a second line. */}
+          <span className="min-w-0 @3xl:truncate">{item.label}</span>
           <span className="ml-auto hidden whitespace-nowrap pl-2 font-mono text-[0.75rem] uppercase tracking-wider text-slate-500 @5xl:inline">
             {item.via}
           </span>
@@ -184,7 +187,7 @@ function Core() {
         Haste Health
       </div>
       <div className="mt-1 text-[0.8125rem] leading-snug text-slate-500">
-        FHIR R4 clinical data layer
+        FHIR R4 and R5 clinical data layer
       </div>
       <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
         {core.map((line) => (
@@ -204,7 +207,10 @@ function Core() {
 /**
  * The lines between a column of chips and the core, with a dot travelling
  * along each in the direction the data flows. Side by side it is a fan of
- * curves; stacked on a narrow screen it is a single short vertical line.
+ * curves, each in a colour of its own: the homepage ribbon's, from one of
+ * its edges at the top line to the other at the bottom, and the other way
+ * up on the far side of the core, as a ribbon that had turned over behind
+ * it. Stacked on a narrow screen it is a single short vertical line.
  */
 function Connector({
   count,
@@ -214,11 +220,15 @@ function Connector({
   const height = stackHeight(count);
   const middle = height / 2;
 
-  const paths = Array.from({ length: count }, (_, index) => {
+  const lines = Array.from({ length: count }, (_, index) => {
     const chip = ROW / 2 + index * PITCH;
     const port = middle + (index - (count - 1) / 2) * FAN;
     const [from, to] = direction === "in" ? [chip, port] : [port, chip];
-    return `M0 ${from} C ${WIDTH * 0.55} ${from}, ${WIDTH * 0.45} ${to}, ${WIDTH} ${to}`;
+    const down = count > 1 ? index / (count - 1) : 0.5;
+    return {
+      path: `M0 ${from} C ${WIDTH * 0.55} ${from}, ${WIDTH * 0.45} ${to}, ${WIDTH} ${to}`,
+      colour: `rgb(${shade(direction === "in" ? down : 1 - down).join(" ")})`,
+    };
   });
 
   return (
@@ -230,10 +240,10 @@ function Connector({
         fill="none"
         aria-hidden="true"
       >
-        {paths.map((path, index) => (
+        {lines.map(({ path, colour }, index) => (
           <g key={path}>
-            <path d={path} className="stroke-slate-300" strokeWidth="1.25" />
-            <circle r="2.5" className={`fill-brand-600 ${styles.dot}`}>
+            <path d={path} stroke={colour} strokeWidth="1.5" />
+            <circle r="2.5" fill={colour} className={styles.dot}>
               <animateMotion
                 dur="2.8s"
                 begin={`${(index * 0.47).toFixed(2)}s`}

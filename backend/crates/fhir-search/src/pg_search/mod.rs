@@ -1,17 +1,17 @@
 use std::{str::FromStr, sync::Arc};
 
-use haste_fhir_client::request::SearchRequest;
+use haste_fhir_client::{request::SearchRequest, url::ParsedParameters};
 use haste_fhir_model::{
     AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
-use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
-use sqlx::{
-    Pool, Postgres,
-    postgres::{PgConnectOptions, PgPoolOptions},
+use haste_repository::{
+    config::pool_options,
+    types::{FHIRMethod, SupportedFHIRVersions},
 };
+use sqlx::{Pool, Postgres, postgres::PgConnectOptions};
 
 use crate::search_parameter_cardinality;
 use crate::{
@@ -119,10 +119,16 @@ const PLAN_CACHE_MODE: &str = "plan_cache_mode";
 /// The session setting that lets Postgres compile a statement with LLVM.
 const JIT: &str = "jit";
 
+/// The session setting that caps the workers a parallel scan starts.
+const PARALLEL_WORKERS: &str = "max_parallel_workers_per_gather";
+
 /// What the search pool's sessions run with, unless the URL's `options` name
 /// the setting themselves.
-const SEARCH_SESSION_SETTINGS: [(&str, &str); 2] =
-    [(PLAN_CACHE_MODE, "force_custom_plan"), (JIT, "off")];
+const SEARCH_SESSION_SETTINGS: [(&str, &str); 3] = [
+    (PLAN_CACHE_MODE, "force_custom_plan"),
+    (JIT, "off"),
+    (PARALLEL_WORKERS, "0"),
+];
 
 /// Creates the search index's own connection pool.
 ///
@@ -141,15 +147,15 @@ pub async fn create_pg_search_pool(
         )
     };
 
-    PgPoolOptions::new()
-        .max_connections(max_connections)
+    pool_options(max_connections)
         .connect_with(search_connect_options(database_url).map_err(pool_failed)?)
         .await
         .map_err(pool_failed)
 }
 
 /// Connection options for the search pool: the URL's, plus
-/// `plan_cache_mode = force_custom_plan` and `jit = off`.
+/// `plan_cache_mode = force_custom_plan`, `jit = off` and
+/// `max_parallel_workers_per_gather = 0`.
 ///
 /// Postgres otherwise moves a prepared statement to one generic plan from its
 /// sixth execution. That plan cannot see the bind values, and a search's plan
@@ -162,7 +168,13 @@ pub async fn create_pg_search_pool(
 /// running: searches are short lookups, with nothing for compiled expressions
 /// to pay back.
 ///
-/// A URL whose `options` set the mode, or any `jit` setting, keeps its own.
+/// A page stops at its first rows. Postgres still plans it as a parallel scan
+/// whenever it expects fewer matches than the page holds, and starting a
+/// worker takes longer than reading the page. So a session starts none, and a
+/// count, which reads every match, allows them again for itself.
+///
+/// A URL whose `options` set the mode, any `jit` setting or the workers keeps
+/// its own.
 fn search_connect_options(database_url: &str) -> Result<PgConnectOptions, sqlx::Error> {
     let options = PgConnectOptions::from_str(database_url)?;
     let unset: Vec<_> = SEARCH_SESSION_SETTINGS
@@ -302,6 +314,25 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         .map(drop)
     }
 
+    async fn read_through(
+        &self,
+        fhir_version: &SupportedFHIRVersions,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: Option<&AnyResourceType>,
+        parameters: &ParsedParameters,
+    ) -> Result<Vec<AnyResourceType>, OperationOutcomeError> {
+        search::read_through(
+            &self.parameter_resolver,
+            schema_registry(fhir_version.release()),
+            tenant,
+            project,
+            resource_type,
+            parameters,
+        )
+        .await
+    }
+
     async fn index(
         &self,
         fhir_version: SupportedFHIRVersions,
@@ -401,6 +432,19 @@ mod connect_option_tests {
                 && !own_mode.contains("force_custom_plan")
                 && own_mode.contains("jit=off"),
             "{own_mode}"
+        );
+
+        assert!(
+            default.contains("max_parallel_workers_per_gather=0"),
+            "{default}"
+        );
+        let own_workers = options_of(
+            "postgres://u:p@localhost/search?options=-c%20max_parallel_workers_per_gather%3D4",
+        );
+        assert!(
+            own_workers.contains("max_parallel_workers_per_gather=4")
+                && !own_workers.contains("max_parallel_workers_per_gather=0"),
+            "{own_workers}"
         );
     }
 }
