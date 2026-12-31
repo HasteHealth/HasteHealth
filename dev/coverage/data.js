@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798680155775,
+  "lastUpdate": 1798683756018,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6960,6 +6960,36 @@ window.BENCHMARK_DATA = {
             "value": 59.3,
             "unit": "%",
             "extra": "55028 of 92740 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "20a5de72c8cdcfa926fabedd91a31c0fafa1a230",
+          "message": "Bump website font size and adjust paddings (#1848)",
+          "timestamp": "2026-12-30T20:10:23-06:00",
+          "tree_id": "a6c1b451aa83ef5fa081faff3ce1da35a5f855b4",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/20a5de72c8cdcfa926fabedd91a31c0fafa1a230"
+        },
+        "date": 1798683754308,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.3,
+            "unit": "%",
+            "extra": "55032 of 92740 lines"
           }
         ]
       }
