@@ -232,7 +232,7 @@
 }
 
 .treeTable th {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -329,7 +329,7 @@
   padding: 0 0.25rem;
   border: 1px solid var(--model-rule);
   border-radius: 0.25rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1rem;
   text-align: center;
   color: var(--model-muted);
@@ -338,7 +338,7 @@
 .required {
   padding: 0 0.3125rem;
   border-radius: 0.25rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.125rem;
   color: rgb(190 18 60);
@@ -457,7 +457,7 @@
 }
 
 .table th {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
