@@ -68,7 +68,7 @@ base64 = { workspace = true, features = ["alloc"] }
 chrono = { workspace = true }
 derivative = { workspace = true }
 dotenvy = { workspace = true }
-email_address = { version = "0.2.10", default-features = false, features = [
+email_address = { version = "0.3.1", default-features = false, features = [
     "serde_support",
 ] }
 futures-util = { version = "0.3.34", default-features = false, features = [
