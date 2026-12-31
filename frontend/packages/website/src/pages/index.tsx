@@ -28,6 +28,7 @@ import {
   IconTile,
   LinkCard,
   SectionHeader,
+  type Tone,
 } from "@site/src/components/site/ui";
 import {
   DEMO_URL,
@@ -166,16 +167,22 @@ const ways: LinkedFeature[] = [
 
 /**
  * A large feature card. Below the product grid the page is a column of
- * these, each one subject on a white panel, instead of full-bleed bands.
+ * these, each one subject on a panel, instead of full-bleed bands. They are
+ * white with a hairline, but for one: the `dark` panel is painted in the
+ * footer's deep teal, so that the page is not one white card after another.
  */
 function Panel({
   children,
+  tone = "light",
   className,
-}: Readonly<{ children: ReactNode; className?: string }>) {
+}: Readonly<{ children: ReactNode; tone?: Tone; className?: string }>) {
   return (
     <div
       className={clsx(
-        "overflow-hidden rounded-3xl border border-slate-200 bg-white",
+        "overflow-hidden rounded-3xl border",
+        tone === "dark"
+          ? "border-deep-950 bg-deep-950"
+          : "border-slate-200 bg-white",
         className,
       )}
       data-reveal=""
@@ -190,24 +197,35 @@ function PanelHeader({
   eyebrow,
   title,
   children,
+  tone = "light",
   centered = false,
 }: Readonly<{
   eyebrow: string;
   title: string;
   children?: ReactNode;
+  tone?: Tone;
   centered?: boolean;
 }>) {
+  const dark = tone === "dark";
   return (
     <div className={clsx("max-w-[40rem]", centered && "mx-auto text-center")}>
-      <Eyebrow>{eyebrow}</Eyebrow>
+      <Eyebrow tone={tone}>{eyebrow}</Eyebrow>
       <Heading
         as="h2"
-        className="mt-3 text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.02em] text-ink-950 text-balance md:text-[2.25rem]"
+        className={clsx(
+          "mt-3 text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.02em] text-balance md:text-[2.25rem]",
+          dark ? "text-white" : "text-ink-950",
+        )}
       >
         {title}
       </Heading>
       {children ? (
-        <p className="mt-4 text-[1.0625rem] leading-relaxed text-slate-600 md:text-lg">
+        <p
+          className={clsx(
+            "mt-4 text-[1.0625rem] leading-relaxed md:text-lg",
+            dark ? "text-slate-300" : "text-slate-600",
+          )}
+        >
           {children}
         </p>
       ) : null}
@@ -334,10 +352,13 @@ function AiNative() {
   return (
     <section className="py-4 md:py-5">
       <Container>
-        <Panel>
+        {/* The page's one dark panel. The session inside it stays a white
+            card, as a picture of the product on the dark ground. */}
+        <Panel tone="dark">
           <div className="grid lg:grid-cols-12">
             <div className="p-7 md:p-10 lg:col-span-5 lg:p-12">
               <PanelHeader
+                tone="dark"
                 eyebrow="AI-native"
                 title="Agents are first-class clients, held to first-class rules"
               >
@@ -348,52 +369,54 @@ function AiNative() {
               </PanelHeader>
 
               <div className="mt-8 flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-[0.9375rem] font-medium text-slate-500">
+                <span className="mr-1 text-[0.9375rem] font-medium text-slate-300">
                   What you can build:
                 </span>
                 {agentUseCases.map((useCase) => (
                   <span
                     key={useCase}
-                    className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[0.8125rem] font-medium text-slate-600"
+                    className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[0.8125rem] font-medium text-slate-200"
                   >
                     {useCase}
                   </span>
                 ))}
               </div>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button to="/docs/category/ai" size="sm">
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button to="/docs/category/ai" size="sm" tone="dark">
                   Connect Claude or Gemini
                 </Button>
                 <Button
                   to="/docs/api/rest_api/model_context_protocol/tools"
                   variant="secondary"
                   size="sm"
+                  tone="dark"
                 >
                   Browse the MCP tools
                 </Button>
               </div>
-              <p className="m-0 mt-4 text-sm text-slate-500">
+              <p className="m-0 mt-4 text-sm text-slate-300">
                 Also works with OpenAI and any other MCP client.
               </p>
             </div>
 
-            <div className="flex items-center border-t border-slate-200 bg-slate-50 p-4 sm:p-6 lg:col-span-7 lg:border-l lg:border-t-0 lg:p-8">
+            <div className="flex items-center border-t border-white/10 bg-deep-900 p-4 sm:p-6 lg:col-span-7 lg:border-l lg:border-t-0 lg:p-8">
               <div className="w-full">
                 <AgentSession />
               </div>
             </div>
           </div>
 
-          {/* Hairlines between the cells: a 1px gap over a slate background. */}
-          <div className="grid gap-px border-t border-slate-200 bg-slate-200 md:grid-cols-3">
+          {/* Hairlines between the cells: a 1px gap the panel's lighter
+              ground shows through. */}
+          <div className="grid gap-px border-t border-white/10 bg-white/10 md:grid-cols-3">
             {agentFeatures(mcpTools).map((feature) => (
-              <div key={feature.title} className="bg-white p-6 md:p-7">
-                <IconTile name={feature.icon} size="sm" />
-                <h3 className="m-0 mt-4 text-[1.0625rem] font-semibold tracking-tight text-ink-950">
+              <div key={feature.title} className="bg-deep-950 p-6 md:p-7">
+                <IconTile name={feature.icon} size="sm" tone="dark" />
+                <h3 className="m-0 mt-4 text-[1.0625rem] font-semibold tracking-tight text-white">
                   {feature.title}
                 </h3>
-                <p className="m-0 mt-1.5 text-[0.9375rem] leading-relaxed text-slate-600">
+                <p className="m-0 mt-1.5 text-[0.9375rem] leading-relaxed text-slate-300">
                   {feature.body}
                 </p>
               </div>
