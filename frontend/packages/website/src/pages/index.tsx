@@ -699,7 +699,7 @@ const STRUCTURED_DATA = JSON.stringify({
   applicationCategory: "HealthApplication",
   operatingSystem: "Linux, macOS, Windows (Docker)",
   description:
-    "Open-source, self-hosted FHIR R4 server and clinical data repository for AI-native health apps, normalizing Epic, Oracle Health, HL7v2 and any FHIR R4 API into one API. Built-in OAuth2 authorization, SMART on FHIR standalone launch and MCP tools for AI agent access.",
+    "Open-source, self-hosted FHIR R4 and R5 server and clinical data repository for AI-native health apps, normalizing Epic, Oracle Health, HL7v2 and any FHIR API into one API. Built-in OAuth2 authorization, SMART on FHIR standalone launch and MCP tools for AI agent access.",
   url: "https://haste.health",
   license: "https://www.apache.org/licenses/LICENSE-2.0",
   offers: {
@@ -718,7 +718,7 @@ export default function Home(): ReactNode {
     <Layout
       wrapperClassName="bg-white"
       title="Open-Source FHIR Server for AI-Native Health Apps"
-      description="Haste Health is an open-source, self-hosted FHIR R4 server and clinical data repository for AI-native health apps. It normalizes Epic, Oracle Health, HL7v2 and any FHIR R4 API into one API, with OAuth2, SMART standalone launch and MCP tools built in. Apache-2.0, or hosted from $1,500/month with a BAA."
+      description="Haste Health is an open-source, self-hosted FHIR R4 and R5 server and clinical data repository for AI-native health apps. It normalizes Epic, Oracle Health, HL7v2 and any FHIR API into one API, with OAuth2, SMART standalone launch and MCP tools built in. Apache-2.0, or hosted from $1,500/month with a BAA."
     >
       <Head>
         <meta name="algolia-site-verification" content="A94F28B6A640A6FE" />
