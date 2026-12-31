@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798691881330,
+  "lastUpdate": 1798760988907,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -7080,6 +7080,36 @@ window.BENCHMARK_DATA = {
             "value": 59.3,
             "unit": "%",
             "extra": "55025 of 92740 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7f024fb84624fffc33f63690783eb64e9a99941a",
+          "message": "Align access control filters with also additional queries that may touch chained rows either via _list or chained parameters. (#1855)",
+          "timestamp": "2026-12-31T17:32:50-06:00",
+          "tree_id": "b89297c956a642a5b4907c290283633f73d89b30",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/7f024fb84624fffc33f63690783eb64e9a99941a"
+        },
+        "date": 1798760987443,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.6,
+            "unit": "%",
+            "extra": "55691 of 93430 lines"
           }
         ]
       }
