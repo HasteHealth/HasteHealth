@@ -184,11 +184,11 @@ struct Criteria<'a> {
     all: Vec<Criterion<'a>>,
     filters: Vec<Vec<Vec<Criterion<'a>>>>,
     /// The rows the caller may see of each type narrowed.
-    rows: Vec<TypeRows<'a>>,
+    access_filters: Vec<TypeAccessFilter<'a>>,
 }
 
-/// [`Rows`](crate::Rows) as criteria on its type.
-struct TypeRows<'a> {
+/// [`AccessFilter`](crate::AccessFilter) as criteria on its type.
+struct TypeAccessFilter<'a> {
     resource_type: AnyResourceType,
     /// `None` lets every row through.
     permit: Option<Vec<Vec<Criterion<'a>>>>,
@@ -501,20 +501,20 @@ async fn find(
             .flat_map(|options| &options.filters)
             .map(|any_of| branches(release, resource_type, any_of))
             .collect::<Result<_, _>>()?,
-        rows: options
+        access_filters: options
             .iter()
-            .flat_map(|options| options.rows.iter())
-            .filter(|rows| resource_type.is_none_or(|searched| *searched == rows.resource_type))
-            .map(|rows| {
-                let of_type = Some(&rows.resource_type);
-                Ok::<_, OperationOutcomeError>(TypeRows {
-                    resource_type: rows.resource_type,
-                    permit: rows
+            .flat_map(|options| options.access_filters.iter())
+            .filter(|filter| resource_type.is_none_or(|searched| *searched == filter.resource_type))
+            .map(|filter| {
+                let of_type = Some(&filter.resource_type);
+                Ok::<_, OperationOutcomeError>(TypeAccessFilter {
+                    resource_type: filter.resource_type,
+                    permit: filter
                         .permit
                         .as_ref()
                         .map(|permit| branches(release, of_type, permit))
                         .transpose()?,
-                    deny: branches(release, of_type, &rows.deny)?,
+                    deny: branches(release, of_type, &filter.deny)?,
                 })
             })
             .collect::<Result<_, _>>()?,
@@ -596,16 +596,16 @@ async fn bind<'c, 'a>(
     for branches in &criteria.filters {
         filters.push(bind_branches(snapshot, release, resource_type, span, branches).await?);
     }
-    let rows = criteria
-        .rows
+    let filter = criteria
+        .access_filters
         .iter()
-        .find(|rows| rows.resource_type == resource_type);
-    let permit = match rows.and_then(|rows| rows.permit.as_ref()) {
+        .find(|filter| filter.resource_type == resource_type);
+    let permit = match filter.and_then(|filter| filter.permit.as_ref()) {
         Some(permit) => Some(bind_branches(snapshot, release, resource_type, span, permit).await?),
         None => None,
     };
-    let deny = match rows {
-        Some(rows) => bind_branches(snapshot, release, resource_type, span, &rows.deny).await?,
+    let deny = match filter {
+        Some(filter) => bind_branches(snapshot, release, resource_type, span, &filter.deny).await?,
         None => Vec::new(),
     };
     Ok(BoundCriteria {
@@ -931,13 +931,13 @@ mod tests {
                 ..Default::default()
             })),
         ]);
-        let rows = crate::Rows {
+        let a_not_b = crate::AccessFilter {
             resource_type: AnyResourceType::Observation,
             permit: Some(filter("patient=Patient/A,Patient/B")),
             deny: filter("patient=Patient/B"),
         };
         let options = SearchOptions {
-            rows: vec![rows].into(),
+            access_filters: vec![a_not_b].into(),
             ..Default::default()
         };
         let result = search

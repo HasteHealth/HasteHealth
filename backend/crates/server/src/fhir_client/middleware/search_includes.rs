@@ -18,7 +18,7 @@
 //! of includes is more useful than an error.
 //!
 //! What is included gets the rows the caller's access policies let a search of
-//! its type reach ([`ServerCTX::rows`]): `_revinclude` in its search's query,
+//! its type reach ([`ServerCTX::access_filters`]): `_revinclude` in its search's query,
 //! `_include` on each target once read. A type none of whose rows are visible
 //! is not read or searched at all.
 
@@ -42,7 +42,7 @@ use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{
         Backend,
-        auth_z::{granular_scope, patient_scope, rows},
+        auth_z::{access_filters, granular_scope, patient_scope},
     },
 };
 
@@ -459,7 +459,7 @@ async fn find_referrers<B: Backend>(
         let Some(resource_type) = referring_type(ctx, directive).await? else {
             continue;
         };
-        if rows::hidden(&ctx.rows, resource_type) {
+        if access_filters::hidden(&ctx.access_filters, resource_type) {
             continue;
         }
         let ids = source_ids(sources, directive);
@@ -496,7 +496,7 @@ async fn find_referrers<B: Backend>(
         let options = SearchOptions {
             count_limit: Some(MAX_REVINCLUDE_PER_DIRECTIVE),
             filters: compartment.into_iter().chain(granular).collect(),
-            rows: ctx.rows.clone(),
+            access_filters: ctx.access_filters.clone(),
             ..Default::default()
         };
 
@@ -561,7 +561,7 @@ async fn read_targets<B: Backend>(
 ) -> Vec<Resource> {
     let keys: Vec<(AnyResourceType, ResourceId)> = targets
         .iter()
-        .filter(|target| !rows::hidden(&ctx.rows, target.resource_type))
+        .filter(|target| !access_filters::hidden(&ctx.access_filters, target.resource_type))
         .map(|target| (target.resource_type, ResourceId::new(target.id.clone())))
         .collect();
     if keys.is_empty() {
@@ -581,9 +581,9 @@ async fn read_targets<B: Backend>(
                     keys.len()
                 );
             }
-            rows::reached(
+            access_filters::reached(
                 ctx.fhir_version.release(),
-                &ctx.rows,
+                &ctx.access_filters,
                 resources,
                 |resource| resource,
             )

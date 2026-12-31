@@ -21,8 +21,8 @@ use sqlx::PgPool;
 
 use super::migrated;
 use crate::{
-    AllOf, AnyOf, IndexResource, Rows, SearchEngine, SearchOptions, memory::SystemParameters,
-    pg_search::PgSearchEngine,
+    AccessFilter, AllOf, AnyOf, IndexResource, SearchEngine, SearchOptions,
+    memory::SystemParameters, pg_search::PgSearchEngine,
 };
 
 const RELEASE: FHIRRelease = FHIRRelease::R4;
@@ -96,8 +96,12 @@ fn filter(query: &str) -> AnyOf {
 
 /// The caller's rows of `resource_type`: those `permit` matches, when given,
 /// less those `deny` matches.
-fn rows(resource_type: AnyResourceType, permit: Option<&str>, deny: Option<&str>) -> Rows {
-    Rows {
+fn access_filter(
+    resource_type: AnyResourceType,
+    permit: Option<&str>,
+    deny: Option<&str>,
+) -> AccessFilter {
+    AccessFilter {
         resource_type,
         permit: permit.map(filter),
         deny: deny.map_or_else(|| AnyOf(vec![]), filter),
@@ -184,7 +188,7 @@ impl Project {
         &self,
         resource_type: AnyResourceType,
         query: &str,
-        read_through: Vec<Rows>,
+        read_through: Vec<AccessFilter>,
     ) -> (Vec<String>, Option<i64>) {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
             resource_type,
@@ -220,7 +224,7 @@ impl Project {
         &self,
         resource_type: AnyResourceType,
         query: &str,
-        read_through: Vec<Rows>,
+        read_through: Vec<AccessFilter>,
         ids: &[&str],
     ) {
         let (found, total) = self.found(resource_type, query, read_through).await;
@@ -239,29 +243,29 @@ async fn a_chain_follows_only_the_callers_rows_of_the_type(pool: PgPool) {
         .finds(Observation, alders, vec![], &["ada-weight", "ben-weight"])
         .await;
     // A permit on a column of the type's own table.
-    let women = rows(Patient, Some("gender=female"), None);
+    let women = access_filter(Patient, Some("gender=female"), None);
     project
         .finds(Observation, alders, vec![women.clone()], &["ada-weight"])
         .await;
     // A deny on the row itself.
-    let not_ada = rows(Patient, None, Some("_id=ada"));
+    let not_ada = access_filter(Patient, None, Some("_id=ada"));
     project
         .finds(Observation, alders, vec![not_ada], &["ben-weight"])
         .await;
     // A permit on a repeating parameter, less a deny.
-    let alders_but_ben = rows(Patient, Some("family=Alder,Birch"), Some("_id=ben"));
+    let alders_but_ben = access_filter(Patient, Some("family=Alder,Birch"), Some("_id=ben"));
     project
         .finds(Observation, alders, vec![alders_but_ben], &["ada-weight"])
         .await;
     // No row of the type.
-    let none = Rows {
+    let none = AccessFilter {
         resource_type: Patient,
         permit: Some(AnyOf(vec![])),
         deny: AnyOf(vec![]),
     };
     project.finds(Observation, alders, vec![none], &[]).await;
     // Another type's rows narrow nothing here.
-    let one_organization = rows(Organization, Some("_id=lab"), None);
+    let one_organization = access_filter(Organization, Some("_id=lab"), None);
     project
         .finds(
             Observation,
@@ -289,8 +293,8 @@ async fn a_chain_follows_only_the_callers_rows_of_the_type(pool: PgPool) {
             Observation,
             at_the_clinic,
             vec![
-                rows(Organization, Some("name=Clinic"), None),
-                rows(Patient, None, Some("family=Birch")),
+                access_filter(Organization, Some("name=Clinic"), None),
+                access_filter(Patient, None, Some("family=Birch")),
             ],
             &["ada-weight"],
         )
@@ -321,7 +325,7 @@ async fn a_list_is_read_only_if_it_is_one_of_the_callers_rows(pool: PgPool) {
         .finds(
             Patient,
             listed,
-            vec![rows(List, Some("status=current"), None)],
+            vec![access_filter(List, Some("status=current"), None)],
             &["ada", "ben"],
         )
         .await;
@@ -329,7 +333,7 @@ async fn a_list_is_read_only_if_it_is_one_of_the_callers_rows(pool: PgPool) {
         .finds(
             Patient,
             listed,
-            vec![rows(List, None, Some("_id=open"))],
+            vec![access_filter(List, None, Some("_id=open"))],
             &["cyd"],
         )
         .await;
@@ -338,7 +342,7 @@ async fn a_list_is_read_only_if_it_is_one_of_the_callers_rows(pool: PgPool) {
         .finds(
             Patient,
             listed,
-            vec![rows(Patient, Some("_id=ada"), None)],
+            vec![access_filter(Patient, Some("_id=ada"), None)],
             &["ada", "ben", "cyd"],
         )
         .await;
@@ -356,7 +360,7 @@ async fn a_constraint_reads_through_from_the_row_it_narrows(pool: PgPool) {
         .finds(
             Observation,
             any_family,
-            vec![rows(Patient, Some("organization.name=Lab"), None)],
+            vec![access_filter(Patient, Some("organization.name=Lab"), None)],
             &["ben-weight"],
         )
         .await;
@@ -364,7 +368,11 @@ async fn a_constraint_reads_through_from_the_row_it_narrows(pool: PgPool) {
         .finds(
             Observation,
             any_family,
-            vec![rows(Patient, Some("_list=closed"), Some("_list=open"))],
+            vec![access_filter(
+                Patient,
+                Some("_list=closed"),
+                Some("_list=open"),
+            )],
             &["cyd-weight"],
         )
         .await;
@@ -375,9 +383,9 @@ async fn a_constraint_reads_through_from_the_row_it_narrows(pool: PgPool) {
             Observation,
             any_family,
             vec![
-                rows(Patient, Some("organization.name=Lab"), Some("_list=closed")),
-                rows(Organization, Some("_id=clinic"), None),
-                rows(List, Some("_id=open"), None),
+                access_filter(Patient, Some("organization.name=Lab"), Some("_list=closed")),
+                access_filter(Organization, Some("_id=clinic"), None),
+                access_filter(List, Some("_id=open"), None),
             ],
             &["ben-weight"],
         )
@@ -398,7 +406,11 @@ async fn a_constraint_reads_through_from_the_row_it_narrows(pool: PgPool) {
         .finds(
             Observation,
             linked,
-            vec![rows(Patient, Some("link:Patient.gender=female"), None)],
+            vec![access_filter(
+                Patient,
+                Some("link:Patient.gender=female"),
+                None,
+            )],
             &["of-ada-weight"],
         )
         .await;
@@ -406,7 +418,7 @@ async fn a_constraint_reads_through_from_the_row_it_narrows(pool: PgPool) {
         .finds(
             Patient,
             "_list=open,closed",
-            vec![rows(List, None, Some("_list=lists"))],
+            vec![access_filter(List, None, Some("_list=lists"))],
             &["ada", "ben"],
         )
         .await;
@@ -416,8 +428,8 @@ async fn a_constraint_reads_through_from_the_row_it_narrows(pool: PgPool) {
             Observation,
             "subject:Patient.organization.name=Clinic,Lab",
             vec![
-                rows(Patient, Some("_list=open"), None),
-                rows(Organization, None, Some("name=Lab")),
+                access_filter(Patient, Some("_list=open"), None),
+                access_filter(Organization, None, Some("name=Lab")),
             ],
             &["ada-weight"],
         )

@@ -1,34 +1,38 @@
 //! The rows of each resource type a caller's access policies let a search reach
-//! ([`ServerCTX::rows`](crate::fhir_client::ServerCTX::rows)), checked on a
+//! ([`ServerCTX::access_filters`](crate::fhir_client::ServerCTX::access_filters)), checked on a
 //! resource already in hand: what an `_include` reads by id, a version history
 //! returns, or `$everything` reads of the Patient itself. A search applies them
 //! in its query instead.
 
 use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::{FHIRRelease, Resource};
-use haste_fhir_search::{Rows, memory::search::satisfies};
+use haste_fhir_search::{AccessFilter, memory::search::satisfies};
 
-/// Whether `rows` let a search of `resource_type` reach none of its rows.
-pub(crate) fn hidden(rows: &[Rows], resource_type: AnyResourceType) -> bool {
-    Rows::of(rows, &resource_type).is_some_and(Rows::is_none)
+/// Whether `filters` let a search of `resource_type` reach none of its rows.
+pub(crate) fn hidden(filters: &[AccessFilter], resource_type: AnyResourceType) -> bool {
+    AccessFilter::of(filters, &resource_type).is_some_and(AccessFilter::matches_nothing)
 }
 
-/// Whether `rows` let a search reach `resource`: one of the permit branches of
+/// Whether `filters` let a search reach `resource`: one of the permit branches of
 /// its type and none of the deny branches, checked as the search backends would.
 /// One that cannot be checked in hand (a chained parameter, one of the project's
 /// own) is not reached.
-pub(crate) async fn reaches(release: FHIRRelease, rows: &[Rows], resource: &Resource) -> bool {
-    let Some(rows) = Rows::of(rows, &resource.resource_type()) else {
+pub(crate) async fn reaches(
+    release: FHIRRelease,
+    filters: &[AccessFilter],
+    resource: &Resource,
+) -> bool {
+    let Some(filter) = AccessFilter::of(filters, &resource.resource_type()) else {
         return true;
     };
-    let permitted = match &rows.permit {
+    let permitted = match &filter.permit {
         None => Ok(true),
         Some(permit) => satisfies(release, resource, permit).await,
     };
-    let denied = if rows.deny.0.is_empty() {
+    let denied = if filter.deny.0.is_empty() {
         Ok(false)
     } else {
-        satisfies(release, resource, &rows.deny).await
+        satisfies(release, resource, &filter.deny).await
     };
     match (permitted, denied) {
         (Ok(permitted), Ok(denied)) => permitted && !denied,
@@ -39,19 +43,19 @@ pub(crate) async fn reaches(release: FHIRRelease, rows: &[Rows], resource: &Reso
     }
 }
 
-/// Of `resources`, those `rows` let a search reach, in order.
+/// Of `resources`, those `filters` let a search reach, in order.
 pub(crate) async fn reached<T>(
     release: FHIRRelease,
-    rows: &[Rows],
+    filters: &[AccessFilter],
     resources: Vec<T>,
     resource: impl Fn(&T) -> &Resource,
 ) -> Vec<T> {
-    if rows.is_empty() {
+    if filters.is_empty() {
         return resources;
     }
     let mut kept = Vec::with_capacity(resources.len());
     for item in resources {
-        if reaches(release, rows, resource(&item)).await {
+        if reaches(release, filters, resource(&item)).await {
             kept.push(item);
         }
     }
@@ -96,14 +100,14 @@ mod tests {
     }
 
     /// Patient A's Observations and not B's; Encounters none.
-    fn rows() -> Vec<Rows> {
+    fn filters() -> Vec<AccessFilter> {
         vec![
-            Rows {
+            AccessFilter {
                 resource_type: AnyResourceType::Observation,
                 permit: Some(any_of("patient=Patient/A,Patient/B")),
                 deny: any_of("patient=Patient/B"),
             },
-            Rows {
+            AccessFilter {
                 resource_type: AnyResourceType::Encounter,
                 permit: Some(AnyOf(vec![])),
                 deny: AnyOf(vec![]),
@@ -119,7 +123,7 @@ mod tests {
         }));
         let kept = reached(
             FHIRRelease::R4,
-            &rows(),
+            &filters(),
             vec![
                 observation("a", "A"),
                 observation("b", "B"),
@@ -136,9 +140,9 @@ mod tests {
         // A type no constraint names is not narrowed.
         assert_eq!(ids, ["a", "A"]);
 
-        assert!(hidden(&rows(), AnyResourceType::Encounter));
-        assert!(!hidden(&rows(), AnyResourceType::Observation));
-        assert!(!hidden(&rows(), AnyResourceType::Patient));
+        assert!(hidden(&filters(), AnyResourceType::Encounter));
+        assert!(!hidden(&filters(), AnyResourceType::Observation));
+        assert!(!hidden(&filters(), AnyResourceType::Patient));
         // Nothing narrows a caller without rows.
         assert_eq!(
             reached(

@@ -539,9 +539,9 @@ async fn conditional_reference_match<B: Backend>(
     // Held to the member's policies as their own search is, rows and the
     // types its parameters read through included, so a reference cannot
     // resolve to a resource they could not find.
-    let (rows, read_through) = match policy {
+    let (access_filters, read_through) = match policy {
         Some(policy) => {
-            let rows = policy.check_search(&search).await?;
+            let access_filters = policy.check_search(&search).await?;
             let (resource_type, parameters) = match &search {
                 SearchRequest::Type(search) => (Some(&search.resource_type), &search.parameters),
                 SearchRequest::System(search) => (None, &search.parameters),
@@ -552,7 +552,7 @@ async fn conditional_reference_match<B: Backend>(
                 .check_read_through(state, ctx, resource_type, parameters)
                 .await
                 .map_err(|error| invalid_search(&search_uri, error))?;
-            (rows, read_through)
+            (access_filters, read_through)
         }
         None => Default::default(),
     };
@@ -568,7 +568,7 @@ async fn conditional_reference_match<B: Backend>(
                 // Two tell one match from several.
                 count_limit: Some(2),
                 filters,
-                rows,
+                access_filters,
                 read_through,
             }),
         )

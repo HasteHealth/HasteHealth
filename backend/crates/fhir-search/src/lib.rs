@@ -98,11 +98,11 @@ impl AnyOf {
 }
 
 /// The rows of one resource type a search may return on the caller's behalf:
-/// those that match one of [`permit`](Rows::permit)'s branches and none of
-/// [`deny`](Rows::deny)'s. The server adds them for a principal whose access
+/// those that match one of [`permit`](AccessFilter::permit)'s branches and none of
+/// [`deny`](AccessFilter::deny)'s. The server adds them for a principal whose access
 /// policies constrain the type; they never come from a URL.
 #[derive(Debug, Clone)]
-pub struct Rows {
+pub struct AccessFilter {
     pub resource_type: AnyResourceType,
     /// `None` lets every row of the type through; an empty filter, none.
     pub permit: Option<AnyOf>,
@@ -110,20 +110,24 @@ pub struct Rows {
     pub deny: AnyOf,
 }
 
-impl Rows {
+impl AccessFilter {
     /// Whether it lets no row of its type through.
     #[must_use]
-    pub fn is_none(&self) -> bool {
+    pub fn matches_nothing(&self) -> bool {
         self.permit
             .as_ref()
             .is_some_and(|permit| permit.0.is_empty())
     }
 
-    /// The entry for `resource_type` among `rows`, if it is narrowed.
+    /// The entry for `resource_type` among `access_filters`, if it is narrowed.
     #[must_use]
-    pub fn of<'a>(rows: &'a [Rows], resource_type: &AnyResourceType) -> Option<&'a Rows> {
-        rows.iter()
-            .find(|rows| rows.resource_type == *resource_type)
+    pub fn of<'a>(
+        access_filters: &'a [AccessFilter],
+        resource_type: &AnyResourceType,
+    ) -> Option<&'a AccessFilter> {
+        access_filters
+            .iter()
+            .find(|filter| filter.resource_type == *resource_type)
     }
 }
 
@@ -137,13 +141,13 @@ pub struct SearchOptions {
     /// listed is not narrowed. A search of one type reads only its own entry,
     /// a search across types every entry. Applied in the query, so totals and
     /// paging count only these rows.
-    pub rows: Arc<[Rows]>,
+    pub access_filters: Arc<[AccessFilter]>,
     /// For each type listed, the rows of it the search's own parameters may
     /// read and not return: those a chained parameter is followed into, and
     /// the `List`s `_list` names. A type not listed is not narrowed. They are
     /// the rows a search of that type would return for the caller, so a row
     /// outside them matches nothing, as if it were not there.
-    pub read_through: Arc<[Rows]>,
+    pub read_through: Arc<[AccessFilter]>,
 }
 
 #[derive(Clone, Debug)]

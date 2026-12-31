@@ -9,7 +9,7 @@ use crate::{
         compartment::process_compartment_request,
         middleware::{
             Backend, Handler, Output,
-            auth_z::{forbidden, granular_scope, patient_scope, rows},
+            auth_z::{access_filters, forbidden, granular_scope, patient_scope},
             search_includes,
         },
     },
@@ -335,7 +335,7 @@ pub(crate) fn search_options<B: Backend>(
     Some(SearchOptions {
         count_limit,
         filters: compartment.into_iter().chain(granular).collect(),
-        rows: ctx.rows.clone(),
+        access_filters: ctx.access_filters.clone(),
         read_through: ctx.read_through.clone(),
     })
 }
@@ -399,14 +399,14 @@ pub fn to_bundle(
 }
 
 /// Refuses a write unless the caller's access policies let a search reach
-/// `resource` ([`ServerCTX::rows`]): the version stored before it, and the one
+/// `resource` ([`ServerCTX::access_filters`]): the version stored before it, and the one
 /// it would store. A caller can then neither change what they could not find
 /// nor move a resource out of, or into, what they can.
 async fn writable<B: Backend>(
     ctx: &ServerCTX<B>,
     resource: &Resource,
 ) -> Result<(), OperationOutcomeError> {
-    if rows::reaches(ctx.fhir_version.release(), &ctx.rows, resource).await {
+    if access_filters::reaches(ctx.fhir_version.release(), &ctx.access_filters, resource).await {
         Ok(())
     } else {
         Err(forbidden(
@@ -454,7 +454,7 @@ async fn writable_once_stored<B: Backend>(
     resource: &mut Resource,
     id: Option<&str>,
 ) -> Result<(), OperationOutcomeError> {
-    if ctx.rows.is_empty() {
+    if ctx.access_filters.is_empty() {
         return Ok(());
     }
     let claims = &ctx.user.claims;
@@ -658,9 +658,9 @@ impl<B: Backend> Handler<B> for Storage {
                     // Only the versions the caller's access policies let a search
                     // of their type reach, each checked as it was written. A
                     // hidden resource's history is empty, as a missing one's is.
-                    let history_resources = rows::reached(
+                    let history_resources = access_filters::reached(
                         ctx.fhir_version.release(),
-                        &ctx.rows,
+                        &ctx.access_filters,
                         history_resources,
                         |entry| &entry.resource,
                     )
@@ -864,7 +864,7 @@ impl<B: Backend> Handler<B> for Storage {
 
                             // The search found it through the index, which can lag:
                             // the stored version decides.
-                            if !ctx.rows.is_empty()
+                            if !ctx.access_filters.is_empty()
                                 && let Some(current) = state
                                     .repo
                                     .read_latest(
@@ -1101,9 +1101,9 @@ mod tests {
     const MAX_BYTES: usize = 4 * 1024 * 1024;
 
     /// The rows of a caller who may reach `Patient/a` and the Patients of organization 1.
-    fn patient_a_or_organization_1() -> Vec<haste_fhir_search::Rows> {
+    fn patient_a_or_organization_1() -> Vec<haste_fhir_search::AccessFilter> {
         use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
-        use haste_fhir_search::{AllOf, AnyOf, Rows};
+        use haste_fhir_search::{AccessFilter, AllOf, AnyOf};
 
         let branch = |query: &str| {
             AllOf(
@@ -1117,7 +1117,7 @@ mod tests {
                     .collect(),
             )
         };
-        vec![Rows {
+        vec![AccessFilter {
             resource_type: AnyResourceType::Patient,
             permit: Some(AnyOf(vec![
                 branch("_id=a"),
@@ -1136,7 +1136,7 @@ mod tests {
         let author = AuthorId::new("member-1".to_string());
         let mut stored = resource.clone();
         stamp_as_stored(&mut stored, id, &AuthorKind::Membership, &author).unwrap();
-        rows::reaches(
+        access_filters::reaches(
             haste_fhir_model::FHIRRelease::R4,
             &patient_a_or_organization_1(),
             &stored,
@@ -1153,7 +1153,7 @@ mod tests {
         }));
         // As sent it looks like the Patient the caller may reach.
         assert!(
-            rows::reaches(
+            access_filters::reaches(
                 haste_fhir_model::FHIRRelease::R4,
                 &patient_a_or_organization_1(),
                 &outside

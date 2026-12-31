@@ -22,7 +22,7 @@ use haste_fhir_client::{
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_model::{BundleEntry, shared::generated::resources::AccessPolicyV3RuleObligation};
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::{AllOf, AnyOf, Rows, SearchEngine};
+use haste_fhir_search::{AccessFilter, AllOf, AnyOf, SearchEngine};
 use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};
 use std::sync::Arc;
 
@@ -302,7 +302,7 @@ impl<B: Backend> RequestPolicy<B> {
         ctx: &ServerCTX<B>,
         resource_type: Option<&AnyResourceType>,
         parameters: &ParsedParameters,
-    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
+    ) -> Result<Arc<[AccessFilter]>, OperationOutcomeError> {
         // Nearly every search reads only the rows it returns.
         let reads_another_type = parameters.parameters().iter().any(|parameter| {
             matches!(
@@ -344,14 +344,14 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
     async fn check_read(
         &self,
         types: &[AnyResourceType],
-    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
+    ) -> Result<Arc<[AccessFilter]>, OperationOutcomeError> {
         let mut narrowed = Vec::new();
         for resource_type in types {
             let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
                 resource_type: *resource_type,
                 parameters: ParsedParameters::new(Vec::new()),
             }));
-            let rows = self.check_rows(&search).await.map_err(|_| {
+            let filters = self.check_filtered(&search).await.map_err(|_| {
                 forbidden(format!(
                     "The search reads {resource_type} resources through a chained parameter or \
                      _list, and the caller's access policies do not grant a search of \
@@ -359,7 +359,7 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
                     resource_type = resource_type.as_ref()
                 ))
             })?;
-            narrowed.extend(Rows::of(&rows, resource_type).cloned());
+            narrowed.extend(AccessFilter::of(&filters, resource_type).cloned());
         }
         Ok(narrowed.into())
     }
@@ -391,18 +391,19 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
     pub(crate) async fn check_search(
         &self,
         request: &SearchRequest,
-    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
-        self.check_rows(&FHIRRequest::Search(request.clone())).await
+    ) -> Result<Arc<[AccessFilter]>, OperationOutcomeError> {
+        self.check_filtered(&FHIRRequest::Search(request.clone()))
+            .await
     }
 
     /// [`check`](Self::check) for a request that returns rows it finds rather
     /// than one it names (a search, a history, an operation such as
     /// `$everything`); when the policies permit it, the rows of each type their
     /// constraint rules let it return. A type not listed is not narrowed.
-    pub(crate) async fn check_rows(
+    pub(crate) async fn check_filtered(
         &self,
         request: &FHIRRequest,
-    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
+    ) -> Result<Arc<[AccessFilter]>, OperationOutcomeError> {
         let (evaluation, visible) = haste_access_control::evaluate_search(
             policy_context(&self.auth, request.clone()),
             &self.auth.principal,
@@ -416,17 +417,17 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
             "access policies decided the request and the rows it may return"
         );
         decision?;
-        Ok(rows_of(visible.unwrap_or_default()))
+        Ok(access_filters_of(visible.unwrap_or_default()))
     }
 }
 
 /// The visible sets that narrow a type, as the search backends take them.
-fn rows_of(visible: Vec<(AnyResourceType, v3::Visible)>) -> Arc<[Rows]> {
+fn access_filters_of(visible: Vec<(AnyResourceType, v3::Visible)>) -> Arc<[AccessFilter]> {
     let any_of = |branches: Vec<v3::Branch>| AnyOf(branches.into_iter().map(AllOf).collect());
     visible
         .into_iter()
         .filter(|(_, visible)| !visible.is_everything())
-        .map(|(resource_type, visible)| Rows {
+        .map(|(resource_type, visible)| AccessFilter {
             resource_type,
             permit: visible.permit.map(any_of),
             deny: any_of(visible.deny),
@@ -467,11 +468,11 @@ impl<B: Backend> Middleware<B> for AccessControl {
                     | FHIRRequest::Update(_)
                     | FHIRRequest::Patch(_)
                     | FHIRRequest::Delete(_) => {
-                        let rows = policy.check_rows(&request).await?;
-                        if rows.is_empty() {
+                        let filters = policy.check_filtered(&request).await?;
+                        if filters.is_empty() {
                             ctx
                         } else {
-                            Arc::new(ctx.with_rows(rows))
+                            Arc::new(ctx.with_access_filters(filters))
                         }
                     }
                     _ => {
@@ -2035,18 +2036,18 @@ mod tests {
 
         let mut ids = Vec::new();
         for row in rows {
-            let visible = match Rows::of(&narrowed, &row.resource_type()) {
+            let visible = match AccessFilter::of(&narrowed, &row.resource_type()) {
                 None => true,
-                Some(rows) => {
-                    let permitted = match &rows.permit {
+                Some(filter) => {
+                    let permitted = match &filter.permit {
                         None => true,
                         Some(permit) => satisfies(haste_fhir_model::FHIRRelease::R4, row, permit)
                             .await
                             .unwrap(),
                     };
                     permitted
-                        && (rows.deny.0.is_empty()
-                            || !satisfies(haste_fhir_model::FHIRRelease::R4, row, &rows.deny)
+                        && (filter.deny.0.is_empty()
+                            || !satisfies(haste_fhir_model::FHIRRelease::R4, row, &filter.deny)
                                 .await
                                 .unwrap())
                 }
@@ -2106,10 +2107,11 @@ mod tests {
         assert!(plain.check_search(&search).await.unwrap().is_empty());
 
         let narrowed = request_policy(v3_only(vec![granting("a", "patient=Patient/A")]));
-        let rows = narrowed.check_search(&search).await.unwrap();
+        let filters = narrowed.check_search(&search).await.unwrap();
         assert_eq!(
-            rows.iter()
-                .map(|rows| rows.resource_type)
+            filters
+                .iter()
+                .map(|filter| filter.resource_type)
                 .collect::<Vec<_>>(),
             [AnyResourceType::Observation]
         );
@@ -2125,12 +2127,13 @@ mod tests {
     async fn a_search_reads_through_the_rows_a_search_of_the_type_returns() {
         use AnyResourceType::{DiagnosticReport, List, Observation, Patient};
 
-        /// The types `rows` narrow, with how many permit and deny branches.
-        fn narrowed(rows: &[Rows]) -> Vec<(AnyResourceType, Option<usize>, usize)> {
-            rows.iter()
-                .map(|rows| {
-                    let permit = rows.permit.as_ref().map(|permit| permit.0.len());
-                    (rows.resource_type, permit, rows.deny.0.len())
+        /// The types `filters` narrow, with how many permit and deny branches.
+        fn narrowed(filters: &[AccessFilter]) -> Vec<(AnyResourceType, Option<usize>, usize)> {
+            filters
+                .iter()
+                .map(|filter| {
+                    let permit = filter.permit.as_ref().map(|permit| permit.0.len());
+                    (filter.resource_type, permit, filter.deny.0.len())
                 })
                 .collect()
         }
@@ -2162,8 +2165,8 @@ mod tests {
         // Granted the search, but only some of the type's rows: those.
         let some_rows = request_policy(v3_only(vec![granting("rows", "patient=Patient/A")]));
         assert!(some_rows.check_read(&[Patient]).await.unwrap().is_empty());
-        let rows = some_rows.check_read(&[Patient, Observation]).await.unwrap();
-        assert_eq!(narrowed(&rows), [(Observation, Some(1), 0)]);
+        let filters = some_rows.check_read(&[Patient, Observation]).await.unwrap();
+        assert_eq!(narrowed(&filters), [(Observation, Some(1), 0)]);
 
         // Another policy's deny constraint hides rows of the type.
         let hidden_rows = request_policy(v3_only(vec![
@@ -2171,8 +2174,8 @@ mod tests {
             hides_b(),
         ]));
         assert!(hidden_rows.check_read(&[Patient]).await.unwrap().is_empty());
-        let rows = hidden_rows.check_read(&[Observation]).await.unwrap();
-        assert_eq!(narrowed(&rows), [(Observation, None, 1)]);
+        let filters = hidden_rows.check_read(&[Observation]).await.unwrap();
+        assert_eq!(narrowed(&filters), [(Observation, None, 1)]);
 
         // The rows are those of a search of the type itself. One policy
         // grants a search of DiagnosticReport and constrains nothing; another
@@ -2201,9 +2204,9 @@ mod tests {
             parameters: ParsedParameters::try_from("result.code=a").unwrap(),
         });
         let granted_with = two_policies.check_search(&reports).await.unwrap();
-        assert!(Rows::of(&granted_with, &Observation).is_none());
-        let rows = two_policies.check_read(&[Observation]).await.unwrap();
-        assert_eq!(narrowed(&rows), [(Observation, Some(1), 0)]);
+        assert!(AccessFilter::of(&granted_with, &Observation).is_none());
+        let filters = two_policies.check_read(&[Observation]).await.unwrap();
+        assert_eq!(narrowed(&filters), [(Observation, Some(1), 0)]);
     }
 
     /// A write is held to the rows of the types its policies constrain, as a
@@ -2216,13 +2219,14 @@ mod tests {
             .as_mut()
             .unwrap()
             .push(observation_constraint("permit", "patient=Patient/A"));
-        let rows = request_policy(v3_only(vec![policy]))
-            .check_rows(&create_observation())
+        let filters = request_policy(v3_only(vec![policy]))
+            .check_filtered(&create_observation())
             .await
             .unwrap();
         assert_eq!(
-            rows.iter()
-                .map(|rows| rows.resource_type)
+            filters
+                .iter()
+                .map(|filter| filter.resource_type)
                 .collect::<Vec<_>>(),
             [AnyResourceType::Observation]
         );
