@@ -446,7 +446,7 @@ function Security() {
               own identity provider, policy engine and audit trail, and applies
               them to people, services and autonomous agents alike.
             </PanelHeader>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-wrap gap-3">
               <Button
                 to="/docs/core_concepts/identity_access_control"
                 size="sm"
@@ -580,7 +580,7 @@ function Proof() {
             <p className="m-0 mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-[2.25rem] font-semibold leading-none tracking-[-0.03em] text-ink-950 md:text-[2.75rem]">
                 <CountUp value={conformance.passing} />
-                <span className="text-slate-400">
+                <span className="text-slate-500">
                   {" "}
                   / {conformance.resourceTypes}
                 </span>

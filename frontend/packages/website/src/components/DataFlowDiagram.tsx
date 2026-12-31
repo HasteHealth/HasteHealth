@@ -153,7 +153,7 @@ function Endpoints({
         <Link
           key={item.label}
           to={item.href}
-          className={`group/chip flex h-[2.75rem] items-center gap-2.5 rounded-lg border bg-white px-3 text-[0.9375rem] font-medium no-underline shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-colors hover:border-brand-500 hover:no-underline ${
+          className={`group/chip flex h-[2.75rem] items-center gap-2 rounded-lg border bg-white px-2.5 text-[0.8125rem] font-medium leading-tight no-underline shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-colors hover:border-brand-500 hover:no-underline @3xl:gap-2.5 @3xl:px-3 @3xl:text-[0.9375rem] ${
             item.accent
               ? "border-brand-300 text-brand-950 hover:text-brand-950"
               : "border-slate-200 text-slate-800 hover:text-slate-950"
@@ -167,7 +167,9 @@ function Endpoints({
             }`}
             aria-hidden="true"
           />
-          <span className="truncate">{item.label}</span>
+          {/* Two to a row on a narrow screen, a chip is small: its label is
+              set a size down there, and a long one takes a second line. */}
+          <span className="min-w-0 @3xl:truncate">{item.label}</span>
           <span className="ml-auto hidden whitespace-nowrap pl-2 font-mono text-[0.75rem] uppercase tracking-wider text-slate-500 @5xl:inline">
             {item.via}
           </span>
