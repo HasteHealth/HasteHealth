@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798683756018,
+  "lastUpdate": 1798685187966,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6990,6 +6990,36 @@ window.BENCHMARK_DATA = {
             "value": 59.3,
             "unit": "%",
             "extra": "55032 of 92740 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2cf5277ff99a57fbc9d708ea2ffaa96981e02061",
+          "message": "Backend: mimalloc 0.1.52 to 3.7.3 (#1849)",
+          "timestamp": "2026-12-30T20:28:14-06:00",
+          "tree_id": "44684acbe37c61e7b222755a82245631a4ae0f96",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/2cf5277ff99a57fbc9d708ea2ffaa96981e02061"
+        },
+        "date": 1798685186327,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.3,
+            "unit": "%",
+            "extra": "55025 of 92740 lines"
           }
         ]
       }
