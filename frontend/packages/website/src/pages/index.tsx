@@ -96,7 +96,7 @@ const controls: Feature[] = [
   {
     icon: "clipboard",
     title: "Audit trail in FHIR",
-    body: "Requests can be recorded as AuditEvent resources that name the caller, the action and the outcome.",
+    body: "With auditing switched on, every request is recorded as an AuditEvent resource that names the caller, the action and the outcome.",
   },
   {
     icon: "history",
@@ -417,7 +417,7 @@ function Security() {
           <div className="p-7 md:p-10 lg:col-span-5 lg:p-12">
             <PanelHeader
               eyebrow="Security and governance"
-              title="The controls a security review asks for, on by default"
+              title="The controls a security review asks for, built in"
             >
               Clinical data needs more than an API key. Haste Health ships its
               own identity provider, policy engine and audit trail, and applies
@@ -472,8 +472,8 @@ function HowItFits() {
               centered
             >
               Point EHRs, HL7v2 interfaces and other FHIR servers at Haste
-              Health. What comes out is a single, normalized FHIR R4 API for
-              your applications, your analysts and your AI agents.
+              Health. What comes out is a single, normalized FHIR API, R4 or R5,
+              for your applications, your analysts and your AI agents.
             </PanelHeader>
           </div>
           <div className="p-5 sm:p-8 md:p-12">

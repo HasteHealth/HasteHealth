@@ -23,7 +23,7 @@ const sources: Endpoint[] = [
   { label: "MEDITECH", via: "FHIR, HL7v2", href: EHR },
   { label: "athenahealth", via: "FHIR R4", href: EHR },
   { label: "HL7v2 feeds", via: "MLLP", href: "/docs/guides/hl7v2" },
-  { label: "Any FHIR R4 API", via: "REST", href: FHIR_API },
+  { label: "Any FHIR API", via: "REST", href: FHIR_API },
 ];
 
 const consumers: Endpoint[] = [
@@ -54,7 +54,7 @@ const consumers: Endpoint[] = [
     via: "SQL on FHIR",
     href: "/docs/guides/sql_on_fhir",
   },
-  { label: "Partner systems", via: "FHIR R4", href: FHIR_API },
+  { label: "Partner systems", via: "FHIR", href: FHIR_API },
 ];
 
 const core = [
@@ -185,7 +185,7 @@ function Core() {
         Haste Health
       </div>
       <div className="mt-1 text-[0.8125rem] leading-snug text-slate-500">
-        FHIR R4 clinical data layer
+        FHIR R4 and R5 clinical data layer
       </div>
       <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
         {core.map((line) => (
