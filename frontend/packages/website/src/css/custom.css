@@ -348,11 +348,13 @@ article > header :is(h1, h2) a:hover {
    > * {
       flex: 0 0 100%;
     }
-   &:hover .group {
+   &:hover .carousel-track {
       animation-play-state: running;
     }
 }
-.group {
+/* Not `.group`: that is Tailwind's class for a hover parent, and every
+   element that wore it took this padding, gap and animation. */
+.carousel-track {
   display: flex;
   gap: 20px;
   /* Add padding to the right to create a gap between the last and first card. */
