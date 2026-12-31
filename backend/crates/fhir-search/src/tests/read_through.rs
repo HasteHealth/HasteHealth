@@ -1,6 +1,7 @@
-//! A search's own parameters read only the caller's rows of another type
-//! ([`SearchOptions::read_through`]): a chained parameter follows a reference
-//! only to one of them, and `_list` reads only a `List` that is one of them.
+//! A search's own parameters read only the rows of a type the caller's access
+//! filters let through ([`SearchOptions::access_filters`]): a chained
+//! parameter follows a reference only to one of them, and `_list` reads only
+//! a `List` that is one of them.
 //!
 //! Run against the Postgres index, the one backend that follows a chain or
 //! reads a `List`, in a database `sqlx::test` creates and drops
@@ -182,13 +183,13 @@ impl Project {
     }
 
     /// The ids, in order, and the total of what a search of `resource_type`
-    /// for `query` finds for a caller whose rows of the types it reads
-    /// through are `read_through`.
+    /// for `query` finds for a caller who may read of each type what
+    /// `access_filters` let through.
     async fn found(
         &self,
         resource_type: AnyResourceType,
         query: &str,
-        read_through: Vec<AccessFilter>,
+        access_filters: Vec<AccessFilter>,
     ) -> (Vec<String>, Option<i64>) {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
             resource_type,
@@ -196,7 +197,7 @@ impl Project {
                 .expect("parses"),
         });
         let options = SearchOptions {
-            read_through: read_through.into(),
+            access_filters: access_filters.into(),
             ..Default::default()
         };
         let found = self
@@ -224,10 +225,10 @@ impl Project {
         &self,
         resource_type: AnyResourceType,
         query: &str,
-        read_through: Vec<AccessFilter>,
+        access_filters: Vec<AccessFilter>,
         ids: &[&str],
     ) {
-        let (found, total) = self.found(resource_type, query, read_through).await;
+        let (found, total) = self.found(resource_type, query, access_filters).await;
         assert_eq!(found, ids, "{query}");
         assert_eq!(total, i64::try_from(ids.len()).ok(), "{query}");
     }
@@ -300,14 +301,32 @@ async fn a_chain_follows_only_the_callers_rows_of_the_type(pool: PgPool) {
         )
         .await;
 
-    // A chain into the searched type: the rows it returns are not narrowed,
-    // the rows it follows the reference to are.
+    // A chain into the searched type: one filter holds the rows it returns
+    // and the rows it follows the reference to.
     let linked = "link:Patient.family=Alder";
     project
         .finds(Patient, linked, vec![], &["of-ada", "of-ben"])
         .await;
+    let not_ben = access_filter(Patient, None, Some("_id=ben"));
     project
-        .finds(Patient, linked, vec![women], &["of-ada"])
+        .finds(Patient, linked, vec![not_ben], &["of-ada"])
+        .await;
+    let not_of_ada = access_filter(Patient, None, Some("_id=of-ada"));
+    project
+        .finds(Patient, linked, vec![not_of_ada], &["of-ben"])
+        .await;
+    project.finds(Patient, linked, vec![women], &[]).await;
+    // Listed twice, a type is held to both entries.
+    project
+        .finds(
+            Observation,
+            alders,
+            vec![
+                access_filter(Patient, Some("family=Alder"), None),
+                access_filter(Patient, None, Some("_id=ada")),
+            ],
+            &["ben-weight"],
+        )
         .await;
 }
 
@@ -337,13 +356,13 @@ async fn a_list_is_read_only_if_it_is_one_of_the_callers_rows(pool: PgPool) {
             &["cyd"],
         )
         .await;
-    // The caller's Patients are not what `_list` reads through.
+    // The caller's Patients narrow what is returned, not the Lists read.
     project
         .finds(
             Patient,
             listed,
             vec![access_filter(Patient, Some("_id=ada"), None)],
-            &["ada", "ben", "cyd"],
+            &["ada"],
         )
         .await;
 }

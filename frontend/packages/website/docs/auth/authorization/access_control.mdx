@@ -144,6 +144,8 @@ A search parameter can match by what another resource holds: a chained parameter
 
 The search is refused (`forbidden`) when the policies don't grant searching one of those types. Where they grant only some resources of a type, the search reads only those: a chained parameter follows a reference only to a resource the caller could find by searching its type, and `_list` reads only a `List` the caller could find. A resource outside them matches nothing, as if it weren't there. The same holds for the search of a conditional update or delete, and of a conditional reference in a transaction.
 
+`_include` and `_revinclude` add resources of other types to what a search returns. One is added only if the policies grant searching its type and a search of that type would return it, and only if they grant reading it. The rest are left out; the search still returns its matches.
+
 ## Best Practices
 
 - **Least privilege** — start restrictive, add exceptions as needed

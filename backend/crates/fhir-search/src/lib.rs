@@ -73,7 +73,7 @@ pub struct SearchReturn {
 }
 
 /// Parameters a resource must match every one of: one branch of an [`AnyOf`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AllOf(pub Vec<Parameter>);
 
 /// Branches a resource must match at least one of, `ANDed` with the search's
@@ -81,7 +81,7 @@ pub struct AllOf(pub Vec<Parameter>);
 /// behalf (a `patient/` scope confining a search to one compartment, a
 /// granular scope narrowing it to the resources its search parameters
 /// match); it never comes from a URL.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnyOf(pub Vec<AllOf>);
 
 impl AnyOf {
@@ -97,11 +97,12 @@ impl AnyOf {
     }
 }
 
-/// The rows of one resource type a search may return on the caller's behalf:
-/// those that match one of [`permit`](AccessFilter::permit)'s branches and none of
-/// [`deny`](AccessFilter::deny)'s. The server adds them for a principal whose access
-/// policies constrain the type; they never come from a URL.
-#[derive(Debug, Clone)]
+/// The rows of one resource type a request may read on the caller's behalf:
+/// those that match one of [`permit`](AccessFilter::permit)'s branches and
+/// none of [`deny`](AccessFilter::deny)'s. The server adds them for a
+/// principal whose access policies narrow the type; they never come from a
+/// URL.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessFilter {
     pub resource_type: AnyResourceType,
     /// `None` lets every row of the type through; an empty filter, none.
@@ -119,15 +120,15 @@ impl AccessFilter {
             .is_some_and(|permit| permit.0.is_empty())
     }
 
-    /// The entry for `resource_type` among `access_filters`, if it is narrowed.
-    #[must_use]
+    /// The entries for `resource_type` among `access_filters`: a row of the
+    /// type is read only if it passes every one. None when it is not narrowed.
     pub fn of<'a>(
         access_filters: &'a [AccessFilter],
-        resource_type: &AnyResourceType,
-    ) -> Option<&'a AccessFilter> {
+        resource_type: &'a AnyResourceType,
+    ) -> impl Iterator<Item = &'a AccessFilter> {
         access_filters
             .iter()
-            .find(|filter| filter.resource_type == *resource_type)
+            .filter(move |filter| filter.resource_type == *resource_type)
     }
 }
 
@@ -137,17 +138,14 @@ pub struct SearchOptions {
     /// Filters added on the caller's behalf; a resource must satisfy every
     /// one of them.
     pub filters: Vec<AnyOf>,
-    /// For each type listed, the rows of it the search may return; a type not
-    /// listed is not narrowed. A search of one type reads only its own entry,
-    /// a search across types every entry. Applied in the query, so totals and
-    /// paging count only these rows.
+    /// For each type listed, the rows of it the search may read: those it
+    /// returns, those a chained parameter of its own is followed into, and
+    /// the `List`s its `_list` names. A type not listed is not narrowed; one
+    /// listed more than once is held to every entry. Applied in the query,
+    /// so totals and paging count only these rows, and a row outside them
+    /// matches nothing where the search reads through it, as if it were not
+    /// there.
     pub access_filters: Arc<[AccessFilter]>,
-    /// For each type listed, the rows of it the search's own parameters may
-    /// read and not return: those a chained parameter is followed into, and
-    /// the `List`s `_list` names. A type not listed is not narrowed. They are
-    /// the rows a search of that type would return for the caller, so a row
-    /// outside them matches nothing, as if it were not there.
-    pub read_through: Arc<[AccessFilter]>,
 }
 
 #[derive(Clone, Debug)]
@@ -251,7 +249,7 @@ pub trait SearchEngine: Send + Sync {
     /// since what a search returns says something of the rows it read: it
     /// refuses the search when the caller may search one of them not at all,
     /// and otherwise searches with the rows of each the caller may see
-    /// ([`SearchOptions::read_through`]).
+    /// ([`SearchOptions::access_filters`]).
     ///
     /// A backend that names a type here reads only those rows of it. One that
     /// reads no other type's rows keeps this default, which refuses the

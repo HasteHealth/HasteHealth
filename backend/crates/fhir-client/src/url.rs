@@ -53,7 +53,7 @@ impl ChainLink {
 /// `name` and `modifier` are the first segment and `chains` the rest, each
 /// with its own modifier: `subject:Patient.name:exact` is `subject` with
 /// modifier `Patient`, then `name` with modifier `exact`.
-#[derive(Derivative, Clone, Reflect)]
+#[derive(Derivative, Clone, PartialEq, Eq, Reflect)]
 #[fhir_type = "BackboneElement"]
 #[derivative(Debug)]
 pub struct Parameter {

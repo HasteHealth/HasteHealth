@@ -183,7 +183,8 @@ struct Criterion<'a> {
 struct Criteria<'a> {
     all: Vec<Criterion<'a>>,
     filters: Vec<Vec<Vec<Criterion<'a>>>>,
-    /// The rows the caller may see of each type narrowed.
+    /// What the caller may read of each type narrowed: a resource passes
+    /// every entry of its type.
     access_filters: Vec<TypeAccessFilter<'a>>,
 }
 
@@ -205,7 +206,9 @@ struct Bound<'c, 'a> {
 struct BoundCriteria<'c, 'a> {
     all: Vec<Bound<'c, 'a>>,
     filters: Vec<Vec<Vec<Bound<'c, 'a>>>>,
-    permit: Option<Vec<Vec<Bound<'c, 'a>>>>,
+    /// The permit branches of each access filter of the type that has some.
+    permits: Vec<Vec<Vec<Bound<'c, 'a>>>>,
+    /// The deny branches of every access filter of the type.
     deny: Vec<Vec<Bound<'c, 'a>>>,
 }
 
@@ -214,7 +217,7 @@ impl BoundCriteria<'_, '_> {
     fn hold(&self, at: usize) -> bool {
         every(&self.all, at)
             && self.filters.iter().all(|branches| any(branches, at))
-            && self.permit.as_ref().is_none_or(|permit| any(permit, at))
+            && self.permits.iter().all(|permit| any(permit, at))
             && !any(&self.deny, at)
     }
 }
@@ -596,22 +599,22 @@ async fn bind<'c, 'a>(
     for branches in &criteria.filters {
         filters.push(bind_branches(snapshot, release, resource_type, span, branches).await?);
     }
-    let filter = criteria
+    let mut permits = Vec::new();
+    let mut deny = Vec::new();
+    for filter in criteria
         .access_filters
         .iter()
-        .find(|filter| filter.resource_type == resource_type);
-    let permit = match filter.and_then(|filter| filter.permit.as_ref()) {
-        Some(permit) => Some(bind_branches(snapshot, release, resource_type, span, permit).await?),
-        None => None,
-    };
-    let deny = match filter {
-        Some(filter) => bind_branches(snapshot, release, resource_type, span, &filter.deny).await?,
-        None => Vec::new(),
-    };
+        .filter(|filter| filter.resource_type == resource_type)
+    {
+        if let Some(permit) = &filter.permit {
+            permits.push(bind_branches(snapshot, release, resource_type, span, permit).await?);
+        }
+        deny.extend(bind_branches(snapshot, release, resource_type, span, &filter.deny).await?);
+    }
     Ok(BoundCriteria {
         all: bind_all(snapshot, release, resource_type, span, &criteria.all).await?,
         filters,
-        permit,
+        permits,
         deny,
     })
 }
@@ -919,8 +922,9 @@ mod tests {
     }
 
     /// The ids `request` finds among Observations of patients A, B and C and one
-    /// Patient, with patient A's Observations and not B's let through.
-    async fn found(request: SearchRequest) -> Vec<String> {
+    /// Patient, with patient A's Observations and not B's let through, and
+    /// what `more` access filters let through besides.
+    async fn found(request: SearchRequest, more: Vec<crate::AccessFilter>) -> Vec<String> {
         use haste_fhir_model::r4::generated::resources::Patient;
         let search = MemorySearch::new([
             observation("obs-a", "A"),
@@ -937,7 +941,7 @@ mod tests {
             deny: filter("patient=Patient/B"),
         };
         let options = SearchOptions {
-            access_filters: vec![a_not_b].into(),
+            access_filters: std::iter::once(a_not_b).chain(more).collect(),
             ..Default::default()
         };
         let result = search
@@ -971,13 +975,26 @@ mod tests {
             resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::new(vec![]),
         });
-        assert_eq!(found(of_type).await, ["obs-a"]);
+        assert_eq!(found(of_type.clone(), vec![]).await, ["obs-a"]);
 
         // Across types, other types are not narrowed.
         let across = SearchRequest::System(FHIRSearchSystemRequest {
             parameters: ParsedParameters::new(vec![]),
         });
-        assert_eq!(found(across).await, ["A", "obs-a"]);
+        assert_eq!(found(across.clone(), vec![]).await, ["A", "obs-a"]);
+
+        // Listed twice, a type is held to both entries.
+        let observations = |permit: Option<&str>, deny: Option<&str>| crate::AccessFilter {
+            resource_type: AnyResourceType::Observation,
+            permit: permit.map(filter),
+            deny: deny.map_or_else(|| crate::AnyOf(vec![]), filter),
+        };
+        let a_or_c = observations(Some("patient=Patient/A,Patient/C"), None);
+        assert_eq!(found(of_type.clone(), vec![a_or_c]).await, ["obs-a"]);
+        let only_c = observations(Some("patient=Patient/C"), None);
+        assert!(found(of_type.clone(), vec![only_c]).await.is_empty());
+        let not_a = observations(None, Some("patient=Patient/A"));
+        assert_eq!(found(across, vec![not_a]).await, ["A"]);
     }
 
     /// Patients `a` to `e`: born on the dates given, with the family names

@@ -132,20 +132,14 @@ pub struct ServerCTX<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> {
     /// is queued as a job and answered with `202 Accepted` instead of run in
     /// the request. Other interactions ignore it, as the pattern allows.
     pub prefer_async: bool,
-    /// The rows of each resource type the caller's access policies let a
-    /// search reach, set by the access control middleware for a search it
-    /// grants. Storage and includes narrow every search by them; a type not
-    /// listed is not narrowed.
+    /// What the request may read of each resource type the caller's access
+    /// policies narrow, set by the access control middleware: the rows it
+    /// returns or changes, and the rows its search parameters read of another
+    /// type. Storage narrows searches by them and checks what it has read or
+    /// is about to write against them. A type not listed is not narrowed; one
+    /// listed more than once is held to every entry.
     #[derivative(Debug = "ignore")]
     pub access_filters: Arc<[haste_fhir_search::AccessFilter]>,
-    /// The rows of each resource type the request's own search parameters may
-    /// read and not return (one a chained parameter is followed into, a
-    /// `List` that `_list` names), set by the access control middleware: the
-    /// rows a search of that type would return for the caller. Storage
-    /// narrows the request's search by them; a type not listed is not
-    /// narrowed.
-    #[derivative(Debug = "ignore")]
-    pub read_through: Arc<[haste_fhir_search::AccessFilter]>,
     /// How the request reached the server, `%request.channel` to an access
     /// policy: REST unless the route that built the context says otherwise.
     pub channel: Channel,
@@ -167,7 +161,6 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
             access_filters: self.access_filters.clone(),
-            read_through: self.read_through.clone(),
             channel: self.channel,
         }
     }
@@ -186,7 +179,6 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: Some(patient_id),
             prefer_async: self.prefer_async,
             access_filters: self.access_filters.clone(),
-            read_through: self.read_through.clone(),
             channel: self.channel,
         }
     }
@@ -212,7 +204,6 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
             access_filters: self.access_filters.clone(),
-            read_through: self.read_through.clone(),
             channel: self.channel,
         }
     }
@@ -234,27 +225,6 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
             access_filters,
-            read_through: self.read_through.clone(),
-            channel: self.channel,
-        }
-    }
-
-    /// This context with what the request's search parameters read of other
-    /// types narrowed to `read_through`.
-    #[must_use]
-    pub fn with_read_through(&self, read_through: Arc<[haste_fhir_search::AccessFilter]>) -> Self {
-        ServerCTX {
-            tenant: self.tenant.clone(),
-            project: self.project.clone(),
-            fhir_version: self.fhir_version.clone(),
-            user: self.user.clone(),
-            client: self.client.clone(),
-            rate_limit: self.rate_limit.clone(),
-            tracing_id: self.tracing_id.clone(),
-            compartment: self.compartment.clone(),
-            prefer_async: self.prefer_async,
-            access_filters: self.access_filters.clone(),
-            read_through,
             channel: self.channel,
         }
     }
@@ -278,7 +248,6 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: None,
             prefer_async: false,
             access_filters: Arc::default(),
-            read_through: Arc::default(),
             channel: Channel::Rest,
         }
     }
@@ -336,7 +305,6 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: None,
             prefer_async: false,
             access_filters: Arc::default(),
-            read_through: Arc::default(),
             channel: Channel::Rest,
         }
     }

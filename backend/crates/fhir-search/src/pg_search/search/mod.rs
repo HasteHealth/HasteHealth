@@ -89,10 +89,11 @@ struct SearchScope<'a, ParameterResolver> {
     /// A search lets one match nothing; a filter checked before it is kept
     /// must not.
     indexed_only: bool,
-    /// The rows of each type the search's own parameters may read and not
-    /// return ([`SearchOptions::read_through`]). Empty for what the server
-    /// adds: a filter or a constraint reads what it was written to.
-    read_through: &'a [AccessFilter],
+    /// What the caller may read of each type, for the rows the search's own
+    /// parameters read through ([`SearchOptions::access_filters`]). Empty for
+    /// what the server adds: a filter or a constraint reads what it was
+    /// written to.
+    access_filters: &'a [AccessFilter],
 }
 
 /// The statements one search runs, sharing one bind list.
@@ -144,8 +145,8 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         resource_type,
         release: schema_registry.release,
         indexed_only: false,
-        read_through: options
-            .map(|options| &*options.read_through)
+        access_filters: options
+            .map(|options| &*options.access_filters)
             .unwrap_or_default(),
     };
     let row = scope.root_row();
@@ -316,7 +317,7 @@ pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
         resource_type: Some(resource_type),
         release: registry.release,
         indexed_only: true,
-        read_through: &[],
+        access_filters: &[],
     };
     any_of_clause(&scope, &scope.root_row(), filter).await
 }
@@ -345,7 +346,7 @@ pub(super) async fn read_through<ParameterResolver: SearchParameterResolve>(
         resource_type,
         release: registry.release,
         indexed_only: false,
-        read_through: &[],
+        access_filters: &[],
     };
 
     let mut read: Vec<AnyResourceType> = Vec::new();
@@ -566,7 +567,7 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
 ) -> Result<Vec<SqlClause>, OperationOutcomeError> {
     // Not the caller's parameters, so what they read through is not narrowed.
     let added = SearchScope {
-        read_through: &[],
+        access_filters: &[],
         ..*scope
     };
     let strict = SearchScope {
@@ -670,9 +671,9 @@ async fn typed_access_filter_clause<ParameterResolver: SearchParameterResolve>(
 }
 
 /// What a subquery adds for `row`, a row of `resource_type` that the search
-/// reads and does not return (one a chained parameter is followed into, or a
-/// `_list`'s `List`): the join of the row's type table, and ` AND` what the
-/// caller's rows of the type ([`SearchOptions::read_through`]) require of the
+/// reads through (one a chained parameter is followed into, or a `_list`'s
+/// `List`): the join of the row's type table, and ` AND` what every access
+/// filter of the type ([`SearchOptions::access_filters`]) requires of the
 /// row, which is nothing for a type they do not narrow. Binds are added to
 /// `params`.
 ///
@@ -689,22 +690,22 @@ async fn read_through_sql<ParameterResolver: SearchParameterResolve>(
     reads_type_table: bool,
     params: &mut Vec<SqlParam>,
 ) -> Result<(String, String), OperationOutcomeError> {
-    let required = match AccessFilter::of(scope.read_through, resource_type) {
-        None => Vec::new(),
-        Some(filter) => {
-            let typed = SearchScope {
-                resource_type: Some(resource_type),
-                schema: scope.registry.schemas.get(resource_type.as_ref()),
-                indexed_only: true,
-                read_through: &[],
-                ..*scope
-            };
-            // Boxed: a constraint may itself hold a chained parameter or `_list`.
+    let mut required = Vec::new();
+    for filter in AccessFilter::of(scope.access_filters, resource_type) {
+        let typed = SearchScope {
+            resource_type: Some(resource_type),
+            schema: scope.registry.schemas.get(resource_type.as_ref()),
+            indexed_only: true,
+            access_filters: &[],
+            ..*scope
+        };
+        // Boxed: a constraint may itself hold a chained parameter or `_list`.
+        required.extend(
             Box::pin(access_filter_clauses(&typed, row, filter))
                 .await
-                .map_err(|error| unapplied_filter(&error))?
-        }
-    };
+                .map_err(|error| unapplied_filter(&error))?,
+        );
+    }
 
     let type_join = match &row.type_table {
         // A clause writes a column of the table as `alias."column"`.
@@ -1270,7 +1271,7 @@ mod tests {
             resource_type: Some(&AnyResourceType::Observation),
             release: FHIRRelease::R4,
             indexed_only: false,
-            read_through: &[],
+            access_filters: &[],
         };
 
         for (query, joined, not_joined) in [
@@ -1330,15 +1331,15 @@ mod tests {
             .expect("the parameter is searchable")
     }
 
-    /// [`clause`] for a caller whose rows of the types the parameter reads
-    /// through are `read_through`.
+    /// [`clause`] for a caller who may read of each type what
+    /// `access_filters` let through.
     async fn clause_reading(
         resource_type: AnyResourceType,
         query: &str,
-        read_through: &[AccessFilter],
+        access_filters: &[AccessFilter],
     ) -> Result<SqlClause, OperationOutcomeError> {
         let scope = SearchScope {
-            read_through,
+            access_filters,
             ..scope(Some(&resource_type))
         };
         let parameters = ParsedParameters::try_from(query)
@@ -1775,25 +1776,61 @@ mod tests {
 
         let options = SearchOptions {
             filters: vec![filter("subject:Patient.name=Smith")],
-            access_filters: vec![access_filter(
-                Observation,
-                Some("patient:Patient.gender=female"),
-                None,
-            )]
+            access_filters: vec![
+                access_filter(Observation, Some("patient:Patient.gender=female"), None),
+                access_filter(Patient, Some("_id=p-1"), None),
+            ]
             .into(),
-            read_through: vec![access_filter(Patient, Some("_id=p-1"), None)].into(),
             ..Default::default()
         };
         let searched = SearchScope {
-            read_through: &options.read_through,
+            access_filters: &options.access_filters,
             ..scope(Some(&Observation))
         };
+        // The filter and the searched type's entry; another type's entry is
+        // for what the caller's own parameters read of it.
         let added = added_clauses(&searched, Some(&options)).await.unwrap();
         assert_eq!(added.len(), 2);
         for clause in &added {
             assert!(clause.sql.contains("c0.resource_type = 'Patient'"));
             assert!(!clause.sql.contains("c0.\"resource_id\""), "{}", clause.sql);
         }
+    }
+
+    /// A type listed more than once is held to every entry, and the searched
+    /// type's own entry holds where a parameter is followed back into it.
+    #[tokio::test]
+    async fn every_access_filter_of_a_type_is_applied() {
+        use AnyResourceType::{Observation, Patient};
+
+        let twice = [
+            access_filter(Patient, Some("_id=p-1,p-2"), None),
+            access_filter(Patient, None, Some("_id=p-2")),
+        ];
+        let narrowed = clause_reading(Observation, "subject:Patient._id=a", &twice)
+            .await
+            .unwrap();
+        assert!(
+            narrowed.sql.contains(
+                "AND ((c0.\"resource_id\" = ANY($1::text[]))) \
+                 AND ((c0.\"resource_id\" = $2)) IS NOT TRUE \
+                 AND ((c0.\"resource_id\" = $3)))"
+            ),
+            "{}",
+            narrowed.sql
+        );
+
+        let own = [access_filter(Patient, Some("_id=p-1"), None)];
+        let narrowed = clause_reading(Patient, "link:Patient._id=a", &own)
+            .await
+            .unwrap();
+        assert!(
+            narrowed
+                .sql
+                .contains("AND ((c0.\"resource_id\" = $2)) AND ((c0.\"resource_id\" = $3)))"),
+            "{}",
+            narrowed.sql
+        );
     }
 
     /// A constraint this backend cannot apply refuses the search, as one on
@@ -1993,7 +2030,7 @@ mod tests {
             resource_type: Some(&AnyResourceType::Patient),
             release: FHIRRelease::R4,
             indexed_only: false,
-            read_through: &[],
+            access_filters: &[],
         };
         assert!(
             resolve_parameter(&scope, Some(&AnyResourceType::Patient), "_text")
@@ -2019,7 +2056,7 @@ mod tests {
             resource_type,
             release: FHIRRelease::R4,
             indexed_only: false,
-            read_through: &[],
+            access_filters: &[],
         }
     }
 

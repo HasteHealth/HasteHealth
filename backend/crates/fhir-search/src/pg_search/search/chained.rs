@@ -25,9 +25,9 @@
 //!           AND (<final clause against c0 / ct0>))
 //! ```
 //!
-//! A level counts only if its row is one of the caller's rows of the type
-//! (`SearchOptions::read_through`), written into the level's own `WHERE`
-//! against the row it already reads:
+//! A level counts only if its row passes the caller's access filters of the
+//! type (`SearchOptions::access_filters`), written into the level's own
+//! `WHERE` against the row it already reads:
 //!
 //! ```sql
 //! EXISTS (SELECT 1 FROM r4_resource_idx c0 [JOIN r4_patient_idx ct0 ON ...]

@@ -185,6 +185,22 @@ pub fn constrained_types<'p>(
     types
 }
 
+/// Whether a constraint rule of `policies` names `resource_type`. When none does, the
+/// type is not narrowed for anyone they grant.
+pub fn constrains<'p>(
+    policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
+    resource_type: AnyResourceType,
+) -> bool {
+    let resource_type = resource_type.as_ref();
+    policies.into_iter().any(|policy| {
+        policy
+            .rule
+            .iter()
+            .flatten()
+            .any(|rule| mentions(rule, resource_type))
+    })
+}
+
 /// What one policy's applicable constraint rules say of `resource_type`.
 struct Found {
     /// What its permit constraints reach; `None` when none applies, so the policy
