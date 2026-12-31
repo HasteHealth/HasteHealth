@@ -14,12 +14,13 @@ import styles from "./styles.module.css";
  *
  * Surfaces are white, and the brand teal is a highlight: the primary button,
  * links, eyebrows and icons wear it, and nothing else does. The one exception
- * is a panel painted in the footer's deep teal (the homepage has one), and
- * what stands on it takes its `dark` tone.
+ * is a panel washed in the palest teal (the homepage has one), which stays a
+ * light surface: everything on it is as it is on white, but for an icon's
+ * tile.
  */
 
-/** What a block stands on: a white surface, or the deep teal. */
-export type Tone = "light" | "dark";
+/** What a block stands on: white, or the palest teal (brand-50). */
+export type Surface = "white" | "tint";
 
 export function Container({
   children,
@@ -48,27 +49,17 @@ const BUTTON_STYLES = {
     "border border-slate-300 bg-white text-ink-900 hover:border-slate-400 hover:bg-slate-50 hover:text-ink-900",
 };
 
-/** The same two buttons on the deep teal: white, and a white outline. */
-const BUTTON_STYLES_DARK: typeof BUTTON_STYLES = {
-  primary:
-    "bg-white text-deep-950 hover:bg-brand-100 hover:text-deep-950 focus-visible:outline-white",
-  secondary:
-    "border border-white/30 bg-transparent text-white hover:border-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-white",
-};
-
 export function Button({
   to,
   children,
   variant = "primary",
   size = "md",
-  tone = "light",
   className,
 }: Readonly<{
   to: string;
   children: ReactNode;
   variant?: keyof typeof BUTTON_STYLES;
   size?: keyof typeof BUTTON_SIZES;
-  tone?: Tone;
   className?: string;
 }>) {
   return (
@@ -77,7 +68,7 @@ export function Button({
       className={clsx(
         BUTTON,
         BUTTON_SIZES[size],
-        (tone === "dark" ? BUTTON_STYLES_DARK : BUTTON_STYLES)[variant],
+        BUTTON_STYLES[variant],
         className,
       )}
     >
@@ -114,14 +105,12 @@ export function ArrowLink({
 /** The small capitals above a heading. */
 export function Eyebrow({
   children,
-  tone = "light",
   className,
-}: Readonly<{ children: ReactNode; tone?: Tone; className?: string }>) {
+}: Readonly<{ children: ReactNode; className?: string }>) {
   return (
     <p
       className={clsx(
-        "m-0 text-[0.8125rem] font-semibold uppercase tracking-[0.16em]",
-        tone === "dark" ? "text-brand-300" : "text-brand-800",
+        "m-0 text-[0.8125rem] font-semibold uppercase tracking-[0.16em] text-brand-800",
         className,
       )}
     >
@@ -172,26 +161,27 @@ const ICON_TILE_SIZES = {
 
 /**
  * An icon in a tinted tile, the lead-in to a feature. Pass `name` for one of
- * the line icons, or a glyph of your own as the child.
+ * the line icons, or a glyph of your own as the child. `on` is the surface it
+ * stands on: on the tint, which is the tile's own colour, the tile is white.
  */
 export function IconTile({
   name,
   children,
   size = "md",
-  tone = "light",
+  on = "white",
 }: Readonly<{
   name?: IconName;
   children?: ReactNode;
   size?: keyof typeof ICON_TILE_SIZES;
-  tone?: Tone;
+  on?: Surface;
 }>) {
   return (
     <span
       className={clsx(
-        "flex shrink-0 items-center justify-center ring-1",
-        tone === "dark"
-          ? "bg-white/10 text-brand-300 ring-white/15"
-          : "bg-brand-50 text-brand-700 ring-brand-200/70",
+        "flex shrink-0 items-center justify-center text-brand-700 ring-1",
+        on === "tint"
+          ? "bg-white ring-brand-200"
+          : "bg-brand-50 ring-brand-200/70",
         ICON_TILE_SIZES[size].tile,
       )}
     >
