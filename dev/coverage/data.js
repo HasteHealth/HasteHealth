@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798674527084,
+  "lastUpdate": 1798675281230,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -6840,6 +6840,36 @@ window.BENCHMARK_DATA = {
             "value": 59.3,
             "unit": "%",
             "extra": "54955 of 92659 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7162e9af728a300cb0d4e974e5a42ca5a5863177",
+          "message": "A resource read from bytes is checked as UTF-8 once, not string by string (#1844)",
+          "timestamp": "2026-12-30T17:44:31-06:00",
+          "tree_id": "06d441ca983a315c70642f8edbfdd29129414f8f",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/7162e9af728a300cb0d4e974e5a42ca5a5863177"
+        },
+        "date": 1798675279432,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.3,
+            "unit": "%",
+            "extra": "54977 of 92691 lines"
           }
         ]
       }
