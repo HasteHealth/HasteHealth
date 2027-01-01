@@ -1,0 +1,269 @@
+---
+slug: feature-updates/december-2026-feature-updates
+title: December 2026 Feature Updates
+description: Feature updates from December 11 through December 31, 2026 - FHIR R5 beside R4 with a version per project, one model shared between releases, definitions served from memory, client and identity provider secrets out of the resources, tenant key rotation and a platform key in AWS KMS, a reworked sign-up and login flow, access filters on chained searches and includes, search indexing by leases, lanes and slots, profile and terminology editors in the admin console, and a second round of limits and measured performance work.
+authors: [ralph-parkison]
+tags: [hastehealth, feature-update]
+---
+
+December, from the 11th on, was mostly about FHIR R5. A project is now R4 or R5, and the server serves both from one build: the model shares what the two releases define alike, everything else reads a resource as the release of its project, and the TypeScript packages, the admin console, the CLI, the MCP tools and the website followed. Around that work, the secrets of a `ClientApplication` and an `IdentityProvider` left their resources for a hash table and the tenant's secret store, tenant keys and the platform key can be rotated and the platform key can live in AWS KMS, sign-up and login were reworked so that an emailed code signs no one in, and a chained search or an include is held to the rows the caller's policies grant. Search indexing was rebuilt around leases, lanes and slots, the admin console gained editors for profiles, code systems and value sets, and the month closed with another round of limits on what one request can cost and a batch of measured performance work.
+
+## Backend Changes
+
+### FHIR R5: a version per project
+- A project is R4 or R5. `Project.fhirVersion` takes `r5`, and a server serves the versions `[fhir] versions` lists, every version by default. `["r4"]` serves R4 alone, and the list must hold `r4`, the version of every `system` project. A project of a version the server does not serve is not created, its FHIR requests are refused as not supported and it is issued no token. R5's model, definitions, search parameters and operations are compiled into every build, with no cargo feature to turn a release on or off.
+- The version belongs to the project and everything reads it from there. A request body and each bundle entry are parsed as the project's release, a stored row is decoded as the release its `fhir_version` column names, the indexing worker indexes a project as its version, and a token whose scopes name a resource type the project's release lacks is refused as an invalid scope. A versioned public URL (`/fhir/{version}/metadata`, the SMART configuration) is answered only when it names the project's version, and the authorize `aud` names the project's FHIR base with no version or with its own. The public `/metadata` of a project that does not exist answers 404.
+- An R5 project has its own CapabilityStatement at `/metadata`, search tables laid out from R5's own search parameter cardinality (154 resource tables on PostgreSQL), `Patient/$everything`, ValueSet `$expand` and `$validate-code`, AuditEvents in R5's own shape and implementation guide installs. SQL on FHIR, de-identification, the SMART launch, custom operations and access policies read resources as the project's release. Operations are generated for each release from its own definitions, and Haste Health's own and SQL on FHIR's are generated once.
+- The OpenAPI document and the type schemas are served per version, at `/openapi/{version}.json` and `/schemas/fhir/{version}/{resource_type}`. The unversioned routes are gone.
+- The capability statement lists the search parameters the search engine indexes. It had also listed the subscription backport's five parameters on Subscription, which are not indexed, so it advertised searches that fail.
+- `$tenant-customization` takes, and `$tenant-branding` returns, the tenant logo as a `Binary`, which every release shares, in place of an `Attachment`, which R4 and R5 define differently. A client sends `logo` as a `resource` rather than as `valueAttachment`.
+- PRs: [#1634](https://github.com/HasteHealth/HasteHealth/pull/1634), [#1635](https://github.com/HasteHealth/HasteHealth/pull/1635), [#1636](https://github.com/HasteHealth/HasteHealth/pull/1636), [#1637](https://github.com/HasteHealth/HasteHealth/pull/1637), [#1712](https://github.com/HasteHealth/HasteHealth/pull/1712), [#1716](https://github.com/HasteHealth/HasteHealth/pull/1716), [#1717](https://github.com/HasteHealth/HasteHealth/pull/1717), [#1718](https://github.com/HasteHealth/HasteHealth/pull/1718), [#1719](https://github.com/HasteHealth/HasteHealth/pull/1719), [#1720](https://github.com/HasteHealth/HasteHealth/pull/1720), [#1722](https://github.com/HasteHealth/HasteHealth/pull/1722), [#1724](https://github.com/HasteHealth/HasteHealth/pull/1724), [#1733](https://github.com/HasteHealth/HasteHealth/pull/1733), [#1735](https://github.com/HasteHealth/HasteHealth/pull/1735), [#1736](https://github.com/HasteHealth/HasteHealth/pull/1736), [#1737](https://github.com/HasteHealth/HasteHealth/pull/1737), [#1738](https://github.com/HasteHealth/HasteHealth/pull/1738), [#1741](https://github.com/HasteHealth/HasteHealth/pull/1741), [#1744](https://github.com/HasteHealth/HasteHealth/pull/1744), [#1753](https://github.com/HasteHealth/HasteHealth/pull/1753).
+
+### FHIR R5: one model for every release
+- What R4 and R5 define the same way is generated once. That is all 20 primitives and 24 complex data types, 260 of the 663 backbone elements and choice types generated inside R4's resources, the value sets R5 takes no code from, and twelve resources: Haste Health's eleven and `Binary`. `shared-types.json` lists what is shared and, for everything else, the first difference that keeps it apart, so a later release that changes a type shows up in that file's diff.
+- `Extension` is shared, with each release's own value types behind a variant of that release, and a value set a later release added codes to lists the oldest release's codes first. A resource is read inside its release, so `valueDosage` is read as that release's `Dosage`, and a code R5 added is read in an R5 resource and refused in an R4 one. A type both releases define alike but only one lists among an extension's values (`Contributor`) is a value of that release alone.
+- `Resource` is an enum of the releases' resources, and `Bundle` and `Parameters` are one struct for every release. None is read from JSON on its own, since JSON does not say its release: a resource is read through `FHIRRelease::parse` and its siblings. A resource type is named by `AnyResourceType`, read for the project's release, and each release keeps its own `ResourceType`.
+- Code that serves every release reads a definition through a view (`haste_fhir_model::views`): SearchParameter, StructureDefinition and ElementDefinition, ValueSet and CodeSystem, OperationDefinition, CompartmentDefinition, CapabilityStatement, ImplementationGuide, ViewDefinition and Group. Search, profile validation, the terminology engine, the JSON schema and OpenAPI generators, package installs and SQL on FHIR name no release.
+- An error holds its issues rather than R4's `OperationOutcome`, and answers a project of any release with the same bytes as before.
+- What only one release has lives in a module named for it (`r4.rs`, `r5.rs`), reached by matching the project's release. Three CI checks hold the line: no code outside tests names a FHIR version, imports R4's own `ResourceType`, or names an `r4` path outside an `r4` module.
+- Measured along the way in release builds: decoding a row by its release costs 35 to 60 ns a row on reads of 200 rows, about 1%; a type name read for a release takes 3.5 ns, what R4's own reader takes; and an OperationOutcome of three issues parses in 578 ns against 577 ns before the value sets were shared.
+- PRs: [#1639](https://github.com/HasteHealth/HasteHealth/pull/1639), [#1640](https://github.com/HasteHealth/HasteHealth/pull/1640), [#1641](https://github.com/HasteHealth/HasteHealth/pull/1641), [#1642](https://github.com/HasteHealth/HasteHealth/pull/1642), [#1671](https://github.com/HasteHealth/HasteHealth/pull/1671), [#1673](https://github.com/HasteHealth/HasteHealth/pull/1673), [#1674](https://github.com/HasteHealth/HasteHealth/pull/1674), [#1675](https://github.com/HasteHealth/HasteHealth/pull/1675), [#1681](https://github.com/HasteHealth/HasteHealth/pull/1681), [#1682](https://github.com/HasteHealth/HasteHealth/pull/1682), [#1683](https://github.com/HasteHealth/HasteHealth/pull/1683), [#1684](https://github.com/HasteHealth/HasteHealth/pull/1684), [#1685](https://github.com/HasteHealth/HasteHealth/pull/1685), [#1686](https://github.com/HasteHealth/HasteHealth/pull/1686), [#1687](https://github.com/HasteHealth/HasteHealth/pull/1687), [#1688](https://github.com/HasteHealth/HasteHealth/pull/1688), [#1690](https://github.com/HasteHealth/HasteHealth/pull/1690), [#1692](https://github.com/HasteHealth/HasteHealth/pull/1692), [#1693](https://github.com/HasteHealth/HasteHealth/pull/1693), [#1694](https://github.com/HasteHealth/HasteHealth/pull/1694), [#1695](https://github.com/HasteHealth/HasteHealth/pull/1695), [#1696](https://github.com/HasteHealth/HasteHealth/pull/1696), [#1697](https://github.com/HasteHealth/HasteHealth/pull/1697), [#1698](https://github.com/HasteHealth/HasteHealth/pull/1698), [#1699](https://github.com/HasteHealth/HasteHealth/pull/1699), [#1700](https://github.com/HasteHealth/HasteHealth/pull/1700), [#1701](https://github.com/HasteHealth/HasteHealth/pull/1701), [#1702](https://github.com/HasteHealth/HasteHealth/pull/1702), [#1705](https://github.com/HasteHealth/HasteHealth/pull/1705), [#1706](https://github.com/HasteHealth/HasteHealth/pull/1706), [#1707](https://github.com/HasteHealth/HasteHealth/pull/1707), [#1710](https://github.com/HasteHealth/HasteHealth/pull/1710), [#1711](https://github.com/HasteHealth/HasteHealth/pull/1711), [#1713](https://github.com/HasteHealth/HasteHealth/pull/1713), [#1715](https://github.com/HasteHealth/HasteHealth/pull/1715), [#1725](https://github.com/HasteHealth/HasteHealth/pull/1725), [#1726](https://github.com/HasteHealth/HasteHealth/pull/1726).
+
+### Definitions served from memory
+- The StructureDefinitions, ValueSets, CodeSystems and SearchParameters a FHIR release ships, HL7's and Haste Health's own, are no longer loaded into the system tenant. A project's read finds its own resource first and then the release's, and a search lists the project's matches and then the release's, from memory, so an R5 project gets R5's definitions. A `url=` lookup over R4's 7,445 StructureDefinitions went from 13 ms to about 0.1 ms.
+- `_sort` merges the two halves in order, at most 10,000 matches deep, and `:above` and `:below` on a URI are answered as the search backends answer them. `:text`, chains, `_include` and `_revinclude` refuse the whole search as not supported rather than return the project's half. History and vread of these types go to the project's storage, and a search by one of the project's own parameters searches only the project's resources.
+- One such search takes at most 256 values across its parameters and yields to other tasks as it runs.
+- `admin migrate artifacts` and `reset-artifacts` do nothing now and are hidden, so scripts that run them still work. `admin migrate all` is the search and repository migrations, and a migration removes the system tenant's copies.
+- PRs: [#1730](https://github.com/HasteHealth/HasteHealth/pull/1730), [#1775](https://github.com/HasteHealth/HasteHealth/pull/1775).
+
+### Client and identity provider secrets
+- A `ClientApplication`'s secret is hashed with Argon2id into the `client_secret_hash` table when the client is written, and an `IdentityProvider`'s client secret is encrypted under its tenant's key into the secret store. The resource keeps only a `masked` marker and the time the secret was set. A write with a secret sets it, the marker sent back keeps it, and no secret removes it. Deleting the client or the provider deletes what was stored for it.
+- A migration with a step moves the secrets that existing resources hold, in every stored version, and a second one runs the move once more for a deployment that wrote during a rolling upgrade. After it nothing is left to mask: a response shows the resource as it is stored, a client authenticates against its hash only, and a provider's secret is read from the store only.
+- `ClientApplication/{id}/$rotate-secret` gives a client a secret the server generates (256 random bits, as 43 URL-safe characters), stores its hash and returns the secret once. `admin client create` without `--secret` generates one the same way and prints it once. The operation runs only while its caller waits: with `Prefer: respond-async` it is refused, since a queued job keeps its output.
+- An update or a patch of an `IdentityProvider` that keeps the stored secret keeps the token endpoint it is sent to. One that changes the endpoint sends the secret too, or is refused.
+- `.github/scripts/secret_elements.sh`, run in CI, fails when backend code names the secret element outside `haste_repository::secret_elements`.
+- PRs: [#1709](https://github.com/HasteHealth/HasteHealth/pull/1709), [#1805](https://github.com/HasteHealth/HasteHealth/pull/1805), [#1806](https://github.com/HasteHealth/HasteHealth/pull/1806), [#1807](https://github.com/HasteHealth/HasteHealth/pull/1807), [#1809](https://github.com/HasteHealth/HasteHealth/pull/1809), [#1813](https://github.com/HasteHealth/HasteHealth/pull/1813), [#1836](https://github.com/HasteHealth/HasteHealth/pull/1836), [#1845](https://github.com/HasteHealth/HasteHealth/pull/1845).
+
+### Key management
+- `admin keys rotate`, for one tenant or all of them, retires the tenant's active key, makes a new version the active one and moves the tenant's secrets to it. Each secret is decrypted under the version it was stored with, encrypted under the active one and read back before it replaces the old row. A retired version is kept, since it reads the backups taken before the rotation. `--finish` completes an interrupted rotation and `--older-than-days` rotates only the keys that old. `admin keys status` lists each tenant's key versions, the platform key that wraps each, and how many secrets each encrypts.
+- The platform key can be changed. The server wraps with the configured key and unwraps a tenant key with whichever key wrapped it, so a deployment runs with both while `admin keys rewrap` moves the tenant keys over. No secret is touched.
+- The platform key can be a symmetric key in AWS KMS, which it never leaves. The tenant's id is sent as the encryption context, so KMS unwraps a tenant key only for its own tenant. A local key stays supported and nothing requires KMS.
+- `security.platform_key` names the platform key with its kind, `{ type = "local", name = ... }` or `{ type = "aws_kms", key_id = ... }`, and `security.retired_platform_keys` lists the keys it replaced the same way. `security.aes_key` is no longer read: the server, the worker and the `admin` commands refuse to start while it is set and say what they found. An installation sets `HASTE_SECURITY.platform_key.type=local` and `HASTE_SECURITY.platform_key.name=<name>` in its place. The key and its secret do not change.
+- The Docker Compose file makes a platform key on its first run and keeps it in a volume, so MFA setup and identity provider secrets work there without configuration.
+- PRs: [#1808](https://github.com/HasteHealth/HasteHealth/pull/1808), [#1810](https://github.com/HasteHealth/HasteHealth/pull/1810), [#1811](https://github.com/HasteHealth/HasteHealth/pull/1811), [#1812](https://github.com/HasteHealth/HasteHealth/pull/1812).
+
+### Sign-up, login and invitations
+- An emailed code verifies an address for sign-up and signs no one in. It has eight digits, and another is sent without the email form for 30 minutes after the first. Login at `/auth/login` sends no code: it emails the address the login page of each of its workspaces, where the password is asked for, and answers the same whatever the address, so the form does not tell which addresses have accounts.
+- The page behind an emailed invitation link asks for a password with Accept, held to the rule a new workspace's password is before the link is spent. An invitation is accepted only from an emailed link.
+- A wrong password is counted for the address it was typed for (10 in 15 minutes) and for the client it came from (100 in 15 minutes), and a wrong TOTP code for the user (5 in 15 minutes). Past a limit the form answers 429 with `Retry-After` and compares nothing until the window ends. A right password or code gives its point back.
+- A TOTP credential accepts each code once: it remembers the latest time step it accepted, in one statement, so one of several requests with the same code passes.
+- The hourly limits on login-code emails are spent with the rate limiter's exact count, a password reset's limit is counted for the user the address finds, and a count stops at zero when points are given back.
+- An email address is unique within its tenant only. The index that kept an address to one owner in the whole database is dropped.
+- `email_address` 0.3 reads an address's domain more strictly: `user@my_host.internal` and a bracketed domain that is not an IP address are refused.
+- PRs: [#1669](https://github.com/HasteHealth/HasteHealth/pull/1669), [#1758](https://github.com/HasteHealth/HasteHealth/pull/1758), [#1763](https://github.com/HasteHealth/HasteHealth/pull/1763), [#1792](https://github.com/HasteHealth/HasteHealth/pull/1792), [#1821](https://github.com/HasteHealth/HasteHealth/pull/1821), [#1838](https://github.com/HasteHealth/HasteHealth/pull/1838), [#1850](https://github.com/HasteHealth/HasteHealth/pull/1850), [#1858](https://github.com/HasteHealth/HasteHealth/pull/1858), [#1859](https://github.com/HasteHealth/HasteHealth/pull/1859).
+
+### OAuth and federated sign-in
+- An authorization code or a refresh token is spent by one request: the statement that deletes it reports whether it removed a row, and a request that finds it gone is refused as an invalid grant. What the `authorization_code` table keeps of a code (an authorization code, a refresh token, a password reset or invitation link, a SMART launch) is its SHA-256. The migration hashes the codes already stored, so each still answers to whoever holds it. A server of an earlier version cannot read the table once it is migrated, so migrate and deploy together.
+- An `IdentityProvider` names its issuer (`IdentityProvider.oidc.issuer`), and the callback takes an id token only when its `iss` claim is that value, character for character. A provider stored before the element needs its issuer added before its users can sign in again.
+- The server requests a provider's `token_endpoint` and `jwks_uri` as public https URLs, with no redirect followed, short timeouts and a bounded response, and a write of a provider whose endpoints are not such URLs is refused. `security.identity_provider_urls = "any"` accepts a provider on the deployment's own network.
+- A federated login in progress is kept under its tenant and the provider's id, so the callback reads the login that was started in its own tenant. A federated user is still created under the id the server gives it.
+- A client assertion with a not-before time ahead of the clock, or one issued in the future, is refused, and a used `jti` is remembered a minute past the last second the assertion would verify.
+- The protected-resource metadata document is served for the project's own API paths only, a new signing key file is created readable by the server's user alone, and a failed request is logged by method and path without its query string.
+- PRs: [#1646](https://github.com/HasteHealth/HasteHealth/pull/1646), [#1662](https://github.com/HasteHealth/HasteHealth/pull/1662), [#1664](https://github.com/HasteHealth/HasteHealth/pull/1664), [#1665](https://github.com/HasteHealth/HasteHealth/pull/1665), [#1666](https://github.com/HasteHealth/HasteHealth/pull/1666), [#1822](https://github.com/HasteHealth/HasteHealth/pull/1822), [#1824](https://github.com/HasteHealth/HasteHealth/pull/1824), [#1828](https://github.com/HasteHealth/HasteHealth/pull/1828), [#1829](https://github.com/HasteHealth/HasteHealth/pull/1829), [#1861](https://github.com/HasteHealth/HasteHealth/pull/1861).
+
+### Access policies
+- A chained search parameter matches by what the resources a match references hold, and `_list` by the entries of a List. For a member, such a search needs the policies to grant a search of each type it reads that way, and where they narrow that type's rows it reads only those rows: a chain follows a reference only to a resource a search of its type would return for the caller. A type the policies grant no search of is refused. The same holds for the search of a conditional update or delete, a conditional reference in a transaction, each entry of a batch and each search of a compartment.
+- What a request may read of each type travels as one list of access filters: the rows it returns or changes, and the rows its parameters read through. PostgreSQL writes a filter into the chain level's own `WHERE`, and a search that is not narrowed keeps the SQL it had. What `_include` and `_revinclude` add is held to what a search of the included type returns for the caller, besides the read check each included resource already gets.
+- A search of User or Project made from another project is read in the tenant's system project. It now keeps the rows, the compartment and the channel the caller was granted with, and takes no chained parameter.
+- A version read is decided on the version it returns as well as on the current one, so the two agree with what the policies say about each.
+- The policy cache reads the Membership or ClientApplication a token names together with its assignments. One that is no longer stored resolves to no policies, so assignments left behind by a delete stop applying within the cache's lifetime.
+- `$evaluate-policy` answers only a caller who may write access policies, for a stored policy as it already did for a draft.
+- A translated `AccessPolicyV2` rule decides as it did in V2 at every depth: a rule that holds rules is translated once as the rule that denies exactly where it did and once as the rule that permits exactly where it did. A deny rule whose condition is false still decides nothing, as V3 intends.
+- PRs: [#1668](https://github.com/HasteHealth/HasteHealth/pull/1668), [#1759](https://github.com/HasteHealth/HasteHealth/pull/1759), [#1760](https://github.com/HasteHealth/HasteHealth/pull/1760), [#1761](https://github.com/HasteHealth/HasteHealth/pull/1761), [#1819](https://github.com/HasteHealth/HasteHealth/pull/1819), [#1839](https://github.com/HasteHealth/HasteHealth/pull/1839), [#1840](https://github.com/HasteHealth/HasteHealth/pull/1840), [#1855](https://github.com/HasteHealth/HasteHealth/pull/1855).
+
+### Limits on what one request can cost
+- FHIRPath: every term counts the collection it gives against the evaluation's 16 MiB, 16 bytes an item, so an expression that multiplies items that already exist is refused as too costly. The search parameters of the R4 core, US Core, CARIN Blue Button and Haste Health packages count at most 205 KB each on their own test data.
+- Profile validation: a validation spends a cost from a budget and is refused with 422 past `[validation] max_cost` (10,000,000 by default). The example resources of US Core 7 and CARIN Blue Button cost 22 to 3,916 each. An issue for a value that does not match its pattern or fixed value quotes at most 512 bytes of it.
+- FHIR Patch: after no operation may a resource nest objects and arrays deeper than 127 levels, the depth a request body is read with.
+- Terminology: an expansion counts the bytes its concepts take and is refused past `terminology.max_expansion_bytes` (32 MiB by default), and it resolves at most `terminology.max_included_code_systems` code systems (1,000), each once.
+- De-identification: a policy compiles from a work list instead of by recursion, within 10,000 nodes. A policy without path rules has 704 in R4 and 875 in R5.
+- Search: a uri value searched with `:above` has at most 32 segments, and the codes of a system and the ids of a type are grouped through a map, so the work for each value does not grow with the number of systems a search names. A search by a name a project does not define looks that name up alone instead of rebuilding the project's parameters: with 1,500 parameters, `Patient?nosuchparam=a` went from about 64 ms to 3 ms.
+- Transactions: a batch or transaction cannot be the entry of another, so what is counted for one bundle is counted for one request. The transaction of a Bundle, or of a write that holds a secret, has 60 seconds, after which PostgreSQL ends it and none of it is stored.
+- MLLP: the frame size limit is checked before every read.
+- Package installs: what an install may take is part of the plan. On the Developer plan a tenant starts one install every 2 minutes, of at most 10 packages that unpack to 100 MiB together, which US Core 6.1.0 to 9.0.0, CARIN Blue Button 2.2.0, IPS 2.0.0, mCODE 4.0.0, QI-Core 7.0.2 and AU Core 1.0.0 each fit with their dependencies.
+- PRs: [#1644](https://github.com/HasteHealth/HasteHealth/pull/1644), [#1648](https://github.com/HasteHealth/HasteHealth/pull/1648), [#1757](https://github.com/HasteHealth/HasteHealth/pull/1757), [#1765](https://github.com/HasteHealth/HasteHealth/pull/1765), [#1767](https://github.com/HasteHealth/HasteHealth/pull/1767), [#1768](https://github.com/HasteHealth/HasteHealth/pull/1768), [#1818](https://github.com/HasteHealth/HasteHealth/pull/1818), [#1820](https://github.com/HasteHealth/HasteHealth/pull/1820), [#1823](https://github.com/HasteHealth/HasteHealth/pull/1823), [#1825](https://github.com/HasteHealth/HasteHealth/pull/1825), [#1830](https://github.com/HasteHealth/HasteHealth/pull/1830), [#1837](https://github.com/HasteHealth/HasteHealth/pull/1837), [#1856](https://github.com/HasteHealth/HasteHealth/pull/1856), [#1857](https://github.com/HasteHealth/HasteHealth/pull/1857).
+
+### Writes
+- An update that creates a resource takes only a FHIR id from a caller: 1 to 64 letters, digits, hyphens or dots. A stored resource is updated under the id it has.
+- A conditional update that matches nothing and creates the resource answers as a create, and the Rust HTTP client reads a 201 from an update as a create.
+- A user update matches on the tenant and the id, the key of the users table.
+- PRs: [#1647](https://github.com/HasteHealth/HasteHealth/pull/1647), [#1663](https://github.com/HasteHealth/HasteHealth/pull/1663), [#1676](https://github.com/HasteHealth/HasteHealth/pull/1676).
+
+### Profile validation
+- `$validate-resource` on StructureDefinition validates a resource against a stored profile, or against a draft given in the request, without storing or caching the profile. The server checks cardinality, types, fixed values, patterns and slices. It evaluates no invariants and checks no code against a binding, which the guide says.
+- PRs: [#1793](https://github.com/HasteHealth/HasteHealth/pull/1793).
+
+## Product and UX
+
+### Profile editor
+- The admin console edits a profile (a StructureDefinition that constrains a resource, a data type or an extension) in an editor of its own: the element tree on one side and the selected element's constraints on the other. It covers cardinality, must support, type choices, fixed and pattern values, bindings, invariants and slicing, with undo and redo and problems listed with the element they are on.
+- The differential is what is edited, and the snapshot is generated from it and the base definition. Generating US Core 7.0.0's profiles from their differentials gives the snapshots HL7 publishes, in what a validator reads.
+- Test data is kept in the browser, each resource marked as one that should pass or fail, and validated against the profile as it stands in the editor. Only a profile of a resource type is checked that way.
+- PRs: [#1793](https://github.com/HasteHealth/HasteHealth/pull/1793), [#1795](https://github.com/HasteHealth/HasteHealth/pull/1795).
+
+### Terminology editors
+- A CodeSystem is edited as a tree table of concepts beside the selected concept's details: concepts added, moved, nested and removed from the keyboard, designations and typed property values, and concepts imported from pasted delimited text.
+- A ValueSet is edited as one card for each include or exclude rule beside the server's `$expand` of the value set as it stands in the editor. The editor asks the server three small expansions to learn whether it applies filters, exclusions and intersections, and says which of the value set's rules it does not. Checks, codes expected in or out of the value set, are kept in the browser and run against each expansion.
+- Whatever the editors do not show of a resource is kept as it was. Every CodeSystem and ValueSet that FHIR R4 and R5 publish goes through them without loss.
+- PRs: [#1794](https://github.com/HasteHealth/HasteHealth/pull/1794).
+
+### Admin console
+- The console reads the FHIR version of the project signed in to, from the access token, and its requests, tables, editors and generated operations take that version. A project console shows its version beside the project's name, the create form offers one, and an owner or admin has a way back to the system console from any project.
+- A secret is set in the generated form. An element marked with the new `secret-value` extension renders as a secret field: it says whether a secret is set and when, and takes a new one in a password input that is saved with the rest of the form. A stored `ClientApplication` has Generate secret, or Rotate secret once one is set, which has the server generate it and shows it once.
+- The sign-in callback shows error text from the URL only when its state is the one this browser stored when it started the sign-in, and a fixed message otherwise.
+- The components take the FHIR version of their data: the editors that defaulted to R4 require it.
+- PRs: [#1667](https://github.com/HasteHealth/HasteHealth/pull/1667), [#1748](https://github.com/HasteHealth/HasteHealth/pull/1748), [#1750](https://github.com/HasteHealth/HasteHealth/pull/1750), [#1815](https://github.com/HasteHealth/HasteHealth/pull/1815).
+
+### CLI
+- Each profile holds the FHIR version its server speaks, `fhir_version` (`r4`, `r5`), set with `profile create --fhir-version`. The client reads responses as that release and `api` reads its bodies as it. `r4_url` is now `fhir_url`, and a file that uses the old key still reads.
+- `admin keys rotate`, `rewrap` and `status` manage keys (under Key management, above), and `admin index split` and `merge` change how a project is indexed (under Search indexing, below).
+- `testscript run` reads its files as the profile's release.
+- PRs: [#1722](https://github.com/HasteHealth/HasteHealth/pull/1722), [#1728](https://github.com/HasteHealth/HasteHealth/pull/1728), [#1801](https://github.com/HasteHealth/HasteHealth/pull/1801), [#1810](https://github.com/HasteHealth/HasteHealth/pull/1810).
+
+### MCP
+- The REST tools are named for the project's release (`fhir_r4_search` in an R4 project, `fhir_r5_search` in an R5 one), take that version's resources and report its types, search parameters and schemas. The `fhir_op_*` tools carry no version.
+- A tool that runs its author's code carries no read-only hint, since the server does not hold that code to what the definition declares.
+- PRs: [#1645](https://github.com/HasteHealth/HasteHealth/pull/1645), [#1721](https://github.com/HasteHealth/HasteHealth/pull/1721), [#1749](https://github.com/HasteHealth/HasteHealth/pull/1749).
+
+### TypeScript packages
+- `@haste-health/fhir-types` has R5's types and sets beside R4's, and a shared module with what every release declares alike, so `Resource<R4, "Project">` and `Resource<R5, "Project">` are one interface. R4B's types are no longer generated.
+- `@haste-health/generated-ops/r5` holds R5's operations, and an `Operation` is told its FHIR version.
+- meta-value, fhirpath, fhir-validation, fhir-pointer and fhir-patch-building require the FHIR version where a value's type is read. It was optional and meant R4, so an R5 value passed without it was read with R4's types.
+- The TypeScript TestScript runner and the TypeScript CLI's `test run` command are removed. TestScripts run on the Rust runner.
+- PRs: [#1742](https://github.com/HasteHealth/HasteHealth/pull/1742), [#1744](https://github.com/HasteHealth/HasteHealth/pull/1744), [#1745](https://github.com/HasteHealth/HasteHealth/pull/1745).
+
+### Website
+- The homepage has a ribbon of fine strands drawn behind the hero and again in the box that closes the page. It stops while off screen or in a hidden tab, is a still picture under `prefers-reduced-motion`, and on phones and tablets keeps to the page's right edge.
+- Each part of the platform is described once and the sections follow a buyer's questions: what sets the server apart, whether clinical data is safe behind it, how it connects, whether it holds up and what it costs.
+- Type is set on a 16px root with nothing under 12px, the logo's wordmark is outlines rather than live text, and the page descriptions say R4 and R5.
+- PRs: [#1826](https://github.com/HasteHealth/HasteHealth/pull/1826), [#1831](https://github.com/HasteHealth/HasteHealth/pull/1831), [#1848](https://github.com/HasteHealth/HasteHealth/pull/1848), [#1851](https://github.com/HasteHealth/HasteHealth/pull/1851).
+
+## Platform and Runtime
+
+### Search indexing: leases, runs and lanes
+- A worker leases a project instead of locking it. `search_index_locks` became `feed_cursors`: a consumer's position in each project's rows and the lease of the worker reading from it. One statement per pass claims the cursors that are free and have rows, the ones claimed longest ago first, and a batch is read, indexed and acknowledged with no transaction open. At 10,000 projects an idle pass took 85 ms where the four statements per project it replaces took 1.2 s. Leases last `lease_seconds` (30 by default) and are renewed every third of that. `tenant_concurrency` is now `project_concurrency`, and the old name is still read.
+- A leased project is indexed as a run. A reader reads the project's rows in chunks and routes them to lanes, lanes write at the same time, and a row's lane is a hash of its resource's type and id, so a resource's versions still reach the index in order. Draining 500,000 Synthea resources of one project into the PostgreSQL index went from about 13,000 resources a second to about 32,000. `lanes_per_run` (8), `write_concurrency` and `max_bytes_in_flight` (64 MiB) are settings.
+- A batch is indexed with its project's SearchParameters as the repository has them at that point in the log, not from a copy each process kept for fifteen minutes. With three workers on one project, a new parameter indexed by one of them had been left out of what the other two indexed until their copies expired.
+- What is indexed from a resource is extracted on threads kept for that (`extract_threads`), off the runtime that serves I/O, so a lease's renewal no longer waits behind the batches being extracted.
+- A worker of the earlier version cannot run against a migrated database.
+- PRs: [#1783](https://github.com/HasteHealth/HasteHealth/pull/1783), [#1785](https://github.com/HasteHealth/HasteHealth/pull/1785), [#1790](https://github.com/HasteHealth/HasteHealth/pull/1790), [#1796](https://github.com/HasteHealth/HasteHealth/pull/1796).
+
+### Search indexing: late writes and deletes
+- An index refuses a write that comes late or out of order. On PostgreSQL a delete keeps the resource's anchor row, marked with the delete's sequence, so a version written before the delete and arriving after it is not written. Every search leaves the marked rows out, and a worker forgets the ones older than an hour, once a minute. On Elasticsearch each bulk item carries its row's sequence as the document's version, and the index remembers a delete for five minutes.
+- A row that does not decode is parked with the rows the search engine rejected, and its project is indexed past it, where the worker had retried the batch without end. What is recorded of a parked row is where its body stopped decoding, never what was read there.
+- Elasticsearch answers a delete of a document it does not hold with 404. That counts as done and no longer parks the row.
+- PRs: [#1788](https://github.com/HasteHealth/HasteHealth/pull/1788), [#1789](https://github.com/HasteHealth/HasteHealth/pull/1789).
+
+### Search indexing: splitting a project
+- `haste-health admin index split --tenant <t> --project <p>` has a project indexed through 64 slots, and `admin index merge` through its one cursor again. A row's slot comes from a hash of its resource's type and id, so each slot is an ordered stream of its own, leased and indexed by whichever worker claims it. A split project's writes to different resources are searchable in no set order, and a resource's own versions still in the order written.
+- A worker with `split_lag_rows` set splits a project by itself when its run is that far behind, and merges it again once it has been quiet for five minutes. Unset by default.
+- PRs: [#1801](https://github.com/HasteHealth/HasteHealth/pull/1801), [#1803](https://github.com/HasteHealth/HasteHealth/pull/1803).
+
+### PostgreSQL search
+- Text that is matched byte for byte (a code, an id, a URL) is held under PostgreSQL's built-in `pg_c_utf8` collation, which compares with `memcmp`. Indexing 300,000 Synthea resources of one project went from 11,357 to 14,634 resources a second. `_sort` on a token or uri parameter, and on `_id`, is now in byte order. The collation needs PostgreSQL 17 or later and a UTF-8 database, and the migration alters 2,818 columns in the 294 tables of R4 and R5, rebuilding their indexes with the tables locked.
+- A batch's anchor rows and its rows on each type's table bind one array a column and read from `unnest`, so a statement's text is the same whatever the batch holds and PostgreSQL parses it once a connection: a write went from 61 µs to 52 µs a resource.
+- A chain through a repeating reference, and `_list`, join the reference rows in the link's `FROM` instead of a nested `EXISTS`. On 600,000 Observations a page of `performer:Practitioner.name=` takes 1.6 ms where it took 61 ms, and `_list` 0.75 ms where it took 51 ms.
+- Search pages start no parallel workers, and a count keeps two. `Patient?_sort=birthdate` went from 2.53 ms to 0.42 ms. A page that does read every match loses its workers: a sort on a repeating parameter over 240,000 matches went from 484 ms to 864 ms.
+- Each parameter identity is hashed once per parameter set when a batch is indexed.
+- PRs: [#1770](https://github.com/HasteHealth/HasteHealth/pull/1770), [#1771](https://github.com/HasteHealth/HasteHealth/pull/1771), [#1776](https://github.com/HasteHealth/HasteHealth/pull/1776), [#1797](https://github.com/HasteHealth/HasteHealth/pull/1797), [#1843](https://github.com/HasteHealth/HasteHealth/pull/1843).
+
+### Elasticsearch
+- `search.refresh_interval` sets the index's refresh interval and `search.refresh_policy` when a bulk request of the worker answers: `none` (the default, as before), `wait_until` or `immediate`.
+- Indexing evaluates only the branches of a shared search parameter that can select from the resource's type, as the PostgreSQL backend does.
+- PRs: [#1769](https://github.com/HasteHealth/HasteHealth/pull/1769), [#1798](https://github.com/HasteHealth/HasteHealth/pull/1798).
+
+### FHIRPath
+- `distinct()`, `isDistinct()`, `union()` and `|`, `intersect()`, `exclude()`, `subsetOf()` and `supersetOf()` tell the items of a collection of 16 or more apart by a key, not pair by pair. `distinct()` over 1,024 items went from 17.7 ms to 75 µs, and over 16,000 strings from 1.91 s to 1.3 ms. What equals what is unchanged.
+- A plain path or a literal is evaluated without a boxed future: a simple path went from 185 ns to 119 ns, and indexing a Synthea patient from 6.21 µs to 4.77 µs.
+- `=` and `!=` compare strings in place, and member steps, `children()` and `descendants()` push into one list instead of allocating one for each field value.
+- PRs: [#1658](https://github.com/HasteHealth/HasteHealth/pull/1658), [#1677](https://github.com/HasteHealth/HasteHealth/pull/1677), [#1678](https://github.com/HasteHealth/HasteHealth/pull/1678), [#1774](https://github.com/HasteHealth/HasteHealth/pull/1774).
+
+### Parsing and serialization
+- A resource read from bytes is checked as UTF-8 once, not string by string: decoding 744 rows went from 2.68 ms to 2.48 ms.
+- A list of primitives and its `_field` key are written without allocating: serializing a Patient went from 2,452 ns to 1,782 ns.
+- Dates, date-times and instants are written from a stack buffer.
+- PRs: [#1660](https://github.com/HasteHealth/HasteHealth/pull/1660), [#1679](https://github.com/HasteHealth/HasteHealth/pull/1679), [#1844](https://github.com/HasteHealth/HasteHealth/pull/1844).
+
+### Repository and server
+- Connection pools ping a connection only after it has sat idle for more than 5 seconds, not every time the pool hands one out: a read of the latest version went from 54.9 µs to 36.3 µs.
+- A tenant's name is kept for a minute per tenant, where every request under `/w/{tenant}` had read the tenant's row, logo included: 84 to 108 µs for the read, 2 µs for the lookup that replaces it.
+- The Free tier's resource count asks for `_count=0` and no longer fetches a page it never reads.
+- The server's allocator moved from mimalloc v2 to v3. Throughput was the same within what the measurement could show, and peak memory over the run fell from 128 MB to 90 MB.
+- PRs: [#1732](https://github.com/HasteHealth/HasteHealth/pull/1732), [#1841](https://github.com/HasteHealth/HasteHealth/pull/1841), [#1842](https://github.com/HasteHealth/HasteHealth/pull/1842), [#1849](https://github.com/HasteHealth/HasteHealth/pull/1849).
+
+### HL7v2
+- The HL7v2 crate and the converter name no FHIR release: the caller says which release a template's FHIR output is for, and `haste-fhir-converter` takes `--fhir-release`.
+- The converter's `fhirpath` filter reads an object as a resource of the conversion's release, where it had tried each release in turn.
+- PRs: [#1703](https://github.com/HasteHealth/HasteHealth/pull/1703), [#1704](https://github.com/HasteHealth/HasteHealth/pull/1704).
+
+### Build memory
+- The 0.133.0 release builds ran out of memory on the hosted runners. A generic `serde_json` call on a type that holds a resource made the calling crate compile the readers or the writers of every resource type, and with R5 in every build that was twice what it had been: `fhir-ops`, 223 lines, compiled 233,000 functions. A resource's JSON code is now compiled once, in the model, behind `haste_fhir_model::Json`, functions that are not generic.
+- The error derive checks issue codes with a constant assertion instead of depending on the model, which every build had compiled a second time for the compiler's host. The model's unit tests became integration tests, so a test build compiles the model once: 11.9 GB at most at a time in place of 19.2 GB.
+- The Linux release builds add 8 GiB of swap first.
+- PRs: [#1747](https://github.com/HasteHealth/HasteHealth/pull/1747), [#1753](https://github.com/HasteHealth/HasteHealth/pull/1753), [#1756](https://github.com/HasteHealth/HasteHealth/pull/1756).
+
+### Testing
+- `backend/testscripts/core/r5` holds a TestScript for every R5 resource type an R5 project serves: CRUD, then a search test for each parameter R5 defines for the type. 1,909 (type, parameter) pairs are tested, and 81 the server gets wrong today are known failures, listed by cause. Composite parameters are not supported yet and are not tested.
+- `backend/testscripts/cross-release` confirms the releases stay apart: an R4 project refuses R5's resource types and every element only R5 has, and an R5 project refuses R4's. Both sets run on both search backends.
+- The TestScript runner reads a release-neutral `TestScript` and returns a release-neutral `TestReport`, which each release converts its own to and from.
+- The HL7 terminology ecosystem tests (2,434 files, CC0) run in process against the terminology engine, and every test that runs is recorded in a baseline a run has to reproduce.
+- TestScripts wait for every write of a batch or transaction, not for the last one: since indexing writes in lanes, one resource can be searchable before another written first.
+- The stale-write tests migrate one database at a time. Four at once had asked for over 20,000 locks and failed with "out of shared memory".
+- PRs: [#1672](https://github.com/HasteHealth/HasteHealth/pull/1672), [#1691](https://github.com/HasteHealth/HasteHealth/pull/1691), [#1723](https://github.com/HasteHealth/HasteHealth/pull/1723), [#1731](https://github.com/HasteHealth/HasteHealth/pull/1731), [#1743](https://github.com/HasteHealth/HasteHealth/pull/1743), [#1799](https://github.com/HasteHealth/HasteHealth/pull/1799), [#1802](https://github.com/HasteHealth/HasteHealth/pull/1802).
+
+## Artifacts, Tooling, and Maintenance
+
+### Code generation
+- What the Rust generators read and write is data: the `[workspace.metadata.codegen]` table of `backend/Cargo.toml` lists the inputs and outputs for each FHIR release, and `cargo codegen types|operations|search-param-cardinality|all` replaces three shell scripts.
+- The generators read definitions through small types of their own rather than the generated model, so `cargo codegen` builds in seconds and still runs when the model does not compile.
+- A release's table can name a cargo feature, which puts what is generated for it behind that feature. It is for a release still being written. No release sets it.
+- PRs: [#1629](https://github.com/HasteHealth/HasteHealth/pull/1629), [#1633](https://github.com/HasteHealth/HasteHealth/pull/1633), [#1753](https://github.com/HasteHealth/HasteHealth/pull/1753).
+
+### Artifacts
+- The R5 definitions are checked in under `artifacts/r5`, and Haste Health's own moved from `artifacts/r4/hastehealth-core` to `artifacts/haste/hastehealth-core`, since they are the same in every FHIR version.
+- `AccessPolicyV2` holds its expressions in a backbone element of its own in place of the `Expression` data type, which R5 changes. A policy reads and writes as it did, without the `id` and `extension` a FHIR data type carries.
+- PRs: [#1628](https://github.com/HasteHealth/HasteHealth/pull/1628), [#1642](https://github.com/HasteHealth/HasteHealth/pull/1642), [#1643](https://github.com/HasteHealth/HasteHealth/pull/1643).
+
+### CI
+- Every workflow states its token permissions and every action is pinned. The npm release job runs in the production environment, the admin app release builds from `main` or a release tag only, benchmark results are stored by a job of their own that runs nothing the repository builds, and an Audit Autofix patch is applied by each file's own path.
+- The server build takes the stylesheet's packages from the lockfile with install scripts off, and the frontend audit covers that lockfile.
+- The Sonar pull request analysis checks out the pull request's merge ref with its history and base branch, so it counts only the lines a pull request changed.
+- Test executables share one copy of the debug info (`split-debuginfo=unpacked`), about 38 GB less on a runner that had run out of disk.
+- The benchmarks run once a day instead of on every push to `main`.
+- PRs: [#1638](https://github.com/HasteHealth/HasteHealth/pull/1638), [#1651](https://github.com/HasteHealth/HasteHealth/pull/1651), [#1652](https://github.com/HasteHealth/HasteHealth/pull/1652), [#1653](https://github.com/HasteHealth/HasteHealth/pull/1653), [#1654](https://github.com/HasteHealth/HasteHealth/pull/1654), [#1655](https://github.com/HasteHealth/HasteHealth/pull/1655), [#1656](https://github.com/HasteHealth/HasteHealth/pull/1656), [#1657](https://github.com/HasteHealth/HasteHealth/pull/1657), [#1739](https://github.com/HasteHealth/HasteHealth/pull/1739), [#1746](https://github.com/HasteHealth/HasteHealth/pull/1746), [#1762](https://github.com/HasteHealth/HasteHealth/pull/1762), [#1764](https://github.com/HasteHealth/HasteHealth/pull/1764), [#1787](https://github.com/HasteHealth/HasteHealth/pull/1787), [#1817](https://github.com/HasteHealth/HasteHealth/pull/1817).
+
+### Dependency audits
+- Two audit autofix PRs merged, for busybox in the admin app image and domutils on the frontend. The domutils override broke the website build, since cheerio and css-select are written for domutils 2 and 3, and was taken back out.
+- parse5 is held to the patched 8.1.1, minimatch and hono moved to their patched releases, and `cargo audit` no longer ignores the crypto-bigint advisory, which matches nothing in the lockfile now.
+- PRs: [#1729](https://github.com/HasteHealth/HasteHealth/pull/1729), [#1772](https://github.com/HasteHealth/HasteHealth/pull/1772), [#1773](https://github.com/HasteHealth/HasteHealth/pull/1773), [#1778](https://github.com/HasteHealth/HasteHealth/pull/1778), [#1782](https://github.com/HasteHealth/HasteHealth/pull/1782), [#1832](https://github.com/HasteHealth/HasteHealth/pull/1832).
+
+### Dependency upgrades
+- Every direct dependency of both workspaces is on its latest release except the few held because a tool does not accept the new major yet: TypeScript stays on 6.0.3 and Rollup on 4 on the frontend, `maud` and `typify` on the backend. `json-patch` moved from 5 to 6, which changes a patch in three ways: `test` compares numbers by value, a `move` onto its own path does nothing, and a `move` that fails puts the value back.
+- PRs: [#1846](https://github.com/HasteHealth/HasteHealth/pull/1846), [#1847](https://github.com/HasteHealth/HasteHealth/pull/1847).
+
+### Docs
+- The website documents FHIR R5 and reports what is tested on it: every R5 resource and data type has a reference page, a "FHIR versions" page explains how a project gets its version, and the conformance section has "Tested FHIR R5 support" and "FHIR release isolation".
+- A Key Management page covers the key hierarchy, who can use each key, a rotation schedule and what to do after a suspected leak.
+- The access control pages were rewritten around `AccessPolicyV3`, with a new guide on linking a user to a patient, and the MCP documentation covers R5 projects.
+- PRs: [#1749](https://github.com/HasteHealth/HasteHealth/pull/1749), [#1751](https://github.com/HasteHealth/HasteHealth/pull/1751), [#1816](https://github.com/HasteHealth/HasteHealth/pull/1816), [#1860](https://github.com/HasteHealth/HasteHealth/pull/1860).
+
+## Standalone Commits (No PR Link)
+
+- Docs: the codegen README and `AGENTS.md` no longer claim that a test catches stale generated files.
+- CI: Sonar's duplication exclusions cover every release's generated code.
+- Small backend follow-ups: formatting of the FHIRPath evaluation bench.
+- Version bumps: 34 automated releases, from [`0782c3208`](https://github.com/HasteHealth/HasteHealth/commit/0782c3208) (0.131.12) to [`6294ddb87`](https://github.com/HasteHealth/HasteHealth/commit/6294ddb87) (0.140.3).
+
+## Contributors
+
+Thanks to Adam Palmer of CWA Security for the security issue he found and reported to us this month. If you find one, [SECURITY.md](https://github.com/HasteHealth/HasteHealth/blob/main/SECURITY.md) says how to reach us.
