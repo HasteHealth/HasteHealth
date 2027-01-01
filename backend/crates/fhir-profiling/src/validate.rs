@@ -51,8 +51,8 @@ impl State<'_> {
         }
     }
 
-    /// Adds an issue. Each byte of its text costs one: an issue quotes its pattern or
-    /// fixed value, of any size, for each value that does not match.
+    /// Adds an issue. Each byte of its text costs one, so the issues of a validation
+    /// are bounded as its work is.
     fn report(
         &mut self,
         location: String,
@@ -65,6 +65,35 @@ impl State<'_> {
             .push(issue(location, severity, code, diagnostic));
         Ok(())
     }
+}
+
+/// The most of a pattern or fixed value an issue quotes, in bytes: all of a value such
+/// as a coding, and the start of a longer one.
+const QUOTED_BYTES: usize = 512;
+
+/// The start of `expected` as text, for an issue to quote. What does not fit is not
+/// rendered, so a value of any size costs the same to quote.
+fn quoted(expected: &dyn MetaValue) -> String {
+    /// Text that ends, with an ellipsis, at the first write that does not fit.
+    struct Start(String);
+
+    impl std::fmt::Write for Start {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            let room = QUOTED_BYTES.saturating_sub(self.0.len());
+            if text.len() <= room {
+                self.0.push_str(text);
+                return Ok(());
+            }
+            self.0.push_str(&text[..text.floor_char_boundary(room)]);
+            self.0.push('…');
+            Err(std::fmt::Error)
+        }
+    }
+
+    let mut start = Start(String::new());
+    // The error is the ellipsis: it ends the rendering there.
+    let _ = write!(start, "{expected:?}");
+    start.0
 }
 
 /// What a validation out of budget answers: 422, as the resource and its profile are
@@ -244,7 +273,7 @@ fn validate_item<'g>(
             location(&state.location),
             IssueSeverity::error(),
             IssueType::value(),
-            format!("Value does not match pattern: {pattern:?}"),
+            format!("Value does not match pattern: {}", quoted(pattern)),
         )?;
     }
 
@@ -255,7 +284,7 @@ fn validate_item<'g>(
             location(&state.location),
             IssueSeverity::error(),
             IssueType::value(),
-            format!("Value does not match fixed value: {fixed:?}"),
+            format!("Value does not match fixed value: {}", quoted(fixed)),
         )?;
     }
 
