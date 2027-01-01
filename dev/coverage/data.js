@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798834526325,
+  "lastUpdate": 1798840798536,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -7380,6 +7380,36 @@ window.BENCHMARK_DATA = {
             "value": 59.6,
             "unit": "%",
             "extra": "55880 of 93690 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9b7c18e9bd6040d574791e6f6f544aa8b3b8389d",
+          "message": "Walk also on policy constrained types (#1868)",
+          "timestamp": "2027-01-01T15:47:51-06:00",
+          "tree_id": "23005fa6aa6c2536a5a6bd49b4c6187196b3a0b8",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9b7c18e9bd6040d574791e6f6f544aa8b3b8389d"
+        },
+        "date": 1798840796937,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.7,
+            "unit": "%",
+            "extra": "56089 of 93900 lines"
           }
         ]
       }
