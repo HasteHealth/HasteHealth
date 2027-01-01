@@ -367,9 +367,11 @@ pub fn to_bundle_entry(
 
 /// Refuses an id a caller gives a resource that does not exist yet unless it
 /// is a FHIR id: any other could not be addressed in a URL afterwards. A
-/// stored resource keeps the id it has.
-fn new_resource_id(id: &str) -> Result<(), OperationOutcomeError> {
-    if is_fhir_id(id) {
+/// stored resource keeps the id it has, and so does one the server itself
+/// writes (`author` is the system): a federated user's `User` and
+/// `Membership` are named after their provider and subject, `<provider>|<hash>`.
+fn new_resource_id(author: &AuthorKind, id: &str) -> Result<(), OperationOutcomeError> {
+    if *author == AuthorKind::System || is_fhir_id(id) {
         Ok(())
     } else {
         Err(OperationOutcomeError::error(
@@ -788,7 +790,9 @@ impl<B: Backend> Handler<B> for Storage {
                         .await?;
                     match &current {
                         Some(current) => writable(&ctx, current).await?,
-                        None => new_resource_id(&update_request.id)?,
+                        None => {
+                            new_resource_id(&ctx.user.claims.resource_type, &update_request.id)?;
+                        }
                     }
                     writable_once_stored(
                         &ctx,
@@ -869,7 +873,7 @@ impl<B: Backend> Handler<B> for Storage {
                                             .to_string(),
                                     ));
                                 }
-                                new_resource_id(&id)?;
+                                new_resource_id(&ctx.user.claims.resource_type, &id)?;
                                 writable_once_stored(&ctx, &mut update_request.resource, Some(&id))
                                     .await?;
 
@@ -1143,6 +1147,24 @@ mod tests {
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::resources::Patient;
     use haste_fhir_model::{AnyResourceType, FHIRRelease};
+
+    /// A caller names a new resource with a FHIR id or not at all. The server
+    /// names a federated user's `User` and `Membership` itself, with an id
+    /// that is not one.
+    #[test]
+    fn only_the_server_gives_a_new_resource_an_id_that_is_not_a_fhir_id() {
+        let federated = "okta|2jmj7l5rSw0yVb_vlWAYkK_YBwk";
+
+        assert!(new_resource_id(&AuthorKind::System, federated).is_ok());
+        for caller in [
+            AuthorKind::Membership,
+            AuthorKind::ClientApplication,
+            AuthorKind::OperationDefinition,
+        ] {
+            assert!(new_resource_id(&caller, federated).is_err(), "{caller:?}");
+            assert!(new_resource_id(&caller, "okta.2jmj7l5rSw0yVb-vlWAYkK").is_ok());
+        }
+    }
 
     /// `fullUrl` has to address the resource under the FHIR root. The root's
     /// last segment is `fhir`, which `Url::join` would treat as the document to
