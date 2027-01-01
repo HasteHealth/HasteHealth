@@ -118,6 +118,20 @@ pub fn secret(resource: &Resource) -> Option<&FHIRString> {
     }
 }
 
+/// Where an identity provider sends its secret: its token endpoint. `None`
+/// for a client, whose secret is sent nowhere, and for a provider without
+/// `oidc`.
+#[must_use]
+pub fn sent_to(resource: &Resource) -> Option<&str> {
+    resource
+        .as_version_agnostic::<IdentityProvider>()?
+        .oidc
+        .as_ref()?
+        .token_endpoint
+        .value
+        .as_deref()
+}
+
 /// [`secret`], to change it. `None` also for an identity provider without
 /// `oidc`, which has nowhere to put one.
 pub fn secret_mut(resource: &mut Resource) -> Option<&mut Option<Box<FHIRString>>> {

@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/lang-x-fhir-query",
-  "version": "0.138.5",
+  "version": "0.140.0",
   "description": "x-fhir-query language support for CodeMirror, built on @haste-health/lang-fp: FHIR searches whose values hold {{ FHIRPath }}, with the FHIRPath completed and checked in place.",
   "scripts": {
     "lezer": "lezer-generator src/syntax.grammar -o src/syntax.grammar.js",
@@ -26,16 +26,16 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
+    "@codemirror/view": "^6.44.5",
     "@haste-health/lang-fp": "workspace:^",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
-    "@lezer/lr": "^1.4.13"
+    "@lezer/lr": "^1.4.14"
   },
   "devDependencies": {
     "@lezer/generator": "^1.8.1",
-    "@rollup/plugin-typescript": "^12.3.1",
-    "rollup": "^4.70.1",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "rollup": "^4.71.1",
     "rollup-plugin-dts": "^6.5.1",
     "tslib": "^2.9.1",
     "typescript": "6.0.3"

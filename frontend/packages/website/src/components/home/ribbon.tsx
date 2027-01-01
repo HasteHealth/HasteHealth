@@ -170,14 +170,17 @@ function drawCloth(
   ctx.globalCompositeOperation = "source-over";
 }
 
+/** Draws one strand in `stride`, which need not be a whole number. */
 function drawStrands(
   ctx: CanvasRenderingContext2D,
   line: Float32Array,
   end: number,
+  stride: number,
 ) {
   ctx.lineWidth = 1.2;
   ctx.lineCap = "round";
-  for (const strand of STRAND_LIST) {
+  for (let index = 0; index < STRANDS; index += stride) {
+    const strand = STRAND_LIST[Math.floor(index)];
     ctx.beginPath();
     for (let j = 0; j <= end; j++) {
       const at = j * FIELDS;
@@ -213,9 +216,11 @@ export type Shape = {
   /**
    * Reads the page's layout, and may size the canvas's box. Answers the size
    * the canvas is drawn at, in CSS pixels, or nothing when there is no room
-   * for the ribbon.
+   * for the ribbon. `strands` is the most strands it is drawn with, for a
+   * ribbon so narrow that all of them would run together: left out, it is
+   * drawn with every one.
    */
-  measure(): { width: number; height: number } | undefined;
+  measure(): { width: number; height: number; strands?: number } | undefined;
   /**
    * Writes the centre line at `time` into `line`, at most `SEGMENTS + 1`
    * points, and answers the last point written.
@@ -231,6 +236,7 @@ function runRibbon(ctx: CanvasRenderingContext2D, shape: Shape) {
   let time = shape.start;
   /** Canvas pixels to a CSS pixel, or 0 while there is no room. */
   let scale = 0;
+  let stride = 1;
   let onScreen = true;
   let request = 0;
   let last = 0;
@@ -242,7 +248,7 @@ function runRibbon(ctx: CanvasRenderingContext2D, shape: Shape) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const end = shape.lay(line, time);
     drawCloth(ctx, line, end);
-    drawStrands(ctx, line, end);
+    drawStrands(ctx, line, end, stride);
   };
 
   const fit = () => {
@@ -258,6 +264,7 @@ function runRibbon(ctx: CanvasRenderingContext2D, shape: Shape) {
     );
     canvas.width = Math.round(size.width * scale);
     canvas.height = Math.round(size.height * scale);
+    stride = Math.max(1, STRANDS / (size.strands ?? STRANDS));
   };
 
   const tick = (now: number) => {

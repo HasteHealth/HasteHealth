@@ -4,16 +4,21 @@ import Link from "@docusaurus/Link";
 
 import { Icon, type IconName } from "../site/icons";
 import { IconTile } from "../site/ui";
-import { useHomepageFacts } from "./facts";
 import styles from "./styles.module.css";
 
 /*
  * The product grid under the hero: one tile per part of the platform, on four
  * columns, with the FHIR API, the part everything else is built on, taking a
- * double tile. Each tile is a link to its docs, with a small illustration
- * drawn from real request and resource shapes. Hovering a tile lets the
- * illustration respond (see styles.module.css); nothing in it depends on the
- * hover to be understood.
+ * double tile. Each tile is a link to its docs, with one small illustration
+ * drawn from real request and resource shapes: one panel, saying one thing,
+ * in type no smaller than 12px. Hovering a tile lets the illustration respond
+ * (see styles.module.css); nothing in it depends on the hover to be
+ * understood.
+ *
+ * The narrow tiles are about 180px wide inside at the `lg` breakpoint and
+ * 260px on a wide screen. An illustration fits both without cutting its text
+ * short: it wraps, or (by a container query on its panel) drops or stacks
+ * what there is no room for.
  *
  * A part with a panel of its own further down the page (agents over MCP;
  * sign-in, access policies and audit under "Security and governance") has no
@@ -36,13 +41,19 @@ function seq(index: number): CSSProperties {
   return { "--i": index } as CSSProperties;
 }
 
-const MONO = "font-mono text-[0.75rem] leading-5";
+/** Code, paths and other values a reader would type. */
+const MONO = "font-mono text-[0.8125rem] leading-5";
+/** The same, at the smallest size the page sets type in. */
+const MONO_SMALL = "font-mono text-[0.75rem] leading-5";
 
 // ---------------------------------------------------------------------------
 // Illustration parts
 // ---------------------------------------------------------------------------
 
-/** The white panel an illustration is drawn on. */
+/**
+ * The white panel an illustration is drawn on. It is a container, so what is
+ * inside can ask how wide it is (`@max-[15rem]:hidden`).
+ */
 function Panel({
   children,
   className,
@@ -50,7 +61,7 @@ function Panel({
   return (
     <div
       className={clsx(
-        "min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white",
+        "@container min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white",
         className,
       )}
     >
@@ -59,43 +70,35 @@ function Panel({
   );
 }
 
+/**
+ * The strip that heads a panel. `asideFrom` is a container-query class
+ * (`@[22.5rem]:inline`): the aside is then shown only on a panel that wide,
+ * and a narrower one gives the whole strip to a long label.
+ */
 function PanelBar({
   label,
   aside,
-}: Readonly<{ label: string; aside?: string }>) {
+  asideFrom,
+}: Readonly<{ label: string; aside?: string; asideFrom?: string }>) {
   return (
     <div
       className={clsx(
-        MONO,
-        "flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[0.6875rem] text-slate-500",
+        MONO_SMALL,
+        "flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2 text-slate-600",
       )}
     >
       <span className="min-w-0 truncate">{label}</span>
       {aside ? (
-        <span className="ml-auto shrink-0 whitespace-nowrap">{aside}</span>
+        <span
+          className={clsx(
+            "ml-auto shrink-0 whitespace-nowrap",
+            asideFrom && ["hidden", asideFrom],
+          )}
+        >
+          {aside}
+        </span>
       ) : null}
     </div>
-  );
-}
-
-function PanelFoot({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <div
-      className={clsx(
-        MONO,
-        "border-t border-slate-200 px-3 py-1.5 text-[0.6875rem] text-slate-500",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Chip({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[0.75rem] font-medium text-slate-600">
-      {children}
-    </span>
   );
 }
 
@@ -122,88 +125,57 @@ const STRING = "text-brand-800";
 // Illustrations
 // ---------------------------------------------------------------------------
 
+/**
+ * A chained search, a transaction, an operation, history and a delete. Each
+ * path is short enough to show whole in the tile at its narrowest.
+ */
 const REQUESTS = [
-  {
-    method: "GET",
-    path: "/Patient?name=williams&_revinclude=Observation:patient",
-    status: "200",
-  },
+  { method: "GET", path: "/Observation?patient.name=williams", status: "200" },
   { method: "POST", path: "/", note: "Bundle, transaction", status: "200" },
   { method: "GET", path: "/Patient/kin5pxcy/$everything", status: "200" },
-  { method: "PATCH", path: "/Observation/f3n8wq2k", status: "200" },
   { method: "GET", path: "/Observation/f3n8wq2k/_history", status: "200" },
   { method: "DELETE", path: "/Encounter/9hd2kq7m", status: "204" },
 ];
 
-/**
- * Every interaction the CapabilityStatement declares (static/fhir/R4/
- * metadata.json), by level, and the operations a reader is likely to know.
- */
-const INTERACTIONS = [
-  {
-    level: "Instance",
-    items: "read · vread · update · patch · delete · history",
-  },
-  { level: "Type", items: "create · search · history" },
-  {
-    level: "System",
-    items: "capabilities · batch · transaction · search · history",
-  },
-  {
-    level: "Operations",
-    items: "$everything · $expand · $validate-code · custom",
-  },
-];
-
-function ApiArt({ resourceTypes }: Readonly<{ resourceTypes: number }>) {
+function ApiArt() {
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <Panel>
-        <PanelBar
-          label="/w/acme-health/production/api/v1/fhir"
-          aside="FHIR R4"
-        />
-        <ul className="m-0 list-none divide-y divide-slate-100 p-0">
-          {REQUESTS.map((request, index) => (
-            <li
-              key={`${request.method} ${request.path}`}
-              className={clsx(MONO, "flex items-center gap-3 px-3 py-2.5")}
+    <Panel>
+      <PanelBar
+        label="/w/acme-health/production/api/v1/fhir"
+        aside="FHIR R4"
+        asideFrom="@[22.5rem]:inline"
+      />
+      {/* One line a request where the panel is wide enough for the longest
+          path; on a phone the path takes a line of its own, under the
+          method and the status. */}
+      <ul className="m-0 list-none divide-y divide-slate-100 p-0">
+        {REQUESTS.map((request, index) => (
+          <li
+            key={`${request.method} ${request.path}`}
+            className={clsx(
+              MONO,
+              "flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2.5",
+            )}
+          >
+            <span className="w-14 shrink-0 font-semibold text-ink-900">
+              {request.method}
+            </span>
+            <span className="order-last min-w-0 basis-full truncate text-slate-700 @[26rem]:order-none @[26rem]:flex-1 @[26rem]:basis-0">
+              {request.path}
+              {request.note ? (
+                <span className="text-slate-500"> {request.note}</span>
+              ) : null}
+            </span>
+            <span
+              className={clsx(styles.status, "ml-auto shrink-0")}
+              style={seq(index)}
             >
-              <span className="w-[3.25rem] shrink-0 font-semibold text-ink-900">
-                {request.method}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-slate-600">
-                {request.path}
-                {request.note ? (
-                  <span className="text-slate-400"> {request.note}</span>
-                ) : null}
-              </span>
-              <span
-                className={clsx(styles.status, "shrink-0")}
-                style={seq(index)}
-              >
-                {request.status}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Panel>
-      <Panel>
-        <PanelBar label="Interactions" aside={`${resourceTypes} types`} />
-        <dl className="m-0 space-y-2.5 px-3 py-2.5">
-          {INTERACTIONS.map((group) => (
-            <div key={group.level}>
-              <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                {group.level}
-              </dt>
-              <dd className={clsx(MONO, "m-0 mt-0.5 text-slate-700")}>
-                {group.items}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Panel>
-    </div>
+              {request.status}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
@@ -212,13 +184,11 @@ const PROJECTS = ["production", "staging", "sandbox"];
 function TenantArt() {
   return (
     <Panel>
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2">
         <span className="text-[0.8125rem] font-semibold text-ink-950">
           acme-health
         </span>
-        <span className={clsx(MONO, "text-[0.6875rem] text-slate-500")}>
-          tenant
-        </span>
+        <span className="text-[0.75rem] text-slate-600">tenant</span>
       </div>
       <ul className="m-0 ml-5 list-none space-y-1 border-l border-slate-200 py-2.5 pl-2 pr-2">
         {PROJECTS.map((project, index) => (
@@ -226,46 +196,49 @@ function TenantArt() {
             key={project}
             className={clsx(
               styles.accent,
-              "flex items-center justify-between rounded-lg border border-transparent px-2 py-1.5 text-[0.8125rem] font-medium text-slate-700",
+              "flex items-center justify-between gap-2 rounded-lg border border-transparent px-2 py-1.5 text-[0.8125rem] font-medium text-slate-700",
             )}
             style={seq(index)}
           >
             {project}
-            <span className={clsx(MONO, "text-[0.6875rem] text-slate-500")}>
+            <span className="text-[0.75rem] font-normal text-slate-500">
               project
             </span>
           </li>
         ))}
       </ul>
-      <PanelFoot>Own users · own policies · own data</PanelFoot>
     </Panel>
   );
 }
 
+/** A view's rows. A `wideOnly` column is left out of a narrow panel. */
 const COLUMNS = [
-  { name: "id", width: "w-[28%]" },
-  { name: "birth_date", width: "w-[42%]" },
-  { name: "family", width: "w-[30%]" },
+  { name: "id", wideOnly: true },
+  { name: "family", wideOnly: false },
+  { name: "birth_date", wideOnly: false },
 ];
 const ROWS = [
-  ["kin5px", "1961-04-12", "Williams"],
-  ["8dm3qt", "1974-09-30", "Okafor"],
-  ["2sh9rk", "1988-01-05", "Lindqvist"],
+  ["kin5px", "Williams", "1961-04-12"],
+  ["8dm3qt", "Okafor", "1974-09-30"],
+  ["2sh9rk", "Lindqvist", "1988-01-05"],
 ];
+const WIDE_ONLY = "@max-[15rem]:hidden";
 
 function SqlArt() {
   return (
     <Panel>
-      <PanelBar label="ViewDefinition · demographics" />
-      <table className="m-0 table w-full table-fixed border-collapse font-mono text-[0.6875rem] leading-5">
+      <PanelBar label="ViewDefinition" aside="csv" />
+      <table
+        className={clsx(MONO, "m-0 table w-full table-auto border-collapse")}
+      >
         <thead>
-          <tr className="bg-transparent">
+          <tr className="border-0 bg-transparent">
             {COLUMNS.map((column) => (
               <th
                 key={column.name}
                 className={clsx(
-                  column.width,
-                  "border-b border-slate-200 px-1.5 py-1.5 text-left font-medium text-slate-500",
+                  column.wideOnly && WIDE_ONLY,
+                  "border-0 border-b border-slate-200 bg-transparent px-1.5 py-1.5 text-left font-medium text-slate-600 first:pl-3 last:pr-3",
                 )}
               >
                 {column.name}
@@ -277,13 +250,17 @@ function SqlArt() {
           {ROWS.map((row, index) => (
             <tr
               key={row[0]}
-              className={clsx(styles.accent, "bg-transparent")}
+              className={clsx(styles.accent, "border-0 bg-transparent")}
               style={seq(index)}
             >
-              {row.map((cell) => (
+              {row.map((cell, column) => (
                 <td
                   key={cell}
-                  className="truncate border-b border-slate-100 px-1.5 py-1.5 text-slate-700"
+                  className={clsx(
+                    COLUMNS[column].wideOnly && WIDE_ONLY,
+                    "whitespace-nowrap border-0 border-b border-slate-100 px-1.5 py-2 text-slate-700 first:pl-3 last:pr-3",
+                    index === ROWS.length - 1 && "border-b-0",
+                  )}
                 >
                   {cell}
                 </td>
@@ -292,78 +269,33 @@ function SqlArt() {
           ))}
         </tbody>
       </table>
-      <div className="flex items-center gap-1.5 px-3 py-2">
-        <span className={clsx(MONO, "mr-1 text-[0.6875rem] text-slate-500")}>
-          _format
-        </span>
-        {["csv", "json", "ndjson"].map((format) => (
-          <Chip key={format}>{format}</Chip>
-        ))}
-      </div>
     </Panel>
   );
 }
 
-const OPS_FACTS = [
-  "Runs in an isolated Deno sandbox",
-  "Versioned like any other resource",
-  "Governed by the same access policies",
-];
-
 function OpsArt() {
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <Panel>
-        <PanelBar label="OperationDefinition" aside="$recent-bp · v3" />
-        <Code>
-          <span className={KEYWORD}>export default async function</span> ()
-          {" {"}
-          {"\n  "}
-          <span className={KEYWORD}>const</span> bp ={" "}
-          <span className={KEYWORD}>await</span> fhir.searchType(
-          {"\n    "}
-          <span className={STRING}>&quot;Observation&quot;</span>,
-          {"\n    { code: "}
-          <span className={STRING}>&quot;85354-9&quot;</span>
-          {", _count: 4 },"}
-          {"\n  );"}
-          {"\n  "}
-          <span className={KEYWORD}>return</span>
-          {" { readings: bp.total };"}
-          <span className={styles.caret} aria-hidden="true" />
-          {"\n}"}
-        </Code>
-      </Panel>
-      <Panel>
-        <PanelBar label="Invoke" />
-        <div className="p-3">
-          <div
-            className={clsx(
-              styles.accent,
-              MONO,
-              "rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-slate-700",
-            )}
-            style={seq(0)}
-          >
-            POST /$recent-bp
-          </div>
-          <ul className="m-0 mt-3 list-none space-y-1.5 p-0">
-            {OPS_FACTS.map((fact) => (
-              <li
-                key={fact}
-                className="flex items-start gap-2 text-[0.8125rem] leading-snug text-slate-600"
-              >
-                <Icon
-                  name="check"
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-700"
-                />
-                {fact}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Panel>
-    </div>
+    <Panel>
+      <PanelBar label="OperationDefinition" aside="$recent-bp · v3" />
+      <Code>
+        <span className={KEYWORD}>export default async function</span> ()
+        {" {"}
+        {"\n  "}
+        <span className={KEYWORD}>const</span> bp ={" "}
+        <span className={KEYWORD}>await</span> fhir.searchType(
+        {"\n    "}
+        <span className={STRING}>&quot;Observation&quot;</span>,
+        {"\n    { code: "}
+        <span className={STRING}>&quot;85354-9&quot;</span>
+        {", _count: 4 },"}
+        {"\n  );"}
+        {"\n  "}
+        <span className={KEYWORD}>return</span>
+        {" { readings: bp.total };"}
+        <span className={styles.caret} aria-hidden="true" />
+        {"\n}"}
+      </Code>
+    </Panel>
   );
 }
 
@@ -376,36 +308,38 @@ const CODES = [
 function TerminologyArt() {
   return (
     <Panel>
-      <PanelBar label="ValueSet/$expand" aside="LOINC" />
+      <PanelBar label="$expand" aside="LOINC" />
+      {/* Code beside its display where the panel has the room, above it
+          where it has not. */}
       <ul className="m-0 list-none divide-y divide-slate-100 p-0">
         {CODES.map(([code, display], index) => (
           <li
             key={code}
-            className="flex items-center gap-3 px-3 py-2 text-[0.8125rem] text-slate-700"
+            className="flex flex-col items-start gap-1 px-3 py-2 text-[0.8125rem] leading-5 text-slate-700 @[15.75rem]:flex-row @[15.75rem]:items-center @[15.75rem]:gap-3"
           >
             <span
               className={clsx(
                 styles.accent,
-                MONO,
+                MONO_SMALL,
                 "shrink-0 rounded-md border border-slate-200 px-1.5 text-slate-600",
               )}
               style={seq(index)}
             >
               {code}
             </span>
-            <span className="min-w-0 truncate">{display}</span>
+            <span className="min-w-0">{display}</span>
           </li>
         ))}
       </ul>
-      <PanelFoot>$expand · $validate-code · CodeSystem · ValueSet</PanelFoot>
     </Panel>
   );
 }
 
+/** `code` marks a detail that is a command, set in the code font. */
 const TOOLING = [
-  { name: "Admin console", detail: "tenants, users, policies, apps" },
-  { name: "CLI", detail: "haste-health admin client create" },
-  { name: "SDKs", detail: "TypeScript · Rust · React" },
+  { name: "Admin console", detail: "Tenants, users, policies and apps" },
+  { name: "CLI", detail: "haste-health admin client create", code: true },
+  { name: "SDKs", detail: "TypeScript, Rust and React" },
 ];
 
 function ToolingArt() {
@@ -418,10 +352,15 @@ function ToolingArt() {
             className={clsx(styles.accent, "px-3 py-2.5")}
             style={seq(index)}
           >
-            <div className="text-[0.8125rem] font-semibold text-ink-950">
+            <div className="text-[0.8125rem] font-semibold leading-5 text-ink-950">
               {tool.name}
             </div>
-            <div className={clsx(MONO, "truncate text-slate-500")}>
+            <div
+              className={clsx(
+                tool.code ? MONO_SMALL : "text-[0.8125rem] leading-5",
+                "text-slate-600",
+              )}
+            >
               {tool.detail}
             </div>
           </li>
@@ -554,8 +493,6 @@ function Tile({ product }: Readonly<{ product: Product }>) {
 }
 
 export default function ProductGrid() {
-  const { conformance } = useHomepageFacts();
-
   // Four columns, in the order a buyer asks about them: the data API (wide),
   // getting data out for analytics, keeping customers apart; then their own
   // logic beside the data (wide), terminology, tooling; then the standards row
@@ -567,7 +504,7 @@ export default function ProductGrid() {
       title: "FHIR R4 and R5 API",
       body: "Every R4 or R5 resource type, one version per project, with create, read, update, patch, delete, history, transactions and batches. Search supports modifiers, chains, _include, _revinclude and Patient/$everything.",
       href: "/docs/api/rest_api/fhir/intro",
-      art: <ApiArt resourceTypes={conformance.resourceTypes} />,
+      art: <ApiArt />,
       className: "sm:col-span-2",
     },
     {

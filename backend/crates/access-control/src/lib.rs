@@ -100,6 +100,44 @@ pub async fn evaluate_search<
     (evaluation, Some(visible))
 }
 
+/// [`evaluate_search`] for the rows of one resource type: when the search is granted,
+/// what it may read of `resource_type`, which is every row when no constraint names the
+/// type. A request that reads one type's rows works out no other type's.
+pub async fn evaluate_search_of<
+    'p,
+    CTX: Send + Sync + Clone + 'static,
+    Client: FHIRClient<CTX, OperationOutcomeError> + Send + Sync + 'static,
+>(
+    context: context::PolicyContext<CTX, Client>,
+    principal: &v3::Principal,
+    policies: &'p AssignedPolicies,
+    resource_type: AnyResourceType,
+) -> (v3::Evaluation<'p>, Option<v3::Visible>) {
+    let mut granting = Vec::new();
+    let evaluation = decide(&context, principal, policies, None, Some(&mut granting)).await;
+    if evaluation.0 != Decision::Permit {
+        return (evaluation, None);
+    }
+    if !v3::constrains(policies.v3.iter().map(AsRef::as_ref), resource_type) {
+        return (evaluation, Some(v3::Visible::everything()));
+    }
+
+    let request_attributes = v3::AttributeValues::default();
+    let environment = v3::Environment {
+        request: &context.environment.request,
+        principal,
+        request_attributes: &request_attributes,
+    };
+    let rows = v3::visible(
+        &environment,
+        policies.v3.iter().map(AsRef::as_ref),
+        &granting,
+        resource_type,
+    )
+    .await;
+    (evaluation, Some(rows))
+}
+
 /// [`evaluate_policies`], noting in `granting` the policies that permit.
 async fn decide<
     'p,

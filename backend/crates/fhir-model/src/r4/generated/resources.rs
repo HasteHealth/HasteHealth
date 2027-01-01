@@ -47408,624 +47408,892 @@ impl ResourceType {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::AccessPolicyV2(serde_json::from_slice::<
+                Ok(Resource::AccessPolicyV2(serde_json::from_str::<
                     AccessPolicyV2,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::AccessPolicyV2Assignment => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::AccessPolicyV2Assignment(
-                    serde_json::from_slice::<AccessPolicyV2Assignment>(data)?,
-                ))
+                Ok(Resource::AccessPolicyV2Assignment(serde_json::from_str::<
+                    AccessPolicyV2Assignment,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::AccessPolicyV3 => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::AccessPolicyV3(serde_json::from_slice::<
+                Ok(Resource::AccessPolicyV3(serde_json::from_str::<
                     AccessPolicyV3,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::AccessPolicyV3Assignment => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::AccessPolicyV3Assignment(
-                    serde_json::from_slice::<AccessPolicyV3Assignment>(data)?,
-                ))
+                Ok(Resource::AccessPolicyV3Assignment(serde_json::from_str::<
+                    AccessPolicyV3Assignment,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::ClientApplication => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::ClientApplication(serde_json::from_slice::<
+                Ok(Resource::ClientApplication(serde_json::from_str::<
                     ClientApplication,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::DeidentificationPolicy => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::DeidentificationPolicy(serde_json::from_slice::<
+                Ok(Resource::DeidentificationPolicy(serde_json::from_str::<
                     DeidentificationPolicy,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::HL7V2 => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::HL7V2(serde_json::from_slice::<HL7V2>(data)?))
+                Ok(Resource::HL7V2(serde_json::from_str::<HL7V2>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::IdentityProvider => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::IdentityProvider(serde_json::from_slice::<
+                Ok(Resource::IdentityProvider(serde_json::from_str::<
                     IdentityProvider,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::Membership => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::Membership(serde_json::from_slice::<Membership>(
-                    data,
+                Ok(Resource::Membership(serde_json::from_str::<Membership>(
+                    haste_fhir_serialization_json::json_text(data)?,
                 )?))
             }
             ResourceType::Project => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::Project(serde_json::from_slice::<Project>(data)?))
+                Ok(Resource::Project(serde_json::from_str::<Project>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::User => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::User(serde_json::from_slice::<User>(data)?))
+                Ok(Resource::User(serde_json::from_str::<User>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Account => {
-                Ok(Resource::Account(serde_json::from_slice::<Account>(data)?))
-            }
+            ResourceType::Account => Ok(Resource::Account(serde_json::from_str::<Account>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::ActivityDefinition => {
-                Ok(Resource::ActivityDefinition(serde_json::from_slice::<
+                Ok(Resource::ActivityDefinition(serde_json::from_str::<
                     ActivityDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::AdverseEvent => Ok(Resource::AdverseEvent(serde_json::from_slice::<
+            ResourceType::AdverseEvent => Ok(Resource::AdverseEvent(serde_json::from_str::<
                 AdverseEvent,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::AllergyIntolerance => {
-                Ok(Resource::AllergyIntolerance(serde_json::from_slice::<
+                Ok(Resource::AllergyIntolerance(serde_json::from_str::<
                     AllergyIntolerance,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Appointment => Ok(Resource::Appointment(serde_json::from_slice::<
-                Appointment,
-            >(data)?)),
+            ResourceType::Appointment => {
+                Ok(Resource::Appointment(serde_json::from_str::<Appointment>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
             ResourceType::AppointmentResponse => {
-                Ok(Resource::AppointmentResponse(serde_json::from_slice::<
+                Ok(Resource::AppointmentResponse(serde_json::from_str::<
                     AppointmentResponse,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::AuditEvent => Ok(Resource::AuditEvent(serde_json::from_slice::<
-                AuditEvent,
-            >(data)?)),
-            ResourceType::Basic => Ok(Resource::Basic(serde_json::from_slice::<Basic>(data)?)),
+            ResourceType::AuditEvent => {
+                Ok(Resource::AuditEvent(serde_json::from_str::<AuditEvent>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Basic => Ok(Resource::Basic(serde_json::from_str::<Basic>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::Binary => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::Binary(serde_json::from_slice::<Binary>(data)?))
+                Ok(Resource::Binary(serde_json::from_str::<Binary>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::BiologicallyDerivedProduct => Ok(Resource::BiologicallyDerivedProduct(
-                serde_json::from_slice::<BiologicallyDerivedProduct>(data)?,
+                serde_json::from_str::<BiologicallyDerivedProduct>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?,
             )),
-            ResourceType::BodyStructure => Ok(Resource::BodyStructure(serde_json::from_slice::<
+            ResourceType::BodyStructure => Ok(Resource::BodyStructure(serde_json::from_str::<
                 BodyStructure,
-            >(data)?)),
-            ResourceType::Bundle => Ok(Resource::Bundle(serde_json::from_slice::<Bundle>(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Bundle => Ok(Resource::Bundle(serde_json::from_str::<Bundle>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::CapabilityStatement => {
-                Ok(Resource::CapabilityStatement(serde_json::from_slice::<
+                Ok(Resource::CapabilityStatement(serde_json::from_str::<
                     CapabilityStatement,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::CarePlan => Ok(Resource::CarePlan(serde_json::from_slice::<CarePlan>(
-                data,
+            ResourceType::CarePlan => Ok(Resource::CarePlan(serde_json::from_str::<CarePlan>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
-            ResourceType::CareTeam => Ok(Resource::CareTeam(serde_json::from_slice::<CareTeam>(
-                data,
+            ResourceType::CareTeam => Ok(Resource::CareTeam(serde_json::from_str::<CareTeam>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
-            ResourceType::CatalogEntry => Ok(Resource::CatalogEntry(serde_json::from_slice::<
+            ResourceType::CatalogEntry => Ok(Resource::CatalogEntry(serde_json::from_str::<
                 CatalogEntry,
-            >(data)?)),
-            ResourceType::ChargeItem => Ok(Resource::ChargeItem(serde_json::from_slice::<
-                ChargeItem,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::ChargeItem => {
+                Ok(Resource::ChargeItem(serde_json::from_str::<ChargeItem>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
             ResourceType::ChargeItemDefinition => {
-                Ok(Resource::ChargeItemDefinition(serde_json::from_slice::<
+                Ok(Resource::ChargeItemDefinition(serde_json::from_str::<
                     ChargeItemDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Claim => Ok(Resource::Claim(serde_json::from_slice::<Claim>(data)?)),
-            ResourceType::ClaimResponse => Ok(Resource::ClaimResponse(serde_json::from_slice::<
+            ResourceType::Claim => Ok(Resource::Claim(serde_json::from_str::<Claim>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::ClaimResponse => Ok(Resource::ClaimResponse(serde_json::from_str::<
                 ClaimResponse,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::ClinicalImpression => {
-                Ok(Resource::ClinicalImpression(serde_json::from_slice::<
+                Ok(Resource::ClinicalImpression(serde_json::from_str::<
                     ClinicalImpression,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::CodeSystem => Ok(Resource::CodeSystem(serde_json::from_slice::<
-                CodeSystem,
-            >(data)?)),
-            ResourceType::Communication => Ok(Resource::Communication(serde_json::from_slice::<
+            ResourceType::CodeSystem => {
+                Ok(Resource::CodeSystem(serde_json::from_str::<CodeSystem>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Communication => Ok(Resource::Communication(serde_json::from_str::<
                 Communication,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::CommunicationRequest => {
-                Ok(Resource::CommunicationRequest(serde_json::from_slice::<
+                Ok(Resource::CommunicationRequest(serde_json::from_str::<
                     CommunicationRequest,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::CompartmentDefinition => {
-                Ok(Resource::CompartmentDefinition(serde_json::from_slice::<
+                Ok(Resource::CompartmentDefinition(serde_json::from_str::<
                     CompartmentDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Composition => Ok(Resource::Composition(serde_json::from_slice::<
-                Composition,
-            >(data)?)),
-            ResourceType::ConceptMap => Ok(Resource::ConceptMap(serde_json::from_slice::<
-                ConceptMap,
-            >(data)?)),
-            ResourceType::Condition => Ok(Resource::Condition(
-                serde_json::from_slice::<Condition>(data)?,
-            )),
-            ResourceType::Consent => {
-                Ok(Resource::Consent(serde_json::from_slice::<Consent>(data)?))
+            ResourceType::Composition => {
+                Ok(Resource::Composition(serde_json::from_str::<Composition>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Contract => Ok(Resource::Contract(serde_json::from_slice::<Contract>(
-                data,
+            ResourceType::ConceptMap => {
+                Ok(Resource::ConceptMap(serde_json::from_str::<ConceptMap>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Condition => Ok(Resource::Condition(serde_json::from_str::<Condition>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
-            ResourceType::Coverage => Ok(Resource::Coverage(serde_json::from_slice::<Coverage>(
-                data,
+            ResourceType::Consent => Ok(Resource::Consent(serde_json::from_str::<Consent>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Contract => Ok(Resource::Contract(serde_json::from_str::<Contract>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Coverage => Ok(Resource::Coverage(serde_json::from_str::<Coverage>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
             ResourceType::CoverageEligibilityRequest => Ok(Resource::CoverageEligibilityRequest(
-                serde_json::from_slice::<CoverageEligibilityRequest>(data)?,
+                serde_json::from_str::<CoverageEligibilityRequest>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?,
             )),
             ResourceType::CoverageEligibilityResponse => Ok(Resource::CoverageEligibilityResponse(
-                serde_json::from_slice::<CoverageEligibilityResponse>(data)?,
+                serde_json::from_str::<CoverageEligibilityResponse>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?,
             )),
-            ResourceType::DetectedIssue => Ok(Resource::DetectedIssue(serde_json::from_slice::<
+            ResourceType::DetectedIssue => Ok(Resource::DetectedIssue(serde_json::from_str::<
                 DetectedIssue,
-            >(data)?)),
-            ResourceType::Device => Ok(Resource::Device(serde_json::from_slice::<Device>(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Device => Ok(Resource::Device(serde_json::from_str::<Device>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::DeviceDefinition => {
-                Ok(Resource::DeviceDefinition(serde_json::from_slice::<
+                Ok(Resource::DeviceDefinition(serde_json::from_str::<
                     DeviceDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::DeviceMetric => Ok(Resource::DeviceMetric(serde_json::from_slice::<
+            ResourceType::DeviceMetric => Ok(Resource::DeviceMetric(serde_json::from_str::<
                 DeviceMetric,
-            >(data)?)),
-            ResourceType::DeviceRequest => Ok(Resource::DeviceRequest(serde_json::from_slice::<
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::DeviceRequest => Ok(Resource::DeviceRequest(serde_json::from_str::<
                 DeviceRequest,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::DeviceUseStatement => {
-                Ok(Resource::DeviceUseStatement(serde_json::from_slice::<
+                Ok(Resource::DeviceUseStatement(serde_json::from_str::<
                     DeviceUseStatement,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::DiagnosticReport => {
-                Ok(Resource::DiagnosticReport(serde_json::from_slice::<
+                Ok(Resource::DiagnosticReport(serde_json::from_str::<
                     DiagnosticReport,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::DocumentManifest => {
-                Ok(Resource::DocumentManifest(serde_json::from_slice::<
+                Ok(Resource::DocumentManifest(serde_json::from_str::<
                     DocumentManifest,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::DocumentReference => {
-                Ok(Resource::DocumentReference(serde_json::from_slice::<
+                Ok(Resource::DocumentReference(serde_json::from_str::<
                     DocumentReference,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::EffectEvidenceSynthesis => {
-                Ok(Resource::EffectEvidenceSynthesis(serde_json::from_slice::<
+                Ok(Resource::EffectEvidenceSynthesis(serde_json::from_str::<
                     EffectEvidenceSynthesis,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Encounter => Ok(Resource::Encounter(
-                serde_json::from_slice::<Encounter>(data)?,
-            )),
-            ResourceType::Endpoint => Ok(Resource::Endpoint(serde_json::from_slice::<Endpoint>(
-                data,
+            ResourceType::Encounter => Ok(Resource::Encounter(serde_json::from_str::<Encounter>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Endpoint => Ok(Resource::Endpoint(serde_json::from_str::<Endpoint>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
             ResourceType::EnrollmentRequest => {
-                Ok(Resource::EnrollmentRequest(serde_json::from_slice::<
+                Ok(Resource::EnrollmentRequest(serde_json::from_str::<
                     EnrollmentRequest,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::EnrollmentResponse => {
-                Ok(Resource::EnrollmentResponse(serde_json::from_slice::<
+                Ok(Resource::EnrollmentResponse(serde_json::from_str::<
                     EnrollmentResponse,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::EpisodeOfCare => Ok(Resource::EpisodeOfCare(serde_json::from_slice::<
+            ResourceType::EpisodeOfCare => Ok(Resource::EpisodeOfCare(serde_json::from_str::<
                 EpisodeOfCare,
-            >(data)?)),
-            ResourceType::EventDefinition => {
-                Ok(Resource::EventDefinition(serde_json::from_slice::<
-                    EventDefinition,
-                >(data)?))
-            }
-            ResourceType::Evidence => Ok(Resource::Evidence(serde_json::from_slice::<Evidence>(
-                data,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::EventDefinition => Ok(Resource::EventDefinition(serde_json::from_str::<
+                EventDefinition,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Evidence => Ok(Resource::Evidence(serde_json::from_str::<Evidence>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
             ResourceType::EvidenceVariable => {
-                Ok(Resource::EvidenceVariable(serde_json::from_slice::<
+                Ok(Resource::EvidenceVariable(serde_json::from_str::<
                     EvidenceVariable,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::ExampleScenario => {
-                Ok(Resource::ExampleScenario(serde_json::from_slice::<
-                    ExampleScenario,
-                >(data)?))
-            }
+            ResourceType::ExampleScenario => Ok(Resource::ExampleScenario(serde_json::from_str::<
+                ExampleScenario,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::ExplanationOfBenefit => {
-                Ok(Resource::ExplanationOfBenefit(serde_json::from_slice::<
+                Ok(Resource::ExplanationOfBenefit(serde_json::from_str::<
                     ExplanationOfBenefit,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::FamilyMemberHistory => {
-                Ok(Resource::FamilyMemberHistory(serde_json::from_slice::<
+                Ok(Resource::FamilyMemberHistory(serde_json::from_str::<
                     FamilyMemberHistory,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Flag => Ok(Resource::Flag(serde_json::from_slice::<Flag>(data)?)),
-            ResourceType::Goal => Ok(Resource::Goal(serde_json::from_slice::<Goal>(data)?)),
-            ResourceType::GraphDefinition => {
-                Ok(Resource::GraphDefinition(serde_json::from_slice::<
-                    GraphDefinition,
-                >(data)?))
-            }
-            ResourceType::Group => Ok(Resource::Group(serde_json::from_slice::<Group>(data)?)),
+            ResourceType::Flag => Ok(Resource::Flag(serde_json::from_str::<Flag>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Goal => Ok(Resource::Goal(serde_json::from_str::<Goal>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::GraphDefinition => Ok(Resource::GraphDefinition(serde_json::from_str::<
+                GraphDefinition,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Group => Ok(Resource::Group(serde_json::from_str::<Group>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::GuidanceResponse => {
-                Ok(Resource::GuidanceResponse(serde_json::from_slice::<
+                Ok(Resource::GuidanceResponse(serde_json::from_str::<
                     GuidanceResponse,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::HealthcareService => {
-                Ok(Resource::HealthcareService(serde_json::from_slice::<
+                Ok(Resource::HealthcareService(serde_json::from_str::<
                     HealthcareService,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::ImagingStudy => Ok(Resource::ImagingStudy(serde_json::from_slice::<
+            ResourceType::ImagingStudy => Ok(Resource::ImagingStudy(serde_json::from_str::<
                 ImagingStudy,
-            >(data)?)),
-            ResourceType::Immunization => Ok(Resource::Immunization(serde_json::from_slice::<
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Immunization => Ok(Resource::Immunization(serde_json::from_str::<
                 Immunization,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::ImmunizationEvaluation => {
-                Ok(Resource::ImmunizationEvaluation(serde_json::from_slice::<
+                Ok(Resource::ImmunizationEvaluation(serde_json::from_str::<
                     ImmunizationEvaluation,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::ImmunizationRecommendation => Ok(Resource::ImmunizationRecommendation(
-                serde_json::from_slice::<ImmunizationRecommendation>(data)?,
+                serde_json::from_str::<ImmunizationRecommendation>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?,
             )),
             ResourceType::ImplementationGuide => {
-                Ok(Resource::ImplementationGuide(serde_json::from_slice::<
+                Ok(Resource::ImplementationGuide(serde_json::from_str::<
                     ImplementationGuide,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::InsurancePlan => Ok(Resource::InsurancePlan(serde_json::from_slice::<
+            ResourceType::InsurancePlan => Ok(Resource::InsurancePlan(serde_json::from_str::<
                 InsurancePlan,
-            >(data)?)),
-            ResourceType::Invoice => {
-                Ok(Resource::Invoice(serde_json::from_slice::<Invoice>(data)?))
-            }
-            ResourceType::Library => {
-                Ok(Resource::Library(serde_json::from_slice::<Library>(data)?))
-            }
-            ResourceType::Linkage => {
-                Ok(Resource::Linkage(serde_json::from_slice::<Linkage>(data)?))
-            }
-            ResourceType::List => Ok(Resource::List(serde_json::from_slice::<List>(data)?)),
-            ResourceType::Location => Ok(Resource::Location(serde_json::from_slice::<Location>(
-                data,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
-            ResourceType::Measure => {
-                Ok(Resource::Measure(serde_json::from_slice::<Measure>(data)?))
-            }
-            ResourceType::MeasureReport => Ok(Resource::MeasureReport(serde_json::from_slice::<
+            ResourceType::Invoice => Ok(Resource::Invoice(serde_json::from_str::<Invoice>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Library => Ok(Resource::Library(serde_json::from_str::<Library>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Linkage => Ok(Resource::Linkage(serde_json::from_str::<Linkage>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::List => Ok(Resource::List(serde_json::from_str::<List>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Location => Ok(Resource::Location(serde_json::from_str::<Location>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Measure => Ok(Resource::Measure(serde_json::from_str::<Measure>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::MeasureReport => Ok(Resource::MeasureReport(serde_json::from_str::<
                 MeasureReport,
-            >(data)?)),
-            ResourceType::Media => Ok(Resource::Media(serde_json::from_slice::<Media>(data)?)),
-            ResourceType::Medication => Ok(Resource::Medication(serde_json::from_slice::<
-                Medication,
-            >(data)?)),
-            ResourceType::MedicationAdministration => Ok(Resource::MedicationAdministration(
-                serde_json::from_slice::<MedicationAdministration>(data)?,
-            )),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Media => Ok(Resource::Media(serde_json::from_str::<Media>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Medication => {
+                Ok(Resource::Medication(serde_json::from_str::<Medication>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::MedicationAdministration => {
+                Ok(Resource::MedicationAdministration(serde_json::from_str::<
+                    MedicationAdministration,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
             ResourceType::MedicationDispense => {
-                Ok(Resource::MedicationDispense(serde_json::from_slice::<
+                Ok(Resource::MedicationDispense(serde_json::from_str::<
                     MedicationDispense,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::MedicationKnowledge => {
-                Ok(Resource::MedicationKnowledge(serde_json::from_slice::<
+                Ok(Resource::MedicationKnowledge(serde_json::from_str::<
                     MedicationKnowledge,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::MedicationRequest => {
-                Ok(Resource::MedicationRequest(serde_json::from_slice::<
+                Ok(Resource::MedicationRequest(serde_json::from_str::<
                     MedicationRequest,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::MedicationStatement => {
-                Ok(Resource::MedicationStatement(serde_json::from_slice::<
+                Ok(Resource::MedicationStatement(serde_json::from_str::<
                     MedicationStatement,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::MedicinalProduct => {
-                Ok(Resource::MedicinalProduct(serde_json::from_slice::<
+                Ok(Resource::MedicinalProduct(serde_json::from_str::<
                     MedicinalProduct,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::MedicinalProductAuthorization => {
                 Ok(Resource::MedicinalProductAuthorization(
-                    serde_json::from_slice::<MedicinalProductAuthorization>(data)?,
+                    serde_json::from_str::<MedicinalProductAuthorization>(
+                        haste_fhir_serialization_json::json_text(data)?,
+                    )?,
                 ))
             }
             ResourceType::MedicinalProductContraindication => {
                 Ok(Resource::MedicinalProductContraindication(
-                    serde_json::from_slice::<MedicinalProductContraindication>(data)?,
+                    serde_json::from_str::<MedicinalProductContraindication>(
+                        haste_fhir_serialization_json::json_text(data)?,
+                    )?,
                 ))
             }
             ResourceType::MedicinalProductIndication => Ok(Resource::MedicinalProductIndication(
-                serde_json::from_slice::<MedicinalProductIndication>(data)?,
+                serde_json::from_str::<MedicinalProductIndication>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?,
             )),
             ResourceType::MedicinalProductIngredient => Ok(Resource::MedicinalProductIngredient(
-                serde_json::from_slice::<MedicinalProductIngredient>(data)?,
+                serde_json::from_str::<MedicinalProductIngredient>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?,
             )),
             ResourceType::MedicinalProductInteraction => Ok(Resource::MedicinalProductInteraction(
-                serde_json::from_slice::<MedicinalProductInteraction>(data)?,
+                serde_json::from_str::<MedicinalProductInteraction>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?,
             )),
             ResourceType::MedicinalProductManufactured => {
                 Ok(Resource::MedicinalProductManufactured(
-                    serde_json::from_slice::<MedicinalProductManufactured>(data)?,
+                    serde_json::from_str::<MedicinalProductManufactured>(
+                        haste_fhir_serialization_json::json_text(data)?,
+                    )?,
                 ))
             }
-            ResourceType::MedicinalProductPackaged => Ok(Resource::MedicinalProductPackaged(
-                serde_json::from_slice::<MedicinalProductPackaged>(data)?,
-            )),
+            ResourceType::MedicinalProductPackaged => {
+                Ok(Resource::MedicinalProductPackaged(serde_json::from_str::<
+                    MedicinalProductPackaged,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
             ResourceType::MedicinalProductPharmaceutical => {
                 Ok(Resource::MedicinalProductPharmaceutical(
-                    serde_json::from_slice::<MedicinalProductPharmaceutical>(data)?,
+                    serde_json::from_str::<MedicinalProductPharmaceutical>(
+                        haste_fhir_serialization_json::json_text(data)?,
+                    )?,
                 ))
             }
             ResourceType::MedicinalProductUndesirableEffect => {
                 Ok(Resource::MedicinalProductUndesirableEffect(
-                    serde_json::from_slice::<MedicinalProductUndesirableEffect>(data)?,
+                    serde_json::from_str::<MedicinalProductUndesirableEffect>(
+                        haste_fhir_serialization_json::json_text(data)?,
+                    )?,
                 ))
             }
             ResourceType::MessageDefinition => {
-                Ok(Resource::MessageDefinition(serde_json::from_slice::<
+                Ok(Resource::MessageDefinition(serde_json::from_str::<
                     MessageDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::MessageHeader => Ok(Resource::MessageHeader(serde_json::from_slice::<
+            ResourceType::MessageHeader => Ok(Resource::MessageHeader(serde_json::from_str::<
                 MessageHeader,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::MolecularSequence => {
-                Ok(Resource::MolecularSequence(serde_json::from_slice::<
+                Ok(Resource::MolecularSequence(serde_json::from_str::<
                     MolecularSequence,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::NamingSystem => Ok(Resource::NamingSystem(serde_json::from_slice::<
+            ResourceType::NamingSystem => Ok(Resource::NamingSystem(serde_json::from_str::<
                 NamingSystem,
-            >(data)?)),
-            ResourceType::NutritionOrder => Ok(Resource::NutritionOrder(serde_json::from_slice::<
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::NutritionOrder => Ok(Resource::NutritionOrder(serde_json::from_str::<
                 NutritionOrder,
-            >(data)?)),
-            ResourceType::Observation => Ok(Resource::Observation(serde_json::from_slice::<
-                Observation,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Observation => {
+                Ok(Resource::Observation(serde_json::from_str::<Observation>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
             ResourceType::ObservationDefinition => {
-                Ok(Resource::ObservationDefinition(serde_json::from_slice::<
+                Ok(Resource::ObservationDefinition(serde_json::from_str::<
                     ObservationDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::OperationDefinition => {
-                Ok(Resource::OperationDefinition(serde_json::from_slice::<
+                Ok(Resource::OperationDefinition(serde_json::from_str::<
                     OperationDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::OperationOutcome => {
-                Ok(Resource::OperationOutcome(serde_json::from_slice::<
+                Ok(Resource::OperationOutcome(serde_json::from_str::<
                     OperationOutcome,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::Organization => Ok(Resource::Organization(serde_json::from_slice::<
+            ResourceType::Organization => Ok(Resource::Organization(serde_json::from_str::<
                 Organization,
-            >(data)?)),
-            ResourceType::OrganizationAffiliation => {
-                Ok(Resource::OrganizationAffiliation(serde_json::from_slice::<
-                    OrganizationAffiliation,
-                >(data)?))
-            }
-            ResourceType::Parameters => Ok(Resource::Parameters(serde_json::from_slice::<
-                Parameters,
-            >(data)?)),
-            ResourceType::Patient => {
-                Ok(Resource::Patient(serde_json::from_slice::<Patient>(data)?))
-            }
-            ResourceType::PaymentNotice => Ok(Resource::PaymentNotice(serde_json::from_slice::<
-                PaymentNotice,
-            >(data)?)),
-            ResourceType::PaymentReconciliation => {
-                Ok(Resource::PaymentReconciliation(serde_json::from_slice::<
-                    PaymentReconciliation,
-                >(data)?))
-            }
-            ResourceType::Person => Ok(Resource::Person(serde_json::from_slice::<Person>(data)?)),
-            ResourceType::PlanDefinition => Ok(Resource::PlanDefinition(serde_json::from_slice::<
-                PlanDefinition,
-            >(data)?)),
-            ResourceType::Practitioner => Ok(Resource::Practitioner(serde_json::from_slice::<
-                Practitioner,
-            >(data)?)),
-            ResourceType::PractitionerRole => {
-                Ok(Resource::PractitionerRole(serde_json::from_slice::<
-                    PractitionerRole,
-                >(data)?))
-            }
-            ResourceType::Procedure => Ok(Resource::Procedure(
-                serde_json::from_slice::<Procedure>(data)?,
-            )),
-            ResourceType::Provenance => Ok(Resource::Provenance(serde_json::from_slice::<
-                Provenance,
-            >(data)?)),
-            ResourceType::Questionnaire => Ok(Resource::Questionnaire(serde_json::from_slice::<
-                Questionnaire,
-            >(data)?)),
-            ResourceType::QuestionnaireResponse => {
-                Ok(Resource::QuestionnaireResponse(serde_json::from_slice::<
-                    QuestionnaireResponse,
-                >(data)?))
-            }
-            ResourceType::RelatedPerson => Ok(Resource::RelatedPerson(serde_json::from_slice::<
-                RelatedPerson,
-            >(data)?)),
-            ResourceType::RequestGroup => Ok(Resource::RequestGroup(serde_json::from_slice::<
-                RequestGroup,
-            >(data)?)),
-            ResourceType::ResearchDefinition => {
-                Ok(Resource::ResearchDefinition(serde_json::from_slice::<
-                    ResearchDefinition,
-                >(data)?))
-            }
-            ResourceType::ResearchElementDefinition => Ok(Resource::ResearchElementDefinition(
-                serde_json::from_slice::<ResearchElementDefinition>(data)?,
-            )),
-            ResourceType::ResearchStudy => Ok(Resource::ResearchStudy(serde_json::from_slice::<
-                ResearchStudy,
-            >(data)?)),
-            ResourceType::ResearchSubject => {
-                Ok(Resource::ResearchSubject(serde_json::from_slice::<
-                    ResearchSubject,
-                >(data)?))
-            }
-            ResourceType::RiskAssessment => Ok(Resource::RiskAssessment(serde_json::from_slice::<
-                RiskAssessment,
-            >(data)?)),
-            ResourceType::RiskEvidenceSynthesis => {
-                Ok(Resource::RiskEvidenceSynthesis(serde_json::from_slice::<
-                    RiskEvidenceSynthesis,
-                >(data)?))
-            }
-            ResourceType::Schedule => Ok(Resource::Schedule(serde_json::from_slice::<Schedule>(
-                data,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
-            ResourceType::SearchParameter => {
-                Ok(Resource::SearchParameter(serde_json::from_slice::<
-                    SearchParameter,
-                >(data)?))
+            ResourceType::OrganizationAffiliation => {
+                Ok(Resource::OrganizationAffiliation(serde_json::from_str::<
+                    OrganizationAffiliation,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::ServiceRequest => Ok(Resource::ServiceRequest(serde_json::from_slice::<
+            ResourceType::Parameters => {
+                Ok(Resource::Parameters(serde_json::from_str::<Parameters>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Patient => Ok(Resource::Patient(serde_json::from_str::<Patient>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::PaymentNotice => Ok(Resource::PaymentNotice(serde_json::from_str::<
+                PaymentNotice,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::PaymentReconciliation => {
+                Ok(Resource::PaymentReconciliation(serde_json::from_str::<
+                    PaymentReconciliation,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Person => Ok(Resource::Person(serde_json::from_str::<Person>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::PlanDefinition => Ok(Resource::PlanDefinition(serde_json::from_str::<
+                PlanDefinition,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Practitioner => Ok(Resource::Practitioner(serde_json::from_str::<
+                Practitioner,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::PractitionerRole => {
+                Ok(Resource::PractitionerRole(serde_json::from_str::<
+                    PractitionerRole,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Procedure => Ok(Resource::Procedure(serde_json::from_str::<Procedure>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Provenance => {
+                Ok(Resource::Provenance(serde_json::from_str::<Provenance>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Questionnaire => Ok(Resource::Questionnaire(serde_json::from_str::<
+                Questionnaire,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::QuestionnaireResponse => {
+                Ok(Resource::QuestionnaireResponse(serde_json::from_str::<
+                    QuestionnaireResponse,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::RelatedPerson => Ok(Resource::RelatedPerson(serde_json::from_str::<
+                RelatedPerson,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::RequestGroup => Ok(Resource::RequestGroup(serde_json::from_str::<
+                RequestGroup,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::ResearchDefinition => {
+                Ok(Resource::ResearchDefinition(serde_json::from_str::<
+                    ResearchDefinition,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::ResearchElementDefinition => {
+                Ok(Resource::ResearchElementDefinition(serde_json::from_str::<
+                    ResearchElementDefinition,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::ResearchStudy => Ok(Resource::ResearchStudy(serde_json::from_str::<
+                ResearchStudy,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::ResearchSubject => Ok(Resource::ResearchSubject(serde_json::from_str::<
+                ResearchSubject,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::RiskAssessment => Ok(Resource::RiskAssessment(serde_json::from_str::<
+                RiskAssessment,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::RiskEvidenceSynthesis => {
+                Ok(Resource::RiskEvidenceSynthesis(serde_json::from_str::<
+                    RiskEvidenceSynthesis,
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::Schedule => Ok(Resource::Schedule(serde_json::from_str::<Schedule>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::SearchParameter => Ok(Resource::SearchParameter(serde_json::from_str::<
+                SearchParameter,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::ServiceRequest => Ok(Resource::ServiceRequest(serde_json::from_str::<
                 ServiceRequest,
-            >(data)?)),
-            ResourceType::Slot => Ok(Resource::Slot(serde_json::from_slice::<Slot>(data)?)),
-            ResourceType::Specimen => Ok(Resource::Specimen(serde_json::from_slice::<Specimen>(
-                data,
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Slot => Ok(Resource::Slot(serde_json::from_str::<Slot>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Specimen => Ok(Resource::Specimen(serde_json::from_str::<Specimen>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
             ResourceType::SpecimenDefinition => {
-                Ok(Resource::SpecimenDefinition(serde_json::from_slice::<
+                Ok(Resource::SpecimenDefinition(serde_json::from_str::<
                     SpecimenDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::StructureDefinition => {
-                Ok(Resource::StructureDefinition(serde_json::from_slice::<
+                Ok(Resource::StructureDefinition(serde_json::from_str::<
                     StructureDefinition,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::StructureMap => Ok(Resource::StructureMap(serde_json::from_slice::<
+            ResourceType::StructureMap => Ok(Resource::StructureMap(serde_json::from_str::<
                 StructureMap,
-            >(data)?)),
-            ResourceType::Subscription => Ok(Resource::Subscription(serde_json::from_slice::<
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Subscription => Ok(Resource::Subscription(serde_json::from_str::<
                 Subscription,
-            >(data)?)),
-            ResourceType::Substance => Ok(Resource::Substance(
-                serde_json::from_slice::<Substance>(data)?,
-            )),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Substance => Ok(Resource::Substance(serde_json::from_str::<Substance>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::SubstanceNucleicAcid => {
-                Ok(Resource::SubstanceNucleicAcid(serde_json::from_slice::<
+                Ok(Resource::SubstanceNucleicAcid(serde_json::from_str::<
                     SubstanceNucleicAcid,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::SubstancePolymer => {
-                Ok(Resource::SubstancePolymer(serde_json::from_slice::<
+                Ok(Resource::SubstancePolymer(serde_json::from_str::<
                     SubstancePolymer,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::SubstanceProtein => {
-                Ok(Resource::SubstanceProtein(serde_json::from_slice::<
+                Ok(Resource::SubstanceProtein(serde_json::from_str::<
                     SubstanceProtein,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::SubstanceReferenceInformation => {
                 Ok(Resource::SubstanceReferenceInformation(
-                    serde_json::from_slice::<SubstanceReferenceInformation>(data)?,
+                    serde_json::from_str::<SubstanceReferenceInformation>(
+                        haste_fhir_serialization_json::json_text(data)?,
+                    )?,
                 ))
             }
             ResourceType::SubstanceSourceMaterial => {
-                Ok(Resource::SubstanceSourceMaterial(serde_json::from_slice::<
+                Ok(Resource::SubstanceSourceMaterial(serde_json::from_str::<
                     SubstanceSourceMaterial,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::SubstanceSpecification => {
-                Ok(Resource::SubstanceSpecification(serde_json::from_slice::<
+                Ok(Resource::SubstanceSpecification(serde_json::from_str::<
                     SubstanceSpecification,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::SupplyDelivery => Ok(Resource::SupplyDelivery(serde_json::from_slice::<
+            ResourceType::SupplyDelivery => Ok(Resource::SupplyDelivery(serde_json::from_str::<
                 SupplyDelivery,
-            >(data)?)),
-            ResourceType::SupplyRequest => Ok(Resource::SupplyRequest(serde_json::from_slice::<
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::SupplyRequest => Ok(Resource::SupplyRequest(serde_json::from_str::<
                 SupplyRequest,
-            >(data)?)),
-            ResourceType::Task => Ok(Resource::Task(serde_json::from_slice::<Task>(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
+            ResourceType::Task => Ok(Resource::Task(serde_json::from_str::<Task>(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
             ResourceType::TerminologyCapabilities => {
-                Ok(Resource::TerminologyCapabilities(serde_json::from_slice::<
+                Ok(Resource::TerminologyCapabilities(serde_json::from_str::<
                     TerminologyCapabilities,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::TestReport => Ok(Resource::TestReport(serde_json::from_slice::<
-                TestReport,
-            >(data)?)),
-            ResourceType::TestScript => Ok(Resource::TestScript(serde_json::from_slice::<
-                TestScript,
-            >(data)?)),
-            ResourceType::ValueSet => Ok(Resource::ValueSet(serde_json::from_slice::<ValueSet>(
-                data,
+            ResourceType::TestReport => {
+                Ok(Resource::TestReport(serde_json::from_str::<TestReport>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::TestScript => {
+                Ok(Resource::TestScript(serde_json::from_str::<TestScript>(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
+            }
+            ResourceType::ValueSet => Ok(Resource::ValueSet(serde_json::from_str::<ValueSet>(
+                haste_fhir_serialization_json::json_text(data)?,
             )?)),
             ResourceType::VerificationResult => {
-                Ok(Resource::VerificationResult(serde_json::from_slice::<
+                Ok(Resource::VerificationResult(serde_json::from_str::<
                     VerificationResult,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
             ResourceType::VisionPrescription => {
-                Ok(Resource::VisionPrescription(serde_json::from_slice::<
+                Ok(Resource::VisionPrescription(serde_json::from_str::<
                     VisionPrescription,
-                >(data)?))
+                >(
+                    haste_fhir_serialization_json::json_text(data)?,
+                )?))
             }
-            ResourceType::ViewDefinition => Ok(Resource::ViewDefinition(serde_json::from_slice::<
+            ResourceType::ViewDefinition => Ok(Resource::ViewDefinition(serde_json::from_str::<
                 ViewDefinition,
-            >(data)?)),
+            >(
+                haste_fhir_serialization_json::json_text(data)?,
+            )?)),
         }
     }
     #[doc = r" A resource of this type with nothing set, as `Default` gives it."]

@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/x-fhir-query",
-  "version": "0.138.5",
+  "version": "0.140.0",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
   "type": "module",
@@ -14,13 +14,13 @@
   },
   "description": "Haste Health X-FHIR-Query library for TypeScript. Provides an implementation of the X-FHIR-Query specification.",
   "devDependencies": {
-    "@babel/core": "^8.1.5",
+    "@babel/core": "^8.1.9",
     "@babel/preset-env": "^8.1.5",
-    "@babel/preset-typescript": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.8",
     "@jest/globals": "^30.5.2",
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "6.0.3"
   },
   "files": [

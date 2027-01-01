@@ -127,7 +127,7 @@ export default function AgentSession() {
                       key={reading.date}
                       className="min-w-0 rounded-md border border-brand-200/70 bg-white px-0.5 py-1.5 text-center"
                     >
-                      <dt className="text-[0.6875rem] text-slate-500">
+                      <dt className="text-[0.75rem] text-slate-500">
                         {reading.date}
                       </dt>
                       <dd className="m-0 font-mono text-[0.75rem] text-ink-950">
@@ -193,8 +193,8 @@ export default function AgentSession() {
               )}
               style={stepDelay(ANSWER_AT - 150)}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-              200 OK
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
+              <span className="shrink-0">200 OK</span>
               <span className="text-slate-500">
                 Bundle, searchset, 4 entries
               </span>

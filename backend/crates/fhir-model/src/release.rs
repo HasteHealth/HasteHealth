@@ -11,7 +11,9 @@
 //! call is a jump, with no dynamic dispatch, and a release added to the model
 //! does not compile here until it is given an arm.
 
-use haste_fhir_serialization_json::{derive::FHIRSerdeSerialize, errors::DeserializeError};
+use haste_fhir_serialization_json::{
+    derive::FHIRSerdeSerialize, errors::DeserializeError, json_text,
+};
 use haste_reflect::{MetaValue, derive::Reflect};
 use serde::{
     Deserialize, Deserializer,
@@ -338,9 +340,9 @@ impl FHIRRelease {
     ///
     /// Returns an error if `json` is not a valid resource of the release.
     pub fn parse_any_type(self, json: &[u8]) -> Result<Resource, serde_json::Error> {
-        // `serde_json::from_slice` with the release as the seed: it has no
+        // `serde_json::from_str` with the release as the seed: it has no
         // seeded form, and `Resource` has no `Deserialize`.
-        let mut deserializer = serde_json::Deserializer::from_slice(json);
+        let mut deserializer = serde_json::Deserializer::from_str(json_text(json)?);
         let resource = DeserializeSeed::deserialize(self, &mut deserializer)?;
         deserializer.end()?;
         Ok(resource)

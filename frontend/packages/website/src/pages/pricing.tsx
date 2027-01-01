@@ -263,7 +263,7 @@ function TierCard(props: Readonly<{ tier: Tier }>): ReactNode {
             </span>
             <span>
               {item}{" "}
-              <span className="ml-0.5 whitespace-nowrap rounded-full border border-slate-300 px-2 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-slate-500">
+              <span className="ml-0.5 whitespace-nowrap rounded-full border border-slate-300 px-2 py-0.5 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-slate-500">
                 Planned
               </span>
             </span>

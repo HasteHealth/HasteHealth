@@ -260,7 +260,7 @@ pub(crate) fn check_search_parameters(
 
 /// The parameters `request` searches by: a search's own, or those a
 /// conditional update or delete finds its target with.
-fn search_parameters(request: &FHIRRequest) -> Option<&ParsedParameters> {
+pub(super) fn search_parameters(request: &FHIRRequest) -> Option<&ParsedParameters> {
     match request {
         FHIRRequest::Search(SearchRequest::Type(search)) => Some(&search.parameters),
         FHIRRequest::Search(SearchRequest::System(search)) => Some(&search.parameters),

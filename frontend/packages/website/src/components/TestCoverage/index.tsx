@@ -122,7 +122,7 @@ function TallyCell({ tally, unit }: Readonly<{ tally: Tally; unit?: string }>) {
 function TypeBadge({ type }: Readonly<{ type?: ParamType }>) {
   if (!type) return null;
   return (
-    <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+    <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[0.75rem] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
       {TYPE_NAMES[type]}
     </span>
   );
@@ -514,7 +514,7 @@ function InteractionChips({
             key={interaction}
             title={title}
             aria-label={title}
-            className={`inline-flex h-6 w-6 items-center justify-center rounded-sm text-[11px] font-semibold ring-1 ring-inset ${tone}`}
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-sm text-[0.75rem] font-semibold ring-1 ring-inset ${tone}`}
           >
             {INTERACTION_NAMES[interaction][0]}
           </span>
@@ -539,7 +539,7 @@ function FeatureChip({
   const label = featureInfo(type, feature).label;
   if (failing.length === 0) {
     return (
-      <span className="inline-flex items-center rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+      <span className="inline-flex items-center rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[0.75rem] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
         {label}
       </span>
     );
@@ -551,7 +551,7 @@ function FeatureChip({
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 font-mono text-[11px] ring-1 ring-inset ${CHIP_TONES[result]}`}
+      className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 font-mono text-[0.75rem] ring-1 ring-inset ${CHIP_TONES[result]}`}
     >
       <StatusIcon result={result} className="h-3 w-3" />
       {label}
@@ -979,7 +979,7 @@ function GapList({ gaps }: Readonly<{ gaps: Gap[] }>) {
                   {gap.features.map((feature) => (
                     <span
                       key={feature}
-                      className={`rounded-sm px-1.5 py-0.5 font-mono text-[11px] ${CHIP_TONES[gap.expected ? "warn" : "fail"]}`}
+                      className={`rounded-sm px-1.5 py-0.5 font-mono text-[0.75rem] ${CHIP_TONES[gap.expected ? "warn" : "fail"]}`}
                     >
                       {featureInfo(gap.type, feature).label}
                     </span>
