@@ -1,57 +1,71 @@
-//! The rows of each resource type a caller's access policies let a search reach
-//! ([`ServerCTX::rows`](crate::fhir_client::ServerCTX::rows)), checked on a
+//! What a caller's access policies let a request read of each resource type
+//! ([`ServerCTX::access_filters`](crate::fhir_client::ServerCTX::access_filters)), checked on a
 //! resource already in hand: what an `_include` reads by id, a version history
 //! returns, or `$everything` reads of the Patient itself. A search applies them
 //! in its query instead.
 
 use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::{FHIRRelease, Resource};
-use haste_fhir_search::{Rows, memory::search::satisfies};
+use haste_fhir_search::{AccessFilter, memory::search::satisfies};
 
-/// Whether `rows` let a search of `resource_type` reach none of its rows.
-pub(crate) fn hidden(rows: &[Rows], resource_type: AnyResourceType) -> bool {
-    Rows::of(rows, &resource_type).is_some_and(Rows::is_none)
+/// Whether `filters` let a search of `resource_type` reach none of its rows.
+pub(crate) fn hidden(filters: &[AccessFilter], resource_type: AnyResourceType) -> bool {
+    AccessFilter::of(filters, &resource_type).any(AccessFilter::matches_nothing)
 }
 
-/// Whether `rows` let a search reach `resource`: one of the permit branches of
-/// its type and none of the deny branches, checked as the search backends would.
-/// One that cannot be checked in hand (a chained parameter, one of the project's
-/// own) is not reached.
-pub(crate) async fn reaches(release: FHIRRelease, rows: &[Rows], resource: &Resource) -> bool {
-    let Some(rows) = Rows::of(rows, &resource.resource_type()) else {
-        return true;
-    };
-    let permitted = match &rows.permit {
+/// Whether `filters` let a search reach `resource`: for every filter of its
+/// type, one of the permit branches and none of the deny branches, checked as
+/// the search backends would. One that cannot be checked in hand (a chained
+/// parameter, one of the project's own) is not reached.
+pub(crate) async fn reaches(
+    release: FHIRRelease,
+    filters: &[AccessFilter],
+    resource: &Resource,
+) -> bool {
+    let resource_type = resource.resource_type();
+    for filter in AccessFilter::of(filters, &resource_type) {
+        if !passes(release, filter, resource).await {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether `resource`, of `filter`'s type, is one of the rows it lets through.
+async fn passes(release: FHIRRelease, filter: &AccessFilter, resource: &Resource) -> bool {
+    let permitted = match &filter.permit {
         None => Ok(true),
         Some(permit) => satisfies(release, resource, permit).await,
     };
-    let denied = if rows.deny.0.is_empty() {
+    let denied = if filter.deny.0.is_empty() {
         Ok(false)
     } else {
-        satisfies(release, resource, &rows.deny).await
+        satisfies(release, resource, &filter.deny).await
     };
     match (permitted, denied) {
         (Ok(permitted), Ok(denied)) => permitted && !denied,
         (Err(e), _) | (_, Err(e)) => {
-            tracing::debug!("a resource's rows cannot be checked in hand, so it is left out: {e}");
+            tracing::debug!(
+                "an access filter cannot be checked in hand, so the resource is left out: {e}"
+            );
             false
         }
     }
 }
 
-/// Of `resources`, those `rows` let a search reach, in order.
+/// Of `resources`, those `filters` let a search reach, in order.
 pub(crate) async fn reached<T>(
     release: FHIRRelease,
-    rows: &[Rows],
+    filters: &[AccessFilter],
     resources: Vec<T>,
     resource: impl Fn(&T) -> &Resource,
 ) -> Vec<T> {
-    if rows.is_empty() {
+    if filters.is_empty() {
         return resources;
     }
     let mut kept = Vec::with_capacity(resources.len());
     for item in resources {
-        if reaches(release, rows, resource(&item)).await {
+        if reaches(release, filters, resource(&item)).await {
             kept.push(item);
         }
     }
@@ -96,14 +110,14 @@ mod tests {
     }
 
     /// Patient A's Observations and not B's; Encounters none.
-    fn rows() -> Vec<Rows> {
+    fn filters() -> Vec<AccessFilter> {
         vec![
-            Rows {
+            AccessFilter {
                 resource_type: AnyResourceType::Observation,
                 permit: Some(any_of("patient=Patient/A,Patient/B")),
                 deny: any_of("patient=Patient/B"),
             },
-            Rows {
+            AccessFilter {
                 resource_type: AnyResourceType::Encounter,
                 permit: Some(AnyOf(vec![])),
                 deny: AnyOf(vec![]),
@@ -119,7 +133,7 @@ mod tests {
         }));
         let kept = reached(
             FHIRRelease::R4,
-            &rows(),
+            &filters(),
             vec![
                 observation("a", "A"),
                 observation("b", "B"),
@@ -136,9 +150,31 @@ mod tests {
         // A type no constraint names is not narrowed.
         assert_eq!(ids, ["a", "A"]);
 
-        assert!(hidden(&rows(), AnyResourceType::Encounter));
-        assert!(!hidden(&rows(), AnyResourceType::Observation));
-        assert!(!hidden(&rows(), AnyResourceType::Patient));
+        assert!(hidden(&filters(), AnyResourceType::Encounter));
+        assert!(!hidden(&filters(), AnyResourceType::Observation));
+        assert!(!hidden(&filters(), AnyResourceType::Patient));
+        // Listed twice, a type is held to both entries.
+        let twice: Vec<AccessFilter> = filters()
+            .into_iter()
+            .chain([AccessFilter {
+                resource_type: AnyResourceType::Observation,
+                permit: Some(any_of("patient=Patient/C")),
+                deny: AnyOf(vec![]),
+            }])
+            .collect();
+        assert!(reaches(FHIRRelease::R4, &filters(), &observation("a", "A")).await);
+        assert!(!reaches(FHIRRelease::R4, &twice, &observation("a", "A")).await);
+        assert!(!reaches(FHIRRelease::R4, &twice, &observation("c", "C")).await);
+        let none_and_some: Vec<AccessFilter> = filters()
+            .into_iter()
+            .chain([AccessFilter {
+                resource_type: AnyResourceType::Encounter,
+                permit: None,
+                deny: AnyOf(vec![]),
+            }])
+            .rev()
+            .collect();
+        assert!(hidden(&none_and_some, AnyResourceType::Encounter));
         // Nothing narrows a caller without rows.
         assert_eq!(
             reached(

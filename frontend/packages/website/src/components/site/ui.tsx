@@ -12,9 +12,15 @@ import styles from "./styles.module.css";
  * They assume the Tailwind reset, so they belong inside a page's
  * `<main id="tw-scope">`.
  *
- * Every surface is white. The brand teal is a highlight: the primary button,
- * links, eyebrows and icons wear it, and nothing else does.
+ * Surfaces are white, and the brand teal is a highlight: the primary button,
+ * links, eyebrows and icons wear it, and nothing else does. The one exception
+ * is a panel washed in the palest teal (the homepage has one), which stays a
+ * light surface: everything on it is as it is on white, but for an icon's
+ * tile.
  */
+
+/** What a block stands on: white, or the palest teal (brand-50). */
+export type Surface = "white" | "tint";
 
 export function Container({
   children,
@@ -155,21 +161,27 @@ const ICON_TILE_SIZES = {
 
 /**
  * An icon in a tinted tile, the lead-in to a feature. Pass `name` for one of
- * the line icons, or a glyph of your own as the child.
+ * the line icons, or a glyph of your own as the child. `on` is the surface it
+ * stands on: on the tint, which is the tile's own colour, the tile is white.
  */
 export function IconTile({
   name,
   children,
   size = "md",
+  on = "white",
 }: Readonly<{
   name?: IconName;
   children?: ReactNode;
   size?: keyof typeof ICON_TILE_SIZES;
+  on?: Surface;
 }>) {
   return (
     <span
       className={clsx(
-        "flex shrink-0 items-center justify-center bg-brand-50 text-brand-700 ring-1 ring-brand-200/70",
+        "flex shrink-0 items-center justify-center text-brand-700 ring-1",
+        on === "tint"
+          ? "bg-white ring-brand-200"
+          : "bg-brand-50 ring-brand-200/70",
         ICON_TILE_SIZES[size].tile,
       )}
     >
