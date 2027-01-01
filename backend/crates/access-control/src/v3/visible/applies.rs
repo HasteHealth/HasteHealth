@@ -46,14 +46,17 @@ impl Applies {
 /// stands for.
 #[derive(Clone, Copy)]
 pub(super) struct AppliesTo {
-    request: Applies,
-    search: Applies,
+    /// The request as it was made.
+    actual_request: Applies,
+    /// The search of the type it stands for: a request made up for the rule to be read
+    /// for, never run.
+    implied_search: Applies,
 }
 
 impl AppliesTo {
     /// Whether the rule applies to one of the two.
     pub(super) fn either(self) -> Applies {
-        match (self.request, self.search) {
+        match (self.actual_request, self.implied_search) {
             (Applies::Yes, _) | (_, Applies::Yes) => Applies::Yes,
             (Applies::No, Applies::No) => Applies::No,
             _ => Applies::Unknown,
@@ -69,16 +72,16 @@ pub(super) struct Requests<'e> {
     pub(super) policy: &'e AccessPolicyV3,
     principal: &'e PolicyPrincipal,
     resource_type: AnyResourceType,
-    /// The search, which every policy's walk for the type shares.
-    search: &'e OnceLock<RequestReflection>,
-    as_request: OnceLock<Cx<'e>>,
-    as_search: OnceLock<Cx<'e>>,
+    /// The search, which the walk's caller keeps: what is read for it borrows it.
+    implied_search: &'e OnceLock<RequestReflection>,
+    as_actual_request: OnceLock<Cx<'e>>,
+    as_implied_search: OnceLock<Cx<'e>>,
 }
 
 impl<'e> Requests<'e> {
     pub(super) fn new(
         environment: &'e Environment<'e>,
-        search: &'e OnceLock<RequestReflection>,
+        implied_search: &'e OnceLock<RequestReflection>,
         policy: &'e AccessPolicyV3,
         principal: &'e PolicyPrincipal,
         resource_type: AnyResourceType,
@@ -88,9 +91,9 @@ impl<'e> Requests<'e> {
             policy,
             principal,
             resource_type,
-            search,
-            as_request: OnceLock::new(),
-            as_search: OnceLock::new(),
+            implied_search,
+            as_actual_request: OnceLock::new(),
+            as_implied_search: OnceLock::new(),
         }
     }
 
@@ -100,8 +103,8 @@ impl<'e> Requests<'e> {
     pub(super) fn at_the_top(&self) -> AppliesTo {
         let for_the_type = self.environment.request.resource_type() == Some(self.resource_type);
         AppliesTo {
-            request: Applies::Yes,
-            search: if for_the_type {
+            actual_request: Applies::Yes,
+            implied_search: if for_the_type {
                 Applies::No
             } else {
                 Applies::Yes
@@ -110,17 +113,17 @@ impl<'e> Requests<'e> {
     }
 
     /// What the policy's rules see when they are read for the request.
-    fn as_request(&self) -> &Cx<'e> {
-        self.as_request
+    fn as_actual_request(&self) -> &Cx<'e> {
+        self.as_actual_request
             .get_or_init(|| Cx::new(self.environment, self.policy, self.principal))
     }
 
     /// What they see when they are read for the search: all but `%request` is the
     /// request's.
-    fn as_search(&self) -> &Cx<'e> {
-        self.as_search.get_or_init(|| {
+    fn as_implied_search(&self) -> &Cx<'e> {
+        self.as_implied_search.get_or_init(|| {
             let request = self
-                .search
+                .implied_search
                 .get_or_init(|| self.environment.request.search_of(self.resource_type));
             let environment = Environment {
                 request,
@@ -140,23 +143,28 @@ impl<'e> Requests<'e> {
         if rule.target.is_none() && rule.condition.is_none() {
             return nested_in;
         }
-        let AppliesTo { request, search } = nested_in;
-        match (request, search) {
+        let AppliesTo {
+            actual_request,
+            implied_search,
+        } = nested_in;
+        match (actual_request, implied_search) {
             // It can still apply to one of the two alone, and is read for that one.
             (_, Applies::No) => AppliesTo {
-                request: request.and(&gate(self.as_request(), rule, path).await),
-                search,
+                actual_request: actual_request
+                    .and(&gate(self.as_actual_request(), rule, path).await),
+                implied_search,
             },
             (Applies::No, _) => AppliesTo {
-                request,
-                search: search.and(&gate(self.as_search(), rule, path).await),
+                actual_request,
+                implied_search: implied_search
+                    .and(&gate(self.as_implied_search(), rule, path).await),
             },
             // What does not read the request says the same of both.
             _ if !may_read_request(rule) => {
-                let gate = gate(self.as_request(), rule, path).await;
+                let gate = gate(self.as_actual_request(), rule, path).await;
                 AppliesTo {
-                    request: request.and(&gate),
-                    search: search.and(&gate),
+                    actual_request: actual_request.and(&gate),
+                    implied_search: implied_search.and(&gate),
                 }
             }
             // It is read first for the one it is likelier written for: a rule that names
@@ -164,22 +172,30 @@ impl<'e> Requests<'e> {
             // nothing nested in it reads the request, the other can add nothing and is
             // not read.
             _ if names_a_type(rule) => {
-                let search = search.and(&gate(self.as_search(), rule, path).await);
-                let request = if search == Applies::Yes && self.alike_below(rule) {
+                let implied_search =
+                    implied_search.and(&gate(self.as_implied_search(), rule, path).await);
+                let actual_request = if implied_search == Applies::Yes && self.alike_below(rule) {
                     Applies::No
                 } else {
-                    request.and(&gate(self.as_request(), rule, path).await)
+                    actual_request.and(&gate(self.as_actual_request(), rule, path).await)
                 };
-                AppliesTo { request, search }
+                AppliesTo {
+                    actual_request,
+                    implied_search,
+                }
             }
             _ => {
-                let request = request.and(&gate(self.as_request(), rule, path).await);
-                let search = if request == Applies::Yes && self.alike_below(rule) {
+                let actual_request =
+                    actual_request.and(&gate(self.as_actual_request(), rule, path).await);
+                let implied_search = if actual_request == Applies::Yes && self.alike_below(rule) {
                     Applies::No
                 } else {
-                    search.and(&gate(self.as_search(), rule, path).await)
+                    implied_search.and(&gate(self.as_implied_search(), rule, path).await)
                 };
-                AppliesTo { request, search }
+                AppliesTo {
+                    actual_request,
+                    implied_search,
+                }
             }
         }
     }

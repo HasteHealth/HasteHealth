@@ -30,7 +30,6 @@
 mod applies;
 
 use super::{Environment, PolicyPrincipal, RulePath, attributes::substitute, config};
-use crate::request_reflection::RequestReflection;
 use applies::{Applies, AppliesTo, Requests};
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
@@ -141,15 +140,11 @@ pub async fn visible<'p>(
         .iter()
         .copied()
         .filter(|policy| !policies.iter().any(|known| ptr::eq(*known, *policy)));
-    // The search of the type the request stands for, made when a rule is first read for
-    // it.
-    let search = OnceLock::new();
-
     let mut permit = Some(Vec::new());
     let mut deny = Vec::new();
     for policy in policies.iter().copied().chain(others) {
         let grants = granting.iter().any(|granter| ptr::eq(*granter, policy));
-        let found = constrained(environment, &search, policy, resource_type, grants).await;
+        let found = constrained(environment, policy, resource_type, grants).await;
         deny.extend(found.deny);
         if grants {
             permit = match (permit, found.permit) {
@@ -225,11 +220,9 @@ struct Found {
 }
 
 /// What `policy`'s constraint rules that apply say of `resource_type`. Its permit
-/// constraints are read only when it `grants` the search. `search` keeps the search of
-/// the type the request stands for.
+/// constraints are read only when it `grants` the search.
 async fn constrained(
     environment: &Environment<'_>,
-    search: &OnceLock<RequestReflection>,
     policy: &AccessPolicyV3,
     resource_type: AnyResourceType,
     grants: bool,
@@ -245,8 +238,17 @@ async fn constrained(
     }
 
     let principal = PolicyPrincipal::of(environment.principal, policy);
+    // The search of the type the request stands for, made when a rule is first read for
+    // it. It is kept here because what reads it borrows it.
+    let implied_search = OnceLock::new();
     let walk = Walk {
-        requests: Requests::new(environment, search, policy, &principal, resource_type),
+        requests: Requests::new(
+            environment,
+            &implied_search,
+            policy,
+            &principal,
+            resource_type,
+        ),
         principal: &principal,
         substitution: config(None, &principal),
         resource_type: type_name,
