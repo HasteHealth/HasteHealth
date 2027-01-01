@@ -3,10 +3,7 @@
 use crate::{
     auth_n::global::{
         email_code::{self, CheckOutcome},
-        routes::{
-            flow::{self, check_csrf, client_ip},
-            invitation::Decision,
-        },
+        routes::flow::{self, check_csrf, client_ip},
     },
     extract::csrf_token::CSRFToken,
     services::ServerState,
@@ -138,27 +135,26 @@ pub async fn resend_post<
 }
 
 #[derive(TypedPath, Deserialize)]
-#[typed_path("/verify/decide")]
-pub struct VerifyDecide;
+#[typed_path("/verify/decline")]
+pub struct VerifyDecline;
 
 #[derive(Deserialize)]
-pub struct DecideForm {
+pub struct DeclineForm {
     pub csrf_token: String,
     pub tenant: String,
-    pub decision: Decision,
 }
 
-/// Accept or Decline on the tenant chooser.
-pub async fn decide_post<
+/// Decline on the tenant chooser.
+pub async fn decline_post<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
-    _: VerifyDecide,
+    _: VerifyDecline,
     CSRFToken(csrf_token): CSRFToken,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
     Cached(session): Cached<Session>,
-    Form(form): Form<DecideForm>,
+    Form(form): Form<DeclineForm>,
 ) -> Result<Response, OperationOutcomeError> {
     check_csrf(&csrf_token, &form.csrf_token)?;
 
@@ -167,14 +163,7 @@ pub async fn decide_post<
     };
     let tenant = TenantId::new(form.tenant)?;
 
-    match form.decision {
-        Decision::Accept => {
-            flow::accept_tenant(state.as_ref(), &session, &csrf_token, verified, &tenant).await
-        }
-        Decision::Decline => {
-            flow::decline_tenant(state.as_ref(), &session, &csrf_token, verified, &tenant).await
-        }
-    }
+    flow::decline_tenant(state.as_ref(), &session, &csrf_token, verified, &tenant).await
 }
 
 #[derive(TypedPath, Deserialize)]

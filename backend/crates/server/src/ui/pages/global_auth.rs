@@ -11,7 +11,7 @@ use crate::{
         components::{banner, form_errors, otp_code_input, page_html, version_watermark},
         styles::{
             BUTTON, BUTTON_SECONDARY, CARD, CARD_BODY, CHOICE, EMPHASIS, HEADING, INPUT, LABEL,
-            LINK, ROW, ROW_BUTTON, ROW_BUTTON_SECONDARY, TEXT,
+            LINK, ROW, ROW_BUTTON_SECONDARY, TEXT,
         },
     },
 };
@@ -22,7 +22,7 @@ pub const SIGNUP_ROUTE: &str = "/auth/signup";
 pub const LOGIN_ROUTE: &str = "/auth/login";
 pub const VERIFY_ROUTE: &str = "/auth/verify";
 pub const RESEND_ROUTE: &str = "/auth/verify/resend";
-pub const DECIDE_ROUTE: &str = "/auth/verify/decide";
+pub const DECLINE_ROUTE: &str = "/auth/verify/decline";
 pub const CREATE_ROUTE: &str = "/auth/verify/create";
 pub const INVITATION_ROUTE: &str = "/auth/invitation";
 
@@ -208,7 +208,8 @@ fn tenant_label(tenant: &TenantChoice) -> Markup {
 }
 
 /// For a verified address with tenants or invitations: where to log in to a
-/// tenant, accept or decline an invitation, or create a tenant if it has none.
+/// tenant, how to accept an invitation or decline it, or create a tenant if
+/// it has none.
 pub fn tenant_chooser_html(csrf_token: &str, email: &str, tenants: &[TenantChoice]) -> Markup {
     let (invited, accepted): (Vec<_>, Vec<_>) = tenants.iter().partition(|tenant| tenant.invited);
 
@@ -232,16 +233,16 @@ pub fn tenant_chooser_html(csrf_token: &str, email: &str, tenants: &[TenantChoic
                     div class="space-y-3" {
                         h2 class="text-base font-semibold text-ink" { "Invitations" }
                         p class=(TEXT) {
-                            "These workspaces created an account for " span class=(EMPHASIS) { (email) } ". Nothing is shared with them until you accept."
+                            "These workspaces created an account for " span class=(EMPHASIS) { (email) } ". Nothing is shared with them until you accept. To accept, open the link in the invitation email: it asks you to choose a password. If that link no longer works, choose \"Forgot password?\" on the workspace's login page."
                         }
                         @for tenant in &invited {
                             div class=(ROW) {
                                 div class="text-sm font-medium text-ink" { (tenant_label(tenant)) }
-                                form class="flex gap-2" action=(DECIDE_ROUTE) method="POST" {
+                                form class="flex items-center gap-2" action=(DECLINE_ROUTE) method="POST" {
                                     input type="hidden" name="csrf_token" value=(csrf_token) {}
                                     input type="hidden" name="tenant" value=(tenant.id) {}
-                                    button type="submit" name="decision" value="accept" class=(ROW_BUTTON) { "Accept" }
-                                    button type="submit" name="decision" value="decline" class=(ROW_BUTTON_SECONDARY) { "Decline" }
+                                    a href=(tenant.href) class=(ROW_BUTTON_SECONDARY) { "Login page" }
+                                    button type="submit" class=(ROW_BUTTON_SECONDARY) { "Decline" }
                                 }
                             }
                         }
@@ -257,13 +258,15 @@ pub fn tenant_chooser_html(csrf_token: &str, email: &str, tenants: &[TenantChoic
     })
 }
 
-/// The page behind an emailed invitation link.
+/// The page behind an emailed invitation link: decline, or choose the
+/// account's password to accept. `error` is why the last password was refused.
 pub fn invitation_html(
     csrf_token: &str,
     tenant_id: &str,
     tenant_name: &str,
     email: &str,
     code: &str,
+    error: Option<&str>,
 ) -> Markup {
     page_html(&html! {
         (banner("You're invited", None))
@@ -278,10 +281,18 @@ pub fn invitation_html(
                     @if tenant_name != tenant_id {
                         " (" (tenant_id) ")"
                     }
-                    " created an account for " span class=(EMPHASIS) { (email) } " on Haste Health. Accepting logs you in there; nothing is shared with the workspace until you do."
+                    " created an account for " span class=(EMPHASIS) { (email) } " on Haste Health. Choose a password to accept: that logs you in there, and nothing is shared with the workspace until you do."
                 }
+                div {
+                    label for="password" class=(LABEL) { "Password" }
+                    input type="password" id="password" name="password" class=(INPUT) placeholder="••••••••" required autocomplete="new-password" {}
+                    p class="mt-1 text-xs text-ink-subtle" {
+                        "You will be asked for it each time you log in."
+                    }
+                }
+                (form_errors(error.as_slice()))
                 button type="submit" name="decision" value="accept" class=(BUTTON) { "Accept and continue" }
-                button type="submit" name="decision" value="decline" class=(BUTTON_SECONDARY) { "Decline" }
+                button type="submit" name="decision" value="decline" class=(BUTTON_SECONDARY) formnovalidate { "Decline" }
                 p class="text-xs text-ink-subtle" {
                     "Declining removes the account. If you don't know this workspace, decline or just close this page."
                 }
@@ -309,7 +320,7 @@ pub fn invitation_invalid_html() -> Markup {
         html! {
             "It may have expired or been used already. "
             a href=(LOGIN_ROUTE) class=(LINK) { "Log in with your email" }
-            " to see the invitations waiting for you."
+            ": the email it sends lists the workspaces that invited you and how to accept."
         },
     )
 }

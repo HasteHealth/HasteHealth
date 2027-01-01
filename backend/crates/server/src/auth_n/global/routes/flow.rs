@@ -5,7 +5,8 @@
 //! in to it, and its password is asked for there. Login sends no code: it
 //! emails an address the login page of each of its tenants. An invitation (a
 //! user a tenant created for the address) must be accepted before it can be
-//! entered.
+//! entered, and is accepted only by choosing a password from an emailed link
+//! ([`super::invitation`], or a password reset).
 
 use crate::auth_n::error::AuthError;
 use crate::{
@@ -475,25 +476,6 @@ fn tenant_login_route(tenant: &TenantId) -> String {
         .into_owned()
 }
 
-/// Accepts `tenant`'s invitation for the verified address, then shows what
-/// is left: the tenant is now one it can log in to.
-pub async fn accept_tenant<
-    Repo: Repository + Send + Sync + 'static,
-    Search: SearchEngine + Send + Sync + 'static,
-    Terminology: FHIRTerminology + Send + Sync + 'static,
->(
-    state: &ServerState<Repo, Search, Terminology>,
-    session: &Session,
-    csrf_token: &str,
-    verified: VerifiedEmail,
-    tenant: &TenantId,
-) -> Result<Response, OperationOutcomeError> {
-    let user = user_in_tenant(state, tenant, &verified.email).await?;
-    invitations::accept(state, user).await?;
-
-    finish(state, session, csrf_token, verified).await
-}
-
 /// Declines `tenant`'s invitation for the verified address, then shows what
 /// is left.
 pub async fn decline_tenant<
@@ -568,6 +550,21 @@ async fn tenant_exists<
     tenant: &TenantId,
 ) -> bool {
     read_tenant(state, tenant).await.is_ok()
+}
+
+/// Why `password` may not be the password of `email`'s account, if it may
+/// not.
+pub fn password_refusal(password: &str, email: &str) -> Option<String> {
+    if password.is_empty() {
+        return Some("Choose a password.".to_string());
+    }
+
+    check_password_strength(password, email).err().map(|error| {
+        format!(
+            "That password is too easy to guess. {}",
+            first_diagnostic(&error)
+        )
+    })
 }
 
 fn first_diagnostic(error: &OperationOutcomeError) -> String {
@@ -705,15 +702,8 @@ async fn new_tenant<
         return Ok(Err(taken()));
     }
 
-    if password.is_empty() {
-        return Ok(Err("Choose a password.".to_string()));
-    }
-
-    if let Err(error) = check_password_strength(password, email) {
-        return Ok(Err(format!(
-            "That password is too easy to guess. {}",
-            first_diagnostic(&error)
-        )));
+    if let Some(refusal) = password_refusal(password, email) {
+        return Ok(Err(refusal));
     }
 
     let owner = UserResource {
