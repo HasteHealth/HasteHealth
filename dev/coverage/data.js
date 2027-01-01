@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798784480625,
+  "lastUpdate": 1798786668300,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -7230,6 +7230,36 @@ window.BENCHMARK_DATA = {
             "value": 59.6,
             "unit": "%",
             "extra": "55856 of 93679 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bdaee5a1bc12cbc92acdf1deffc89f77a6c90cc9",
+          "message": "Update site policy v3 and logos (#1860)",
+          "timestamp": "2027-01-01T00:45:27-06:00",
+          "tree_id": "115b19c9b70e5608df80a9ae796914fcacfdaffc",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/bdaee5a1bc12cbc92acdf1deffc89f77a6c90cc9"
+        },
+        "date": 1798786666179,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.6,
+            "unit": "%",
+            "extra": "55857 of 93679 lines"
           }
         ]
       }
