@@ -17,13 +17,20 @@
 //! constraint whose target fails applies, and one whose search cannot be substituted hides
 //! every row.
 //!
+//! A request also returns rows of types it is not a request for: an operation's, or
+//! those of a search or a history across types. For those it stands for a search of the
+//! type as well, and a constraint rule applies when it applies to either ([`applies`]).
+//! So a rule written for requests on a type holds that type's rows whichever request
+//! returns them.
+//!
 //! Nothing here is kept between requests. What it is built from is: the policies'
 //! current versions and the principal-scope attribute values, for as long as the server
 //! keeps them. Building it again is substitution over those values.
 
-use super::{
-    Cx, Environment, Gate, PolicyPrincipal, RulePath, attributes::substitute, config, gate,
-};
+mod applies;
+
+use super::{Environment, PolicyPrincipal, RulePath, attributes::substitute, config};
+use applies::{Applies, AppliesTo, Requests};
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_model::{
@@ -31,7 +38,12 @@ use haste_fhir_model::{
     terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
 };
 use haste_fhirpath::Config;
-use std::{future::Future, pin::Pin, ptr, sync::Arc};
+use std::{
+    future::Future,
+    pin::Pin,
+    ptr,
+    sync::{Arc, OnceLock},
+};
 
 /// Parameters a row matches every one of. With none it matches every row.
 pub type Branch = Vec<Parameter>;
@@ -128,8 +140,6 @@ pub async fn visible<'p>(
         .iter()
         .copied()
         .filter(|policy| !policies.iter().any(|known| ptr::eq(*known, *policy)));
-    let resource_type = resource_type.as_ref();
-
     let mut permit = Some(Vec::new());
     let mut deny = Vec::new();
     for policy in policies.iter().copied().chain(others) {
@@ -209,17 +219,18 @@ struct Found {
     deny: Vec<Branch>,
 }
 
-/// What `policy`'s constraint rules reaching the request say of `resource_type`. Its
-/// permit constraints are read only when it `grants` the search.
+/// What `policy`'s constraint rules that apply say of `resource_type`. Its permit
+/// constraints are read only when it `grants` the search.
 async fn constrained(
     environment: &Environment<'_>,
     policy: &AccessPolicyV3,
-    resource_type: &str,
+    resource_type: AnyResourceType,
     grants: bool,
 ) -> Found {
     let rules = policy.rule.as_deref().unwrap_or_default();
+    let type_name = resource_type.as_ref();
     // Most policies have no constraint on the type: nothing is evaluated for them.
-    if !rules.iter().any(|rule| mentions(rule, resource_type)) {
+    if !rules.iter().any(|rule| mentions(rule, type_name)) {
         return Found {
             permit: None,
             deny: Vec::new(),
@@ -227,15 +238,25 @@ async fn constrained(
     }
 
     let principal = PolicyPrincipal::of(environment.principal, policy);
+    // The search of the type the request stands for, made when a rule is first read for
+    // it. It is kept here because what reads it borrows it.
+    let implied_search = OnceLock::new();
     let walk = Walk {
-        cx: Cx::new(environment, policy, &principal),
+        requests: Requests::new(
+            environment,
+            &implied_search,
+            policy,
+            &principal,
+            resource_type,
+        ),
         principal: &principal,
         substitution: config(None, &principal),
-        resource_type,
+        resource_type: type_name,
         grants,
     };
     let mut reached = Reached::default();
-    walk.rules(rules, None, false, &mut reached).await;
+    walk.rules(rules, None, walk.requests.at_the_top(), &mut reached)
+        .await;
     Found {
         permit: reached.narrows.then_some(reached.permit),
         deny: reached.deny,
@@ -257,9 +278,10 @@ fn mentions(rule: &AccessPolicyV3Rule, resource_type: &str) -> bool {
             .any(|nested| mentions(nested, resource_type))
 }
 
-/// One policy's walk over its rules.
+/// One policy's walk over its rules, for the rows of one type.
 struct Walk<'e> {
-    cx: Cx<'e>,
+    /// The request and the search of the type it stands for: what a rule applies to.
+    requests: Requests<'e>,
     principal: &'e PolicyPrincipal,
     /// `%principal` and its attributes, without `%request`: what a constraint's search
     /// reads.
@@ -278,13 +300,13 @@ struct Reached {
 }
 
 impl Walk<'_> {
-    /// Gathers the constraints for the type among `rules`, which the request reaches when
-    /// their gates hold; `uncertain` when whether it reaches them is unknown.
+    /// Gathers the constraints for the type among `rules`, those that apply; `nested_in`
+    /// is whether the rule they are nested in does.
     fn rules<'a>(
         &'a self,
         rules: &'a [AccessPolicyV3Rule],
         parent: Option<&'a RulePath<'a>>,
-        uncertain: bool,
+        nested_in: AppliesTo,
         reached: &'a mut Reached,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
@@ -293,10 +315,11 @@ impl Walk<'_> {
                     continue;
                 }
                 let path = RulePath { parent, index };
-                let uncertain = match gate(&self.cx, rule, &path).await {
-                    Gate::Closed(_) => continue,
-                    Gate::Open => uncertain,
-                    Gate::Unknown(_) => true,
+                let applies = self.requests.applies(rule, &path, nested_in).await;
+                let uncertain = match applies.either() {
+                    Applies::No => continue,
+                    Applies::Yes => false,
+                    Applies::Unknown => true,
                 };
                 if rule.kind == Accesspolicyv3rulekind::constraint() {
                     self.constraint(rule, &path, uncertain, reached).await;
@@ -304,7 +327,7 @@ impl Walk<'_> {
                 self.rules(
                     rule.rule.as_deref().unwrap_or_default(),
                     Some(&path),
-                    uncertain,
+                    applies,
                     reached,
                 )
                 .await;
@@ -312,7 +335,7 @@ impl Walk<'_> {
         })
     }
 
-    /// The branches of `rule`, a constraint the request reaches, for the type.
+    /// The branches of `rule`, a constraint that applies, for the type.
     async fn constraint(
         &self,
         rule: &AccessPolicyV3Rule,
@@ -345,7 +368,7 @@ impl Walk<'_> {
                 Ok(None) => {}
                 Err(error) => {
                     tracing::warn!(
-                        policy = self.cx.policy,
+                        policy = self.requests.policy.id.as_deref().unwrap_or_default(),
                         rule = %path,
                         search,
                         %error,

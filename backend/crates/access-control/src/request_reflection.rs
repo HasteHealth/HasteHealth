@@ -1,5 +1,9 @@
-use haste_fhir_client::request::{
-    DeleteRequest, FHIRRequest, HistoryRequest, InvocationRequest, SearchRequest, UpdateRequest,
+use haste_fhir_client::{
+    request::{
+        DeleteRequest, FHIRRequest, FHIRSearchTypeRequest, HistoryRequest, InvocationRequest,
+        SearchRequest, UpdateRequest,
+    },
+    url::ParsedParameters,
 };
 use haste_fhir_model::AnyResourceType;
 use haste_reflect::MetaValue;
@@ -40,15 +44,28 @@ pub struct RequestReflection(FHIRRequest, LocalData);
 impl RequestReflection {
     #[must_use]
     pub fn new(request: FHIRRequest, channel: Channel) -> Self {
+        Self::arrived(request, channel.as_str().to_string())
+    }
+
+    /// `request`, which arrived by `channel`.
+    fn arrived(request: FHIRRequest, channel: String) -> Self {
         let local_data = LocalData {
             request_level: request_to_level(&request).to_string(),
             request_type: request_to_request_type(&request).to_string(),
             resource_type: request_resource_type(&request)
                 .map(|resource_type| resource_type.as_ref().to_string()),
-            channel: channel.as_str().to_string(),
+            channel,
         };
 
         RequestReflection(request, local_data)
+    }
+
+    /// [`search_of`] `resource_type`, arrived as this request did. A request
+    /// stands for it where it returns rows of a type it is not a request for:
+    /// an operation's, or those of a search or a history across types.
+    #[must_use]
+    pub(crate) fn search_of(&self, resource_type: AnyResourceType) -> Self {
+        Self::arrived(search_of(resource_type), self.1.channel.clone())
     }
 
     /// The resource type the request names, as the request carries it.
@@ -56,6 +73,16 @@ impl RequestReflection {
     pub fn resource_type(&self) -> Option<AnyResourceType> {
         request_resource_type(&self.0)
     }
+}
+
+/// The search of every `resource_type` resource: one of the type by no
+/// parameter.
+#[must_use]
+pub fn search_of(resource_type: AnyResourceType) -> FHIRRequest {
+    FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
+        resource_type,
+        parameters: ParsedParameters::new(Vec::new()),
+    }))
 }
 
 /// For this crate's tests, which mostly do not care how a request arrived.
@@ -371,5 +398,21 @@ mod tests {
         assert_eq!(level(FHIRRequest::Search(system)), "system");
         assert_eq!(level(FHIRRequest::Search(search_observations())), "type");
         assert_eq!(level(compartment), "type");
+    }
+
+    /// What a request stands for, for the rows of another type it returns.
+    #[test]
+    fn the_search_a_request_stands_for_is_of_the_type_and_arrived_as_it_did() {
+        let history = FHIRRequest::History(HistoryRequest::System(FHIRHistorySystemRequest {
+            parameters: ParsedParameters::new(vec![]),
+        }));
+        let search = RequestReflection::new(history, Channel::Mcp)
+            .search_of(AnyResourceType::Observation)
+            .1;
+
+        assert_eq!(search.request_type, "search");
+        assert_eq!(search.request_level, "type");
+        assert_eq!(search.resource_type.as_deref(), Some("Observation"));
+        assert_eq!(search.channel, "mcp");
     }
 }

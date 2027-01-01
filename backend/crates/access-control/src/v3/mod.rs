@@ -409,7 +409,7 @@ struct Cx<'e> {
 impl<'e> Cx<'e> {
     /// What `policy`'s rules see of `environment`, `principal` being its `%principal`.
     fn new(
-        environment: &'e Environment<'_>,
+        environment: &Environment<'e>,
         policy: &'e AccessPolicyV3,
         principal: &'e PolicyPrincipal,
     ) -> Self {

@@ -11,12 +11,12 @@ use crate::fhir_client::{
 use haste_access_control::{
     AssignedPolicies,
     context::{PolicyContext, PolicyEnvironment},
-    request_reflection::Channel,
+    request_reflection::{Channel, search_of},
     v3::{self, Decision},
 };
 use haste_fhir_client::{
     FHIRClient,
-    request::{FHIRReadRequest, FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
+    request::{FHIRReadRequest, FHIRRequest, FHIRResponse, SearchRequest},
     url::{ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::{AnyResourceType, Resource};
@@ -374,11 +374,8 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
         &self,
         resource_type: AnyResourceType,
     ) -> Result<Option<AccessFilter>, OperationOutcomeError> {
-        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type,
-            parameters: ParsedParameters::new(Vec::new()),
-        }));
-        self.check_filtered_of(&search, resource_type).await
+        self.check_filtered_of(&search_of(resource_type), resource_type)
+            .await
     }
 
     /// `Err` (forbidden) unless the caller's policies permit `request`.
@@ -2430,6 +2427,47 @@ mod tests {
         assert!(one_policy.included(&[nothing], Patient).await.is_none());
     }
 
+    /// A policy that permits the requests `granted` holds for, and requests on
+    /// Observation by a rule of its own that holds `constraint`.
+    fn observations_by_their_own_rule(
+        granted: &str,
+        constraint: AccessPolicyV3Rule,
+    ) -> RequestPolicy<FakeClient> {
+        let mut policy = v3_policy("typed", "permit", granted);
+        policy.rule.as_mut().unwrap().push(AccessPolicyV3Rule {
+            kind: Accesspolicyv3rulekind::decision(),
+            type_: Accesspolicyv3ruletype::permit(),
+            combining: Some(Accesspolicyv3combining::deny_overrides()),
+            target: Some(AccessPolicyV3RuleTarget {
+                expression: Box::new(FHIRString::from(
+                    "%request.resource_type = 'Observation'".to_string(),
+                )),
+            }),
+            rule: Some(vec![
+                AccessPolicyV3Rule {
+                    kind: Accesspolicyv3rulekind::decision(),
+                    type_: Accesspolicyv3ruletype::permit(),
+                    ..Default::default()
+                },
+                constraint,
+            ]),
+            ..Default::default()
+        });
+        request_policy(v3_only(vec![policy]))
+    }
+
+    /// Of [`rows`], the ids `filters` let through.
+    async fn shown(filters: &[AccessFilter]) -> Vec<String> {
+        let mut ids = Vec::new();
+        for row in rows() {
+            let release = haste_fhir_model::FHIRRelease::R4;
+            if super::super::access_filters::reaches(release, filters, &row).await {
+                ids.extend(row.id().clone());
+            }
+        }
+        ids
+    }
+
     /// A constraint nested under a rule that targets its type narrows what
     /// is included of that type: the rule's target is read for a search of
     /// the included type, not for the search in hand.
@@ -2437,62 +2475,70 @@ mod tests {
     async fn an_included_type_is_narrowed_by_a_constraint_under_its_own_rule() {
         use AnyResourceType::{Observation, Patient};
 
-        /// Permits requests on Patient, and on Observation by a rule that
-        /// holds `constraint`.
-        fn policy_with(constraint: AccessPolicyV3Rule) -> RequestPolicy<FakeClient> {
-            let mut policy = v3_policy("typed", "permit", "%request.resource_type = 'Patient'");
-            policy.rule.as_mut().unwrap().push(AccessPolicyV3Rule {
-                kind: Accesspolicyv3rulekind::decision(),
-                type_: Accesspolicyv3ruletype::permit(),
-                combining: Some(Accesspolicyv3combining::deny_overrides()),
-                target: Some(AccessPolicyV3RuleTarget {
-                    expression: Box::new(FHIRString::from(
-                        "%request.resource_type = 'Observation'".to_string(),
-                    )),
-                }),
-                rule: Some(vec![
-                    AccessPolicyV3Rule {
-                        kind: Accesspolicyv3rulekind::decision(),
-                        type_: Accesspolicyv3ruletype::permit(),
-                        ..Default::default()
-                    },
-                    constraint,
-                ]),
-                ..Default::default()
-            });
-            request_policy(v3_only(vec![policy]))
-        }
-
-        /// Of [`rows`], the ids `filters` let through.
-        async fn shown(filters: &[AccessFilter]) -> Vec<String> {
-            let mut ids = Vec::new();
-            for row in rows() {
-                let release = haste_fhir_model::FHIRRelease::R4;
-                if super::super::access_filters::reaches(release, filters, &row).await {
-                    ids.extend(row.id().clone());
-                }
-            }
-            ids
-        }
-
         let patients = SearchRequest::Type(FHIRSearchTypeRequest {
             resource_type: Patient,
             parameters: ParsedParameters::try_from("_revinclude=Observation:subject").unwrap(),
         });
 
-        let permits_a = policy_with(observation_constraint("permit", "patient=Patient/A"));
+        let for_patients = "%request.resource_type = 'Patient'";
+        let permits_a = observations_by_their_own_rule(
+            for_patients,
+            observation_constraint("permit", "patient=Patient/A"),
+        );
         let own = permits_a.check_search(&patients).await.unwrap();
         assert!(own.is_empty());
         let filters = permits_a.included(&own, Observation).await.unwrap();
         assert_eq!(narrowed(&filters), [(Observation, Some(1), 0)]);
         assert_eq!(shown(&filters).await, ["obs-a"]);
 
-        let denies_b = policy_with(observation_constraint("deny", "patient=Patient/B"));
+        let denies_b = observations_by_their_own_rule(
+            for_patients,
+            observation_constraint("deny", "patient=Patient/B"),
+        );
         let own = denies_b.check_search(&patients).await.unwrap();
         assert!(own.is_empty());
         let filters = denies_b.included(&own, Observation).await.unwrap();
         assert_eq!(narrowed(&filters), [(Observation, None, 1)]);
         assert_eq!(shown(&filters).await, ["obs-a", "obs-c"]);
+    }
+
+    /// A request that names no type (an operation, a search across types)
+    /// returns rows of any. A constraint under a rule for requests on a type
+    /// narrows that type's rows for it, as it does for a search of the type.
+    #[tokio::test]
+    async fn a_request_of_no_type_is_narrowed_by_a_constraint_under_a_types_own_rule() {
+        use AnyResourceType::{Observation, Patient};
+        use haste_fhir_client::request::{FHIRInvokeInstanceRequest, InvocationRequest, Operation};
+
+        let everything =
+            FHIRRequest::Invocation(InvocationRequest::Instance(FHIRInvokeInstanceRequest {
+                operation: Operation::new("everything"),
+                resource_type: Patient,
+                id: "A".to_string(),
+                parameters: Parameters::default(),
+            }));
+        let across_types = FHIRRequest::Search(SearchRequest::System(FHIRSearchSystemRequest {
+            parameters: ParsedParameters::new(vec![]),
+        }));
+        let of_no_type = "%request.type = 'invoke' or %request.level = 'system'";
+
+        let permits_a = observations_by_their_own_rule(
+            of_no_type,
+            observation_constraint("permit", "patient=Patient/A"),
+        );
+        let denies_b = observations_by_their_own_rule(
+            of_no_type,
+            observation_constraint("deny", "patient=Patient/B"),
+        );
+        for request in [everything, across_types] {
+            let filters = permits_a.check_filtered(&request).await.unwrap();
+            assert_eq!(narrowed(&filters), [(Observation, Some(1), 0)]);
+            assert_eq!(shown(&filters).await, ["obs-a"]);
+
+            let filters = denies_b.check_filtered(&request).await.unwrap();
+            assert_eq!(narrowed(&filters), [(Observation, None, 1)]);
+            assert_eq!(shown(&filters).await, ["obs-a", "obs-c"]);
+        }
     }
 
     /// A write is held to the rows of the types its policies constrain, as a
