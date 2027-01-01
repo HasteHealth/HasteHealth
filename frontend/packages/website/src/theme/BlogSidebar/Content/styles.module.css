@@ -1,0 +1,12 @@
+/*
+ * A section's heading in the blog sidebar, drawn as the docs sidebar draws a
+ * group label (`.sidebar-label` in src/css/custom.css): small capitals in
+ * ink, so the sidebar reads as groups and a heading is not taken for a link.
+ */
+.section {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-950);
+}

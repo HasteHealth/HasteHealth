@@ -3,6 +3,7 @@ import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import tailwind from "@tailwindcss/postcss";
 import autoprefixer from "autoprefixer";
+import blogSections from "./plugins/blog-sections";
 import homepageFacts from "./plugins/homepage-facts";
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
@@ -92,6 +93,7 @@ const config: Config = {
     // Conformance and MCP totals for the homepage, read from the generated
     // reports at build time.
     homepageFacts,
+    blogSections,
   ],
 
   presets: [
@@ -114,8 +116,13 @@ const config: Config = {
         },
         blog: {
           authorsBasePath: "team",
+          blogDescription:
+            "Engineering writing and monthly feature updates from the team building Haste Health.",
           blogSidebarTitle: "All posts",
           blogSidebarCount: "ALL",
+          // The index lists every post under its section
+          // (src/theme/BlogListPage), so it is one page.
+          postsPerPage: "ALL",
 
           showReadingTime: true,
           feedOptions: {

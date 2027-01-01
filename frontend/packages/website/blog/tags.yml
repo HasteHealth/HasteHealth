@@ -19,3 +19,13 @@ feature-update:
 rust:
   label: Rust
   description: Rust related posts
+
+# A post carries exactly one of the tags that put it in a section of the blog
+# (src/components/blog/sections.ts): engineering, feature-update, announcement.
+engineering:
+  label: Engineering
+  description: How Haste Health is built
+
+announcement:
+  label: Announcement
+  description: News from the team
