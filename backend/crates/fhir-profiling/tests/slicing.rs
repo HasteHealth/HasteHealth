@@ -598,13 +598,14 @@ async fn pattern_entries_times_values_past_a_validations_budget_are_too_costly()
     assert!(too_costly(Fixed::new([profile]), URL, &patient).await);
 }
 
-/// An issue quotes the pattern its value does not match, so the issues of many values
-/// against a long pattern are many times the size of either.
+/// An issue quotes the pattern its value does not match: all of a short one, and the
+/// start of a long one, so an issue is no larger for a larger pattern. The issues of many
+/// values still cost a validation its budget.
 #[tokio::test]
-async fn issues_past_a_validations_budget_are_too_costly() {
+async fn an_issue_quotes_the_start_of_a_long_pattern() {
     const URL: &str = "http://example.org/StructureDefinition/named-patient";
     let profile = |text: &str| {
-        structure_definition(
+        Fixed::new([structure_definition(
             URL,
             "Patient",
             &json!([
@@ -612,7 +613,7 @@ async fn issues_past_a_validations_budget_are_too_costly() {
                 {"id": "Patient.name", "path": "Patient.name", "min": 0, "max": "*",
                  "type": [{"code": "HumanName"}], "patternHumanName": {"text": text}}
             ]),
-        )
+        )])
     };
     let patient = |names: usize| -> Resource {
         FHIRRelease::R4
@@ -622,17 +623,47 @@ async fn issues_past_a_validations_budget_are_too_costly() {
             .unwrap()
     };
 
-    let outcome = validate_profile_by_url(
-        FHIRProfileArguments::new(Fixed::new([profile("expected")])),
+    let short = validate_profile_by_url(
+        FHIRProfileArguments::new(profile("expected")),
         URL,
         &patient(3),
     )
     .await
     .unwrap();
-    assert_eq!(outcome.issue.len(), 3, "{:?}", diagnostics(&outcome.issue));
+    let quotes = diagnostics(&short.issue);
+    assert_eq!(quotes.len(), 3, "{quotes:?}");
+    assert!(
+        quotes
+            .iter()
+            .all(|quote| quote.contains(r#""expected""#) && !quote.ends_with('…')),
+        "{quotes:?}"
+    );
 
-    let long = "expected ".repeat(10_000);
-    assert!(too_costly(Fixed::new([profile(&long)]), URL, &patient(1_000)).await);
+    let long = validate_profile_by_url(
+        FHIRProfileArguments::new(profile(&"expected ".repeat(10_000))),
+        URL,
+        &patient(1_000),
+    )
+    .await
+    .unwrap();
+    let quotes = diagnostics(&long.issue);
+    assert_eq!(quotes.len(), 1_000);
+    assert!(
+        quotes
+            .iter()
+            .all(|quote| quote.len() < 600 && quote.ends_with('…')),
+        "{:?}",
+        quotes.first()
+    );
+
+    // A validation that may cost 100,000 has enough for three issues and not for 1,000.
+    let short = profile("expected");
+    assert!(within(&short, URL, &patient(3), 100_000).await.is_some());
+    assert!(
+        within(&short, URL, &patient(1_000), 100_000)
+            .await
+            .is_none()
+    );
 }
 
 /// The issues of `resource` against the profile at `url`, at a cost of at most `max_cost`:

@@ -95,7 +95,9 @@ pub async fn read_patch_target<Repo: Repository>(
 }
 
 /// The most bytes the `copy` operations of one patch may add to a resource.
-/// `copy` is the only operation that adds more than its request carries.
+/// `copy` is the only operation that adds more than its request carries. A
+/// `move` to a deeper path spends it too: it adds nothing, but what it moves is
+/// measured as a copy is, and a patch may repeat it any number of times.
 const MAX_PATCH_COPY_BYTES: usize = 4 * 1024 * 1024;
 
 /// The memory a copy of `value` takes, in bytes.
@@ -114,11 +116,67 @@ fn json_size(value: &serde_json::Value) -> usize {
         }
 }
 
-/// Refuses a patch whose copies exceed [`MAX_PATCH_COPY_BYTES`].
+/// Refuses a patch whose copies, and moves to a deeper path, exceed
+/// [`MAX_PATCH_COPY_BYTES`].
 fn copies_too_much() -> OperationOutcomeError {
     let error = OperationOutcomeError::error(
         IssueType::too_costly(),
-        format!("JSON patch copies more than {MAX_PATCH_COPY_BYTES} bytes."),
+        format!(
+            "JSON patch copies, or moves to a deeper path, more than {MAX_PATCH_COPY_BYTES} bytes."
+        ),
+    );
+
+    OperationOutcomeError::unprocessable(error.outcome().clone())
+}
+
+/// The deepest a patched resource may nest objects and arrays: as deep as a
+/// request body may, which is read with `serde_json`'s limit of 128 levels and
+/// so holds at most 127.
+const MAX_PATCH_DEPTH: usize = 127;
+
+/// How deep `value` nests objects and arrays. Anything else is 0.
+fn json_depth(value: &serde_json::Value) -> usize {
+    use serde_json::Value;
+
+    match value {
+        Value::Array(items) => 1 + items.iter().map(json_depth).max().unwrap_or(0),
+        Value::Object(fields) => 1 + fields.values().map(json_depth).max().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// Whether `operation` would leave `json`, which nests no deeper than
+/// [`MAX_PATCH_DEPTH`], nesting deeper than that.
+///
+/// An operation writes one value at one path, so only that value can be
+/// deeper than before: by the members of its path and its own depth. A value
+/// copied or moved no deeper than it was is not walked.
+fn nests_too_deep(json: &serde_json::Value, operation: &json_patch::PatchOperation) -> bool {
+    use json_patch::PatchOperation;
+
+    let (path, value) = match operation {
+        PatchOperation::Add(add) => (&add.path, Some(&add.value)),
+        PatchOperation::Replace(replace) => (&replace.path, Some(&replace.value)),
+        PatchOperation::Copy(copy) if copy.path.count() > copy.from.count() => {
+            (&copy.path, json.pointer(copy.from.as_str()))
+        }
+        PatchOperation::Move(moved) if moved.path.count() > moved.from.count() => {
+            (&moved.path, json.pointer(moved.from.as_str()))
+        }
+        _ => return false,
+    };
+
+    value.is_some_and(|value| path.count() + json_depth(value) > MAX_PATCH_DEPTH)
+}
+
+/// Refuses a patch that leaves a resource nested deeper than a request may carry.
+fn result_too_deep() -> OperationOutcomeError {
+    let error = OperationOutcomeError::error(
+        IssueType::too_costly(),
+        format!(
+            "The patched resource nests deeper than {MAX_PATCH_DEPTH} levels, the most a \
+             request may carry."
+        ),
     );
 
     OperationOutcomeError::unprocessable(error.outcome().clone())
@@ -159,13 +217,16 @@ fn result_too_large(max_bytes: usize) -> OperationOutcomeError {
 /// What a patch stores is bounded like what a request carries: its result may
 /// be at most `max_bytes` of JSON, so no number of patches grows a resource
 /// past what a client could have sent whole. A resource already past that can
-/// still be patched smaller.
+/// still be patched smaller. Nor may it nest deeper than a request body does
+/// ([`MAX_PATCH_DEPTH`]), after any of its operations: the value is measured,
+/// read back as a resource and dropped by functions that call themselves once
+/// for each level.
 ///
 /// # Errors
 ///
-/// Returns an error when the patch does not apply, copies more than
-/// [`MAX_PATCH_COPY_BYTES`], its result is too large or not a valid resource,
-/// or the type or `id` changed.
+/// Returns an error when the patch does not apply, copies or moves deeper more
+/// than [`MAX_PATCH_COPY_BYTES`], its result is too large, too deeply nested or
+/// not a valid resource, or the type or `id` changed.
 pub fn patch_resource(
     resource: &Resource,
     fhir_patch_request: &FHIRPatchRequest,
@@ -177,9 +238,20 @@ pub fn patch_resource(
     // one by one without the undo log `json_patch::patch` keeps.
     let mut copy_budget = MAX_PATCH_COPY_BYTES;
     for (index, operation) in fhir_patch_request.patch.iter().enumerate() {
-        if let json_patch::PatchOperation::Copy(copy) = operation
-            && let Some(source) = json.pointer(copy.from.as_str())
-        {
+        if nests_too_deep(&json, operation) {
+            return Err(result_too_deep());
+        }
+
+        // What a copy copies and what a move puts deeper are both measured, so
+        // both are charged: no number of either has more than the budget walked.
+        let measured = match operation {
+            json_patch::PatchOperation::Copy(copy) => Some(&copy.from),
+            json_patch::PatchOperation::Move(moved) if moved.path.count() > moved.from.count() => {
+                Some(&moved.from)
+            }
+            _ => None,
+        };
+        if let Some(source) = measured.and_then(|from| json.pointer(from.as_str())) {
             copy_budget = copy_budget
                 .checked_sub(json_size(source))
                 .ok_or_else(copies_too_much)?;
@@ -1289,6 +1361,119 @@ mod tests {
 
         assert_eq!(error.http_status(), 422);
         assert_eq!(error.outcome().issue[0].code.as_str(), Some("too-costly"));
+    }
+
+    /// A Patient whose extension holds one extension, and `operations` applied to it.
+    fn patch_nested_patient(
+        operations: serde_json::Value,
+    ) -> Result<Resource, OperationOutcomeError> {
+        let patient = FHIRRelease::R4
+            .parse_any_type_value(serde_json::json!({
+                "resourceType": "Patient", "id": "jp",
+                "extension": [{"url": "http://example.com/a", "extension": [
+                    {"url": "b", "valueString": "x"}
+                ]}]
+            }))
+            .unwrap();
+
+        patch_resource(
+            &patient,
+            &FHIRPatchRequest {
+                resource_type: AnyResourceType::Patient,
+                id: "jp".to_string(),
+                patch: serde_json::from_value(operations).unwrap(),
+            },
+            MAX_BYTES,
+        )
+    }
+
+    /// Each copy puts the outer extension into its own innermost one, so the
+    /// resource nests twice as deep after every operation: 35 levels after
+    /// four of them, 131 after six.
+    #[test]
+    fn a_patch_may_not_nest_a_resource_deeper_than_a_request() {
+        let copy_into_itself = |copies: usize| {
+            // The innermost `extension` array, from the outer extension.
+            let mut innermost = "/extension".to_string();
+            let operations: Vec<_> = (0..copies)
+                .map(|_| {
+                    let path = format!("/extension/0{innermost}/1");
+                    innermost = format!("{innermost}/1{innermost}");
+                    serde_json::json!({"op": "copy", "from": "/extension/0", "path": path})
+                })
+                .collect();
+            patch_nested_patient(operations.into())
+        };
+
+        assert!(copy_into_itself(4).is_ok());
+        let refused = copy_into_itself(6).unwrap_err();
+        assert_eq!(refused.http_status(), 422);
+        assert!(
+            refused.to_string().contains("nests deeper than 127 levels"),
+            "{refused}"
+        );
+        // Sixteen would nest 131,075 deep: refused before anything walks it.
+        assert_eq!(copy_into_itself(16).unwrap_err().http_status(), 422);
+    }
+
+    /// A value a request carries is as deep as its own nesting and its path's
+    /// together, wherever it is added, replaced or moved to.
+    #[test]
+    fn a_patch_counts_the_path_a_value_is_written_at() {
+        // 62 extensions inside one another nest 125 deep.
+        let deep = (0..62).fold(
+            serde_json::json!({"url": "b", "valueString": "x"}),
+            |inner, _| serde_json::json!({"url": "http://example.com/a", "extension": [inner]}),
+        );
+        let refused = |operation: serde_json::Value| {
+            let error = patch_nested_patient(serde_json::json!([operation])).unwrap_err();
+            assert_eq!(error.http_status(), 422);
+            assert!(error.to_string().contains("nests deeper"), "{error}");
+        };
+
+        refused(serde_json::json!(
+            {"op": "add", "path": "/extension/0/extension/-", "value": deep}
+        ));
+        refused(serde_json::json!(
+            {"op": "replace", "path": "/extension/0/extension/0", "value": deep}
+        ));
+
+        // A value one extension shallower fits two levels down, and not moved to five.
+        let shallower = deep["extension"][0].clone();
+        let error = patch_nested_patient(serde_json::json!([
+            {"op": "add", "path": "/extension/-", "value": shallower},
+            {"op": "move", "from": "/extension/1", "path": "/extension/0/extension/0/extension"}
+        ]))
+        .unwrap_err();
+        assert!(error.to_string().contains("nests deeper"), "{error}");
+    }
+
+    /// A move to a deeper path has its value measured, so it spends the copy
+    /// budget as a copy does: 1 MiB moved up and back down fits three times and
+    /// not four. A move to a path no deeper measures nothing and is free.
+    #[test]
+    fn a_patch_may_not_move_more_to_deeper_paths_than_it_may_copy() {
+        const DEEP: &str = "/extension/0/extension/0/valueString";
+        let there_and_back = |there: &str, times: usize| {
+            let mut operations = vec![serde_json::json!(
+                {"op": "replace", "path": DEEP, "value": "x".repeat(1024 * 1024)}
+            )];
+            for _ in 0..times {
+                operations.push(serde_json::json!({"op": "move", "from": DEEP, "path": there}));
+                operations.push(serde_json::json!({"op": "move", "from": there, "path": DEEP}));
+            }
+            patch_nested_patient(operations.into())
+        };
+
+        assert!(there_and_back("/extension/0/valueString", 3).is_ok());
+        let refused = there_and_back("/extension/0/valueString", 4).unwrap_err();
+        assert_eq!(refused.http_status(), 422);
+        assert!(
+            refused.to_string().contains("moves to a deeper path"),
+            "{refused}"
+        );
+
+        assert!(there_and_back("/extension/0/extension/0/valueMarkdown", 64).is_ok());
     }
 
     /// A patch that leaves a valid resource of another type is refused: the
