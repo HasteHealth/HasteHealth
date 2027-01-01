@@ -1,6 +1,6 @@
 ---
 title: Membership
-description: How the Membership resource links Users to Projects in Haste Health and works with AccessPolicyV2 to control project-level access.
+description: How the Membership resource links Users to Projects in Haste Health and works with AccessPolicyV3 to control project-level access.
 sidebar_position: 2
 tags:
   - authorization
@@ -15,7 +15,7 @@ The **Membership** resource is a custom FHIR resource that connects Users to Pro
 Memberships serve as the bridge between:
 - **User resources** (stored in System Project)
 - **Project resources** (resource containers within a tenant)
-- **AccessPolicyV2 resources** (fine-grained authorization rules)
+- **AccessPolicyV3 resources** (fine-grained authorization rules)
 
 When a user authenticates to a project, the system queries for their Membership resource to determine access rights and applicable policies.
 
@@ -37,7 +37,7 @@ A Membership resource contains:
 
 ### Key Fields
 
-- **link**: Reference to the Clinical resource this membership represents
+- **link**: Reference to the clinical resource this membership represents (`Patient`, `Practitioner`, `RelatedPerson` or `Person`). See [Linking a User to a Patient](/docs/auth/authorization/linking_users_to_patients) for what it does and how to set it.
 - **user**: Reference to the User resource associated with this membership
 
 ## User-to-Project Linking
@@ -61,21 +61,23 @@ Project Access
 Without a Membership (unless a user is a super-admin or owner of a tenant), users cannot access any resources in a project, even if they have valid authentication credentials.
 
 
-## AccessPolicyV2 Association
+## AccessPolicyV3 Association
 
-Memberships are assigned **AccessPolicyV2** resources, which determine what resources a user has access to within a project, through `AccessPolicyV2Assignment`:
+Memberships are assigned **AccessPolicyV3** resources, which determine what resources a user has access to within a project, through `AccessPolicyV3Assignment`:
 
 ```json
 {
-  "resourceType": "AccessPolicyV2Assignment",
+  "resourceType": "AccessPolicyV3Assignment",
   "accessPolicy": {
-    "reference": "AccessPolicyV2/admin"
+    "reference": "AccessPolicyV3/admin"
   },
   "link": {
     "reference": "Membership/qo4zgl99-eaw4wu17nub1zy79n"
   }
 }
 ```
+
+A Membership can hold several assignments. A request is granted when at least one of its policies permits it and none denies it. See [Access Control](/docs/auth/authorization/access_control#policy-evaluation).
 
 ## Use Cases
 
@@ -94,8 +96,9 @@ Memberships are assigned **AccessPolicyV2** resources, which determine what reso
 
 ## Related Documentation
 
+- **[Linking a User to a Patient](/docs/auth/authorization/linking_users_to_patients)**: Tying a login to its Patient with `Membership.link`
 - **[Membership](/docs/core_concepts/data_model#membership)**: Membership resource overview
 - **[User](/docs/reference/fhir/model/resources/User)**: User resource schema
 - **[Project](/docs/reference/fhir/model/resources/Project)**: Project resource schema
-- **[AccessPolicyV2](/docs/reference/fhir/model/resources/AccessPolicyV2)**: Access policy resource schema
+- **[AccessPolicyV3](/docs/reference/fhir/model/resources/AccessPolicyV3)**: Access policy resource schema
 - **[Multi-Tenant Architecture](/docs/core_concepts/platform_architecture)**: Tenant and project structure

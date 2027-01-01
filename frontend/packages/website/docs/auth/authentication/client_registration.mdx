@@ -361,7 +361,7 @@ The Haste Health CLI signs in as a human via the browser:
 }
 ```
 **Use Case**: Developers running `haste-health login` to authenticate the CLI as themselves
-**Grant Flow**: Authorization Code with PKCE → Browser Login → Tokens → API Access (no `AccessPolicyV2` needed — access follows the logged-in user's own policy)
+**Grant Flow**: Authorization Code with PKCE → Browser Login → Tokens → API Access (no `AccessPolicyV3` needed — access follows the logged-in user's own policies)
 
 </TabItem>
 </Tabs>
@@ -388,7 +388,7 @@ After registering a client, you may need to configure access policies to grant p
 <Tabs>
 <TabItem value="confidential" label="Client Credentials Flow">
 
-For machine-to-machine (M2M) using client credentials flow, you must create an `AccessPolicyV2` resource to define what the client can access, and an `AccessPolicyV2Assignment` to assign it to the client.
+For machine-to-machine (M2M) using client credentials flow, you must create an `AccessPolicyV3` resource to define what the client can access, and an `AccessPolicyV3Assignment` to assign it to the client.
 
 ### Example: Grant Client Full Access
 
@@ -400,18 +400,21 @@ For machine-to-machine (M2M) using client credentials flow, you must create an `
     {
       "fullUrl": "access-policy",
       "resource": {
-        "resourceType": "AccessPolicyV2",
+        "resourceType": "AccessPolicyV3",
         "name": "ADMIN",
-        "engine": "full-access"
+        "combining": "deny-overrides",
+        "rule": [
+          { "name": "Everything", "kind": "decision", "type": "permit" }
+        ]
       },
       "request": {
         "method": "POST",
-        "url": "AccessPolicyV2"
+        "url": "AccessPolicyV3"
       }
     },
     {
       "resource": {
-        "resourceType": "AccessPolicyV2Assignment",
+        "resourceType": "AccessPolicyV3Assignment",
         "accessPolicy": {
           "reference": "access-policy"
         },
@@ -421,12 +424,14 @@ For machine-to-machine (M2M) using client credentials flow, you must create an `
       },
       "request": {
         "method": "POST",
-        "url": "AccessPolicyV2Assignment"
+        "url": "AccessPolicyV3Assignment"
       }
     }
   ]
 }
 ```
+
+The one rule has no target and no condition, so it permits every request. To grant less, give it a `target`: see [Access Control](/docs/auth/authorization/access_control#rules).
 </TabItem>
 <TabItem value="public" label="Public clients" default>
 

@@ -17,7 +17,7 @@ const TRACE = [
   { title: "Scope checked", detail: "user/Observation.read" },
   {
     title: "Access policy evaluated",
-    detail: "AccessPolicyV2/care-team-read permits",
+    detail: "AccessPolicyV3/care-team-read permits",
   },
   {
     title: "Search executed",

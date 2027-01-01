@@ -89,6 +89,7 @@ kept in the **Recent** rail on the right.
   | Custom operations | `/r/OperationDefinition` | Author `OperationDefinition`s |
   | Code systems | `/r/CodeSystem` | `CodeSystem`s, with the [code system editor](/docs/guides/terminology#code-systems) |
   | Value sets | `/r/ValueSet` | `ValueSet`s, with the [value set editor](/docs/guides/terminology#value-sets) |
+  | Access policies (V3) | `/r/AccessPolicyV3` | `AccessPolicyV3`s, with the [policy editor and its checks](/docs/auth/authorization/access_control#testing-a-policy) |
   | Settings | `/settings` | See [Settings](#settings) below |
 
 ### Editing a resource
@@ -97,7 +98,7 @@ A resource editor has a **Form** tab generated from the type's
 `StructureDefinition`, a **JSON** tab, and a **History** tab for a resource
 that already exists. Some types bring their own editor in front of those:
 `ViewDefinition`, `OperationDefinition`, `StructureDefinition`, `Subscription`,
-`AccessPolicyV2`, `IdentityProvider` and `Questionnaire`.
+`AccessPolicyV3`, `IdentityProvider` and `Questionnaire`.
 
 `CodeSystem` and `ValueSet` have editors of their own too: see
 [Code Systems & Value Sets](/docs/guides/terminology).

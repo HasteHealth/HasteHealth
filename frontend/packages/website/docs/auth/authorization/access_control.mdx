@@ -1,7 +1,7 @@
 ---
 id: access_control
 title: Access Control
-description: How AccessPolicyV2 and AccessPolicyV2Assignment implement attribute-based access control in Haste Health.
+description: How AccessPolicyV3 and AccessPolicyV3Assignment implement attribute-based access control in Haste Health, with decision rules, combining algorithms, attributes and constraints.
 sidebar_position: 3
 tags:
   - authorization
@@ -9,134 +9,303 @@ tags:
 
 # Access Control
 
-Haste Health's attribute-based access control (ABAC) uses two resources: **AccessPolicyV2** defines a rule, and **AccessPolicyV2Assignment** says who it applies to.
+Haste Health's attribute-based access control (ABAC) uses two resources: **AccessPolicyV3** holds the rules, and **AccessPolicyV3Assignment** says who they apply to.
 
 ```mermaid
 flowchart LR
     M[Membership] -->|link| A
     C[ClientApplication] -->|link| A
     O[OperationDefinition] -->|link| A
-    A[AccessPolicyV2Assignment] -->|accessPolicy| P[AccessPolicyV2]
+    A[AccessPolicyV3Assignment] -->|accessPolicy| P[AccessPolicyV3]
 ```
 
 A Membership, ClientApplication, or OperationDefinition can have several assignments; each assignment points at exactly one policy. Assignments can be added or removed without touching the policy itself, and one policy can be assigned to many things at once.
 
-## AccessPolicyV2
+A caller whose tenant role is `owner` or `admin` is not subject to access policies. Every other caller can do only what its assigned policies permit: with no policy assigned, every request is refused.
+
+## AccessPolicyV3
 
 Defines what's allowed.
 
 | Field | Meaning |
 | --- | --- |
-| `name` | Human-readable label |
-| `engine` | `full-access` or `rule-engine` — see [Policy Engines](#policy-engines) |
-| `rule` | The rule-engine's conditions (only used when `engine` is `rule-engine`) |
+| `name`, `description` | Human-readable labels |
+| `combining` | How the decisions of the policy's rules become one decision. Required. See [Combining algorithms](#combining-algorithms) |
+| `attribute` | Lookups whose results the rules can read. See [Attributes](#attributes) |
+| `rule` | The rules. See [Rules](#rules) |
+| `manifest` | Written by the server on every save: the attributes each rule reads. Whatever a client sends here is replaced |
 
-**[Full schema →](/docs/reference/fhir/model/resources/AccessPolicyV2)**
-
-## AccessPolicyV2Assignment
-
-Connects a policy to what it applies to.
-
-| Field | Meaning |
-| --- | --- |
-| `accessPolicy` | Reference to the `AccessPolicyV2` being granted |
-| `link` | Reference to a `Membership`, `ClientApplication`, or `OperationDefinition` |
+A policy that lets its holder read three resource types and nothing else:
 
 ```json
 {
-  "resourceType": "AccessPolicyV2Assignment",
-  "accessPolicy": { "reference": "AccessPolicyV2/policy-id" },
-  "link": { "reference": "Membership/membership-id" }
-}
-```
-
-:::warning[Deprecated]
-`AccessPolicyV2.target.link` did this same job before `AccessPolicyV2Assignment` existed. Policies still using it keep working, but write new ones with an assignment instead.
-:::
-
-**[Full schema →](/docs/reference/fhir/model/resources/AccessPolicyV2Assignment)**
-
-## Policy Engines
-
-### Full Access
-
-**`engine: "full-access"`** — grants everything. For admins and service accounts.
-
-```json
-{
-  "resourceType": "AccessPolicyV2",
-  "id": "admin-full-access",
-  "name": "Admin Full Access",
-  "engine": "full-access"
-}
-```
-
-### Rule Engine
-
-**`engine: "rule-engine"`** — evaluates FHIRPath rules against the request.
-
-#### Variables available in rules
-
-- `%user.id` — the authenticated user's id
-- `%request` — the incoming request:
-  - `level` — `instance`, `type`, or `system`
-  - `type` — `create` \| `read` \| `vread` \| `update` \| `patch` \| `delete` \| `search` \| `history` \| `invoke` \| `batch` \| `transaction` \| `compartment` \| `capabilities`
-  - `resource_type`, `id`, `resource`, `parameters` — only present where that request shape has them (e.g. `id` on a `Read`, not on a `Search`)
-
-#### Attributes: pulling in other data
-
-An `attribute` runs a `read`, `search-type`, or `search-system` and makes the result available as `%<attributeId>`:
-
-```json
-"attribute": [
-  {
-    "attributeId": "target",
-    "operation": {
-      "type": "read",
-      "path": {
-        "language": "text/fhirpath",
-        "expression": "%request.resource_type + '/' + %request.id"
-      }
-    }
-  }
-]
-```
-
-This reads the resource the request is acting on and makes it available as `%target` — useful for a rule that needs to look at the resource's own fields (e.g. "is `%target.subject` the caller's own patient?").
-
-#### Rules: permit or deny
-
-Each rule has an optional `target` (should this rule run at all?) and a `condition` (does it pass?):
-
-```json
-{
-  "resourceType": "AccessPolicyV2",
-  "name": "Reads only",
-  "engine": "rule-engine",
+  "resourceType": "AccessPolicyV3",
+  "name": "Read clinical data",
+  "combining": "deny-overrides",
   "rule": [
     {
-      "name": "Allow reads",
-      "condition": {
-        "expression": {
-          "language": "text/fhirpath",
-          "expression": "%request.type = 'read'"
-        }
+      "name": "Read clinical data",
+      "kind": "decision",
+      "type": "permit",
+      "target": {
+        "expression": "%request.type in ('read' | 'vread' | 'search' | 'history') and %request.resource_type in ('Patient' | 'Observation' | 'Condition')"
       }
     }
   ]
 }
 ```
 
-- **effect**: `permit` (default) or `deny`
-- **combineBehavior**: `all-of` (every child rule must pass) or `any` (one is enough)
+**[Full schema →](/docs/reference/fhir/model/resources/AccessPolicyV3)**
 
-A policy grants a request when at least one of its rules permits it and none denies it. A rule whose `target` is false is skipped. A `permit` rule whose target holds and whose `condition` is false denies the request, so several rules without targets must all pass; give each rule a `target` to make them alternatives. A `deny` rule denies where its condition is true and is skipped otherwise.
+## AccessPolicyV3Assignment
+
+Connects a policy to what it applies to.
+
+| Field | Meaning |
+| --- | --- |
+| `accessPolicy` | Reference to the `AccessPolicyV3` being granted |
+| `link` | Reference to a `Membership`, `ClientApplication`, or `OperationDefinition` |
+
+```json
+{
+  "resourceType": "AccessPolicyV3Assignment",
+  "accessPolicy": { "reference": "AccessPolicyV3/policy-id" },
+  "link": { "reference": "Membership/membership-id" }
+}
+```
+
+**[Full schema →](/docs/reference/fhir/model/resources/AccessPolicyV3Assignment)**
+
+## Rules
+
+A rule is one of two kinds:
+
+- A **decision** rule permits or denies a request.
+- A **constraint** rule narrows which resources a permitted request can reach. It decides nothing itself. See [Constraints](#constraints).
+
+| Field | Meaning |
+| --- | --- |
+| `name`, `description` | Human-readable labels |
+| `kind` | `decision` or `constraint` |
+| `type` | `permit` or `deny` |
+| `target` | FHIRPath that says which requests the rule is about. Reads `%request` and `%principal` |
+| `condition` | Decision rules only. FHIRPath that must also hold. Reads everything a target reads, and `%target` and the other request-scope attributes |
+| `data` | Constraint rules only. The resources the rule reaches, as a resource type and a search |
+| `rule` | Nested rules, which then decide in place of the rule's own `type` |
+| `combining` | How the nested rules' decisions are combined. `deny-overrides` when left out |
+
+### How a decision rule decides
+
+1. If its `target` is false or empty, the rule is **not applicable**.
+2. If its `condition` is false or empty, the rule is **not applicable**.
+3. Otherwise the rule decides: by its nested rules under its `combining` when it has any, and by its `type` (**permit** or **deny**) when it has none.
+
+A rule without a target or a condition applies to every request.
+
+A target or condition must come to one boolean or to nothing. A rule whose expression fails, yields anything else, or reads an attribute that has no value is **indeterminate**. The server logs it with the policy id and the rule's path, and every combining algorithm counts it as a deny. A broken rule therefore refuses only the requests that reach it, never grants one.
+
+### Combining algorithms
+
+`combining` says how the decisions of a list of rules become one decision. The policy's `combining` applies to its top-level rules, and a rule's `combining` to the rules nested in it, so a rule means the same thing at any depth.
+
+| `combining` | Result |
+| --- | --- |
+| `deny-overrides` | Deny if any rule denies. Otherwise permit if any rule permits. |
+| `permit-overrides` | Permit if any rule permits. Otherwise deny if any rule denies. |
+| `deny-unless-permit` | Permit if any rule permits. Otherwise deny, even when no rule applies. |
+| `permit-unless-deny` | Deny if any rule denies. Otherwise permit, even when no rule applies. |
+| `first-applicable` | The first rule that applies decides. The rules after it are not consulted. |
+
+Under `deny-overrides`, `permit-overrides` and `first-applicable`, a list in which no rule applies is itself not applicable. A policy that is not applicable to a request does not grant it.
+
+`deny-overrides` fits most policies: permit rules say what is allowed, and a deny rule takes something back whatever the others permit. This policy lets its holder do anything with Patients and Observations except delete them:
+
+```json
+{
+  "resourceType": "AccessPolicyV3",
+  "name": "Manage clinical data, never delete",
+  "combining": "deny-overrides",
+  "rule": [
+    {
+      "name": "Manage clinical data",
+      "kind": "decision",
+      "type": "permit",
+      "target": {
+        "expression": "%request.resource_type in ('Patient' | 'Observation')"
+      }
+    },
+    {
+      "name": "No deletes",
+      "kind": "decision",
+      "type": "deny",
+      "target": { "expression": "%request.type = 'delete'" }
+    }
+  ]
+}
+```
+
+### Full access
+
+A permit rule with no target and no condition grants every request. For administrators' tools and trusted service accounts:
+
+```json
+{
+  "resourceType": "AccessPolicyV3",
+  "name": "Full access",
+  "combining": "deny-overrides",
+  "rule": [
+    { "name": "Everything", "kind": "decision", "type": "permit" }
+  ]
+}
+```
+
+## Variables available in rules
+
+### `%request`
+
+The incoming request.
+
+| Field | Value |
+| --- | --- |
+| `type` | `create` \| `read` \| `vread` \| `update` \| `patch` \| `delete` \| `search` \| `history` \| `invoke` \| `batch` \| `transaction` \| `compartment` \| `capabilities` |
+| `level` | `instance`, `type`, or `system` |
+| `resource_type` | The resource type the request names. Absent for a request made of the whole system (a search or history across all types, a batch or transaction) and for an operation |
+| `id` | The id of the resource the request names: on a read, vread, update, patch or delete of one resource |
+| `resource` | The body of a create or update, the Bundle of a batch or transaction, or the Parameters of an operation |
+| `channel` | How the request reached the server: `rest`, or `mcp` for a tool call through the [MCP endpoint](/docs/api/rest_api/model_context_protocol/endpoint) |
+
+### `%principal`
+
+The caller.
+
+| Field | Value |
+| --- | --- |
+| `user` | The caller's id: the subject of its access token |
+| `practitioner` | `Practitioner/[id]`, when the caller's `Membership.link` references a Practitioner |
+| `[attributeId]` | The value of a principal-scope [attribute](#attributes) the policy declares |
+
+### `%target`
+
+The stored resource a request names by id: the Patient a `GET Patient/123` reads, or the Observation an update is about to replace. A condition can read it; a target cannot.
+
+`%target` has a value only on a read, vread, update, patch or delete of one resource. A rule that reads it on any other request, a search or a create say, is indeterminate and counts as a deny, so give such a rule a `target` that limits it to the interactions it is written for:
+
+```json
+{
+  "name": "Read own patients",
+  "kind": "decision",
+  "type": "permit",
+  "target": {
+    "expression": "%request.type in ('read' | 'vread') and %request.resource_type = 'Patient'"
+  },
+  "condition": {
+    "expression": "%principal.practitioner in %target.generalPractitioner.reference"
+  }
+}
+```
+
+## Attributes
+
+An attribute is a read or a search the server runs for the policy. Its result is available to rules as `%[attributeId]`.
+
+| Field | Meaning |
+| --- | --- |
+| `attributeId` | The name rules read it by |
+| `scope` | `principal` or `request`: what the lookup is about, and how long its result holds |
+| `operation.type` | `read`, `search-type`, or `search-system` |
+| `operation.resourceType` | The resource type read or searched |
+| `operation.parameters` | The id to read (`Type/id`, or an id of `resourceType`), or the search parameters, as x-fhir-query |
+
+`operation.parameters` is [x-fhir-query](https://hl7.org/fhir/uv/sdc/expressions.html#x-fhir-query-enhancements): literal text with FHIRPath between `{{` and `}}`. In a search, each value an expression yields becomes one value of its parameter, escaped, so a value can never add a parameter. A parameter left with no value matches nothing.
+
+```json
+"attribute": [
+  {
+    "attributeId": "careTeams",
+    "scope": "principal",
+    "operation": {
+      "type": "search-type",
+      "resourceType": "CareTeam",
+      "parameters": "participant={{%principal.practitioner}}&status=active"
+    }
+  }
+]
+```
+
+A search's value is the resources it finds, so `%careTeams.subject.reference` is the references of every patient those care teams are about.
+
+| | `principal` scope | `request` scope |
+| --- | --- | --- |
+| About | The caller | The resource a request reaches |
+| Looked up | Once per caller, then kept for [`access_control.policy_cache_seconds`](/docs/reference/configuration#access_control) | For each request that names a resource by id, and only for the rules whose targets hold |
+| Its parameters read | `%principal.user`, `%principal.practitioner` | Those, `%request`, and `%target` or another request-scope attribute that reads none itself |
+| Read by | Targets, conditions and constraints, as `%[attributeId]` or `%principal.[attributeId]` | Conditions, as `%[attributeId]` |
+| Limits | A search that matches more than 1,000 resources has no value | At most four per policy. A search that matches more than 100 resources, or takes longer than 10 ms, has no value |
+
+Both scopes can also read FHIR environment variables such as `%loinc` and `%sct`.
+
+Lookups run as the system in the request's project, not as the caller, so a policy can read what the caller itself may not.
+
+An attribute whose lookup fails or goes over a limit has **no value**, which is not the same as an empty list: a rule that reads it is indeterminate and counts as a deny. A result cut short could leave a deny rule unmatched, so the server never evaluates a rule on part of one.
+
+## Constraints
+
+A decision rule answers whether a request may run. A constraint rule answers which resources it may reach. It carries `data`: a resource type, and a search the resources of that type must match.
+
+```json
+{
+  "name": "Only care team patients",
+  "kind": "constraint",
+  "type": "permit",
+  "data": [
+    {
+      "resourceType": "Observation",
+      "search": "patient={{%principal.careTeams.subject.reference}}"
+    }
+  ]
+}
+```
+
+`search` is x-fhir-query, as an attribute's parameters are. Its expressions read `%principal` and the policy's principal-scope attributes.
+
+- A **permit** constraint makes the matching resources reachable. A policy with no permit constraint for a type reaches every resource of it.
+- A **deny** constraint hides the matching resources, whatever any other rule or policy makes reachable.
+
+A constraint applies when its `target`, and the target of every rule it is nested in, holds. It carries no `condition`.
+
+A constraint doesn't grant anything: a decision rule must still permit the request. What the constraints then narrow:
+
+- **Searches** return only reachable resources. The filter is part of the query the search backend runs, so totals and paging count only what the caller can see. `_include` and `_revinclude` add only reachable resources, and a compartment search is narrowed the same way.
+- **History** returns only the versions that are reachable. The history of a hidden resource is empty, as a missing one's is.
+- **`$everything`** treats a hidden Patient as not found.
+- **Writes** may change only a reachable resource and must leave it reachable. A create is checked on the resource it would store, a delete on the stored one, and an update or patch on both. A write that fails the check is refused with a `403`.
+
+A read by id (`read` and `vread`) is not narrowed by constraints: decision rules decide it. To limit which resources a caller can read directly, put a `condition` on `%target` in the rule that permits the read. The [example](#example-a-care-teams-patients) below does both.
+
+## Checked on save
+
+The server checks a policy when it is created or updated, and refuses one that could not be evaluated as written with an `OperationOutcome` that names the rule and the expression:
+
+- an expression that is not valid FHIRPath or x-fhir-query
+- an unknown variable, `%request` field or attribute
+- a target or a constraint that reads `%target` or another request-scope attribute
+- more than four request-scope attributes
+- a principal-scope attribute that reads `%request` or another attribute, or a request-scope attribute that reads one which itself reads another
+- a `%name` outside `{{ }}` in x-fhir-query
+- a constraint rule without `data` or with a `condition`, and a decision rule with `data`
+- a constraint search that names a parameter its resource type does not have, a parameter that shapes a result rather than narrowing it (`_count`, `_sort`, `_include`), or one the project's search backend cannot apply
+
+`rule.obligation` is part of the schema, but the server enforces no obligation yet. A request whose permit carries one is refused rather than granted without it.
 
 ## Policy Evaluation
 
-1. Each request looks up every `AccessPolicyV2` reachable through the user's (or client's) `AccessPolicyV2Assignment`s, in its current version. A server keeps what it looked up for [`access_control.policy_cache_seconds`](/docs/reference/configuration#access_control) (30 seconds by default), so a policy edited or deleted, or an assignment removed, applies within that time without signing in again. A new assignment applies the same way once the search index has it.
-2. Each policy runs its engine
-3. **Any** policy granting access is enough — the request is denied only if every policy denies
+1. Each request looks up every policy reachable through the caller's assignments, in its current version. A server keeps what it looked up for [`access_control.policy_cache_seconds`](/docs/reference/configuration#access_control) (30 seconds by default), so a policy edited or deleted, or an assignment removed, applies within that time without signing in again. A new assignment applies the same way once the search index has it.
+2. Each policy reaches its own decision under its `combining`.
+3. The policies' decisions combine **deny-overrides**, whatever each policy's own `combining` is. The request is granted when at least one policy permits it and none denies it.
+
+A deny in one policy wins over a permit in any other. A guardrail policy assigned to a caller therefore cannot be bypassed by a more permissive assignment, and adding a policy to a caller can take access away as well as add it.
+
+The same holds for the resources a search can reach. Each policy that permits the search makes reachable what its own permit constraints match, or every resource of the type when it has none, and the deny constraints of every policy subtract.
 
 ### Searches that read another type
 
@@ -146,16 +315,141 @@ The search is refused (`forbidden`) when the policies don't grant searching one 
 
 `_include` and `_revinclude` add resources of other types to what a search returns. One is added only if the policies grant searching its type and a search of that type would return it, and only if they grant reading it. The rest are left out; the search still returns its matches.
 
+## Example: a care team's patients
+
+A practitioner may see the patients of the care teams they are on, and those patients' observations. The policy looks the care teams up once per caller, permits searches and narrows them with a constraint, and permits a read by id only when `%target` is one of those patients' resources.
+
+```json
+{
+  "resourceType": "AccessPolicyV3",
+  "name": "Care team patients",
+  "combining": "deny-overrides",
+  "attribute": [
+    {
+      "attributeId": "careTeams",
+      "scope": "principal",
+      "operation": {
+        "type": "search-type",
+        "resourceType": "CareTeam",
+        "parameters": "participant={{%principal.practitioner}}&status=active"
+      }
+    }
+  ],
+  "rule": [
+    {
+      "name": "Search care team patients' data",
+      "kind": "decision",
+      "type": "permit",
+      "target": {
+        "expression": "%request.type = 'search' and %request.resource_type in ('Patient' | 'Observation')"
+      }
+    },
+    {
+      "name": "Read a care team patient",
+      "kind": "decision",
+      "type": "permit",
+      "target": {
+        "expression": "%request.type in ('read' | 'vread') and %request.resource_type = 'Patient'"
+      },
+      "condition": {
+        "expression": "%careTeams.subject.reference.where($this = 'Patient/' + %target.id).exists()"
+      }
+    },
+    {
+      "name": "Read a care team patient's observations",
+      "kind": "decision",
+      "type": "permit",
+      "target": {
+        "expression": "%request.type in ('read' | 'vread') and %request.resource_type = 'Observation'"
+      },
+      "condition": {
+        "expression": "%careTeams.subject.reference.where($this = %target.subject.reference).exists()"
+      }
+    },
+    {
+      "name": "Only care team patients",
+      "kind": "constraint",
+      "type": "permit",
+      "data": [
+        {
+          "resourceType": "Patient",
+          "search": "_id={{%principal.careTeams.subject.getReferenceKey(Patient)}}"
+        },
+        {
+          "resourceType": "Observation",
+          "search": "patient={{%principal.careTeams.subject.reference}}"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Assign it to the Membership of each practitioner, and link each of those Memberships to its Practitioner with `Membership.link`, which is where `%principal.practitioner` comes from. A practitioner who joins or leaves a care team sees the change within `access_control.policy_cache_seconds`.
+
+## Testing a policy
+
+`$evaluate-policy` says what a policy decides for a request without running the request. Post the requests as the entries of a batch Bundle:
+
+```http
+POST /AccessPolicyV3/[id]/$evaluate-policy
+```
+
+```json
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    {
+      "name": "user",
+      "valueReference": { "reference": "Membership/membership-id" }
+    },
+    {
+      "name": "request",
+      "resource": {
+        "resourceType": "Bundle",
+        "type": "batch",
+        "entry": [{ "request": { "method": "GET", "url": "Patient/p1" } }]
+      }
+    }
+  ]
+}
+```
+
+The answer is an `OperationOutcome` whose issue says `Policy decision: permit.`, `deny`, `not-applicable` or `indeterminate`.
+
+| Parameter | Meaning |
+| --- | --- |
+| `request` | The requests to evaluate. Without `explain`, only the first is evaluated |
+| `user` | The `User` or `Membership` to evaluate as. A Membership carries the Practitioner it links. Defaults to the caller |
+| `policy` | A draft `AccessPolicyV3` to evaluate in place of a stored one, posted to `AccessPolicyV3/$evaluate-policy`. It is [checked as a save would check it](#checked-on-save) and is not stored |
+| `explain` | `true` to evaluate every request and answer one issue per request, rule and attribute: what each rule decided and why, and which attributes have a value |
+
+Only a caller who may write the project's access policies can evaluate one: an `owner` or `admin`, or anyone whose own policies permit creating an `AccessPolicyV3`.
+
+The [admin console](/docs/guides/admin_app)'s **Access policies (V3)** editor is built on this operation. It shows the rules as a tree beside the attributes, offers common shapes to start from (the care team policy above is one), and keeps a list of checks per policy: a request, who makes it, and whether it should go through. Each check is answered against the policy as you type, and the answer is drawn onto the rules that decided it.
+
+## AccessPolicyV2
+
+`AccessPolicyV2` and `AccessPolicyV2Assignment` are the previous version of these resources. Policies written with them keep working: the server translates each one to the `AccessPolicyV3` that decides as it did and evaluates that. Write new policies as `AccessPolicyV3`.
+
+A caller can hold policies of both versions. The V3 policies decide first, as described above. The V2 policies are asked only when no V3 policy applies to the request, and among them one that permits is enough. A deny from a V3 policy therefore holds against anything a V2 policy permits.
+
+A V2 policy that cannot be translated is logged and grants nothing. `$evaluate-policy` on it says why.
+
+**[AccessPolicyV2 schema →](/docs/reference/fhir/model/resources/AccessPolicyV2)** · **[AccessPolicyV2Assignment schema →](/docs/reference/fhir/model/resources/AccessPolicyV2Assignment)**
+
 ## Best Practices
 
-- **Least privilege** — start restrictive, add exceptions as needed
-- **Layer policies** — a base policy for common access, narrow ones for exceptions
-- **Test before shipping** — use `$evaluate-policy` against real and edge-case requests
-- **Name things clearly** — a FHIRPath condition isn't self-explanatory later
+- **Least privilege**: start from a policy that grants nothing and add permit rules for what is needed.
+- **Give every rule a target**: a rule without one applies to every request, and a condition that reads `%target` fails on requests that have none.
+- **Pair a constraint with a `%target` condition**: constraints narrow searches, history and writes, and conditions decide reads by id.
+- **Use guardrails**: a small policy of deny rules, assigned alongside others, holds whatever they permit.
+- **Test before shipping**: run `$evaluate-policy` against the requests a policy must permit and the ones it must refuse.
+- **Name rules**: the name is what the log and an explanation show, and a FHIRPath condition isn't self-explanatory later.
 
 ## Related Documentation
 
-- **[Membership](/docs/auth/authorization/membership)** — what usually gets assigned a policy
-- **[Scopes](/docs/auth/authorization/scopes)** — coarser, OAuth-scope-based permissions
-- **[AccessPolicyV2 schema](/docs/reference/fhir/model/resources/AccessPolicyV2)**
-- **[AccessPolicyV2Assignment schema](/docs/reference/fhir/model/resources/AccessPolicyV2Assignment)**
+- **[Membership](/docs/auth/authorization/membership)**: what usually gets assigned a policy
+- **[Scopes](/docs/auth/authorization/scopes)**: coarser, OAuth-scope-based permissions
+- **[AccessPolicyV3 schema](/docs/reference/fhir/model/resources/AccessPolicyV3)**
+- **[AccessPolicyV3Assignment schema](/docs/reference/fhir/model/resources/AccessPolicyV3Assignment)**
