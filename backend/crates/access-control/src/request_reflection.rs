@@ -60,17 +60,12 @@ impl RequestReflection {
         RequestReflection(request, local_data)
     }
 
-    /// The search of all of `resource_type`, arrived as this request did. A
-    /// request stands for it where it returns rows of a type it is not a
-    /// request for: what a search includes, or what an operation or a request
-    /// across types reads.
+    /// [`search_of`] `resource_type`, arrived as this request did. A request
+    /// stands for it where it returns rows of a type it is not a request for:
+    /// an operation's, or those of a search or a history across types.
     #[must_use]
     pub(crate) fn search_of(&self, resource_type: AnyResourceType) -> Self {
-        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type,
-            parameters: ParsedParameters::new(Vec::new()),
-        }));
-        Self::arrived(search, self.1.channel.clone())
+        Self::arrived(search_of(resource_type), self.1.channel.clone())
     }
 
     /// The resource type the request names, as the request carries it.
@@ -78,6 +73,16 @@ impl RequestReflection {
     pub fn resource_type(&self) -> Option<AnyResourceType> {
         request_resource_type(&self.0)
     }
+}
+
+/// The search of every `resource_type` resource: one of the type by no
+/// parameter.
+#[must_use]
+pub fn search_of(resource_type: AnyResourceType) -> FHIRRequest {
+    FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
+        resource_type,
+        parameters: ParsedParameters::new(Vec::new()),
+    }))
 }
 
 /// For this crate's tests, which mostly do not care how a request arrived.

@@ -17,20 +17,21 @@
 //! constraint whose target fails applies, and one whose search cannot be substituted hides
 //! every row.
 //!
-//! A request also returns rows of types it is not a request for: what a search includes,
-//! and what an operation or a request across types reads. For those it stands for a
-//! search of the type as well ([`RequestReflection::search_of`]), and a constraint rule
-//! applies when it applies to either. So a rule written for requests on a type holds that
-//! type's rows whichever request returns them.
+//! A request also returns rows of types it is not a request for: an operation's, or
+//! those of a search or a history across types. For those it stands for a search of the
+//! type as well, and a constraint rule applies when it applies to either ([`applies`]).
+//! So a rule written for requests on a type holds that type's rows whichever request
+//! returns them.
 //!
 //! Nothing here is kept between requests. What it is built from is: the policies'
 //! current versions and the principal-scope attribute values, for as long as the server
 //! keeps them. Building it again is substitution over those values.
 
-use super::{
-    Cx, Environment, Gate, PolicyPrincipal, RulePath, attributes::substitute, config, gate,
-};
+mod applies;
+
+use super::{Environment, PolicyPrincipal, RulePath, attributes::substitute, config};
 use crate::request_reflection::RequestReflection;
+use applies::{Applies, AppliesTo, Requests};
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_model::{
@@ -234,11 +235,9 @@ async fn constrained(
     grants: bool,
 ) -> Found {
     let rules = policy.rule.as_deref().unwrap_or_default();
+    let type_name = resource_type.as_ref();
     // Most policies have no constraint on the type: nothing is evaluated for them.
-    if !rules
-        .iter()
-        .any(|rule| mentions(rule, resource_type.as_ref()))
-    {
+    if !rules.iter().any(|rule| mentions(rule, type_name)) {
         return Found {
             permit: None,
             deny: Vec::new(),
@@ -247,28 +246,15 @@ async fn constrained(
 
     let principal = PolicyPrincipal::of(environment.principal, policy);
     let walk = Walk {
-        environment: *environment,
-        policy,
+        requests: Requests::new(environment, search, policy, &principal, resource_type),
         principal: &principal,
         substitution: config(None, &principal),
-        resource_type,
+        resource_type: type_name,
         grants,
-        search,
-        as_request: OnceLock::new(),
-        as_search: OnceLock::new(),
-    };
-    // A request for the type stands for no other.
-    let for_the_type = environment.request.resource_type() == Some(resource_type);
-    let applies = AppliesTo {
-        request: Applies::Yes,
-        search: if for_the_type {
-            Applies::No
-        } else {
-            Applies::Yes
-        },
     };
     let mut reached = Reached::default();
-    walk.rules(rules, None, applies, &mut reached).await;
+    walk.rules(rules, None, walk.requests.at_the_top(), &mut reached)
+        .await;
     Found {
         permit: reached.narrows.then_some(reached.permit),
         deny: reached.deny,
@@ -290,61 +276,16 @@ fn mentions(rule: &AccessPolicyV3Rule, resource_type: &str) -> bool {
             .any(|nested| mentions(nested, resource_type))
 }
 
-/// Whether a rule applies to a request: its target and condition hold, and those of
-/// every rule it is nested in.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Applies {
-    Yes,
-    No,
-    /// One of them failed.
-    Unknown,
-}
-
-impl Applies {
-    /// Whether a rule applies whose own target and condition say `gate`, this being
-    /// whether the rule it is nested in does.
-    fn and(self, gate: &Gate) -> Self {
-        match (self, gate) {
-            (Applies::No, _) | (_, Gate::Closed(_)) => Applies::No,
-            (Applies::Yes, Gate::Open) => Applies::Yes,
-            (Applies::Unknown, Gate::Open) | (_, Gate::Unknown(_)) => Applies::Unknown,
-        }
-    }
-
-    /// Whether a rule applies to one of two requests, given whether it does to each.
-    fn or(self, other: Self) -> Self {
-        match (self, other) {
-            (Applies::Yes, _) | (_, Applies::Yes) => Applies::Yes,
-            (Applies::No, Applies::No) => Applies::No,
-            _ => Applies::Unknown,
-        }
-    }
-}
-
-/// Whether a rule applies to the request, and to the search of the type the request
-/// stands for: `No` for a request that is one for the type.
-#[derive(Clone, Copy)]
-struct AppliesTo {
-    request: Applies,
-    search: Applies,
-}
-
 /// One policy's walk over its rules, for the rows of one type.
 struct Walk<'e> {
-    environment: Environment<'e>,
-    policy: &'e AccessPolicyV3,
+    /// The request and the search of the type it stands for: what a rule applies to.
+    requests: Requests<'e>,
     principal: &'e PolicyPrincipal,
     /// `%principal` and its attributes, without `%request`: what a constraint's search
     /// reads.
     substitution: Arc<Config<'e>>,
-    resource_type: AnyResourceType,
+    resource_type: &'e str,
     grants: bool,
-    /// The search of the type the request stands for, kept for every policy.
-    search: &'e OnceLock<RequestReflection>,
-    /// What the rules see of the request, and of that search: each made when a target
-    /// or a condition is first read for it, which constraints mostly have none of.
-    as_request: OnceLock<Cx<'e>>,
-    as_search: OnceLock<Cx<'e>>,
 }
 
 /// What a walk has found so far.
@@ -356,25 +297,7 @@ struct Reached {
     deny: Vec<Branch>,
 }
 
-impl<'e> Walk<'e> {
-    fn as_request(&self) -> &Cx<'e> {
-        self.as_request
-            .get_or_init(|| Cx::new(self.environment, self.policy, self.principal))
-    }
-
-    fn as_search(&self) -> &Cx<'e> {
-        self.as_search.get_or_init(|| {
-            let request = self
-                .search
-                .get_or_init(|| self.environment.request.search_of(self.resource_type));
-            let environment = Environment {
-                request,
-                ..self.environment
-            };
-            Cx::new(environment, self.policy, self.principal)
-        })
-    }
-
+impl Walk<'_> {
     /// Gathers the constraints for the type among `rules`, those that apply; `nested_in`
     /// is whether the rule they are nested in does.
     fn rules<'a>(
@@ -386,12 +309,12 @@ impl<'e> Walk<'e> {
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
             for (index, rule) in rules.iter().enumerate() {
-                if !mentions(rule, self.resource_type.as_ref()) {
+                if !mentions(rule, self.resource_type) {
                     continue;
                 }
                 let path = RulePath { parent, index };
-                let applies = self.applies(rule, &path, nested_in).await;
-                let uncertain = match applies.request.or(applies.search) {
+                let applies = self.requests.applies(rule, &path, nested_in).await;
+                let uncertain = match applies.either() {
                     Applies::No => continue,
                     Applies::Yes => false,
                     Applies::Unknown => true,
@@ -410,68 +333,6 @@ impl<'e> Walk<'e> {
         })
     }
 
-    /// Whether `rule` applies, `nested_in` being whether the rule it is nested in does.
-    /// Its target and condition are read for the request and for the search each only
-    /// where the two can differ and both are needed.
-    async fn applies(
-        &self,
-        rule: &AccessPolicyV3Rule,
-        path: &RulePath<'_>,
-        nested_in: AppliesTo,
-    ) -> AppliesTo {
-        if rule.target.is_none() && rule.condition.is_none() {
-            return nested_in;
-        }
-        match nested_in {
-            AppliesTo {
-                search: Applies::No,
-                request,
-            } => AppliesTo {
-                request: request.and(&gate(self.as_request(), rule, path).await),
-                search: Applies::No,
-            },
-            AppliesTo {
-                request: Applies::No,
-                search,
-            } => AppliesTo {
-                request: Applies::No,
-                search: search.and(&gate(self.as_search(), rule, path).await),
-            },
-            // What does not read the request says the same of both.
-            AppliesTo { request, search } if !may_read_request(rule) => {
-                let gate = gate(self.as_request(), rule, path).await;
-                AppliesTo {
-                    request: request.and(&gate),
-                    search: search.and(&gate),
-                }
-            }
-            // It is read first for the one it is likelier written for: a rule that names
-            // a type, for requests on that type. Where it applies to that one and nothing
-            // nested in it reads the request, the other can add nothing and is not read.
-            AppliesTo { request, search } => {
-                let nested = rule.rule.as_deref().unwrap_or_default();
-                let alike_below = || !any_may_read_request(nested, self.resource_type.as_ref());
-                if names_a_type(rule) {
-                    let search = search.and(&gate(self.as_search(), rule, path).await);
-                    let request = if search == Applies::Yes && alike_below() {
-                        Applies::No
-                    } else {
-                        request.and(&gate(self.as_request(), rule, path).await)
-                    };
-                    AppliesTo { request, search }
-                } else {
-                    let request = request.and(&gate(self.as_request(), rule, path).await);
-                    let search = if request == Applies::Yes && alike_below() {
-                        Applies::No
-                    } else {
-                        search.and(&gate(self.as_search(), rule, path).await)
-                    };
-                    AppliesTo { request, search }
-                }
-            }
-        }
-    }
-
     /// The branches of `rule`, a constraint that applies, for the type.
     async fn constraint(
         &self,
@@ -484,12 +345,11 @@ impl<'e> Walk<'e> {
         if permit && !self.grants {
             return;
         }
-        let resource_type = self.resource_type.as_ref();
         let searches = rule
             .data
             .iter()
             .flatten()
-            .filter(|data| data.resourceType.value.as_deref() == Some(resource_type))
+            .filter(|data| data.resourceType.value.as_deref() == Some(self.resource_type))
             .map(|data| data.search.value.as_deref().unwrap_or_default());
         for search in searches {
             if permit {
@@ -506,7 +366,7 @@ impl<'e> Walk<'e> {
                 Ok(None) => {}
                 Err(error) => {
                     tracing::warn!(
-                        policy = self.policy.id.as_deref().unwrap_or_default(),
+                        policy = self.requests.policy.id.as_deref().unwrap_or_default(),
                         rule = %path,
                         search,
                         %error,
@@ -526,41 +386,6 @@ impl<'e> Walk<'e> {
         let parameters = substitute(search, self.principal, &self.substitution).await?;
         parameters.map(resource_parameters).transpose()
     }
-}
-
-/// Whether a rule among `rules`, or nested in one, that constrains `resource_type` or
-/// holds a rule that does may read `%request` ([`may_read_request`]).
-fn any_may_read_request(rules: &[AccessPolicyV3Rule], resource_type: &str) -> bool {
-    rules.iter().any(|rule| {
-        mentions(rule, resource_type)
-            && (may_read_request(rule)
-                || any_may_read_request(rule.rule.as_deref().unwrap_or_default(), resource_type))
-    })
-}
-
-/// Whether `rule`'s target or condition may read `%request`: it names it, or holds an
-/// escape, which can spell a name. One that does not says the same of every request.
-fn may_read_request(rule: &AccessPolicyV3Rule) -> bool {
-    expressions(rule).any(|expression| expression.contains("request") || expression.contains('\\'))
-}
-
-/// Whether `rule`'s target or condition names the request's resource type. Only which
-/// of the two it is read for first follows from this.
-fn names_a_type(rule: &AccessPolicyV3Rule) -> bool {
-    expressions(rule).any(|expression| expression.contains("resource_type"))
-}
-
-/// `rule`'s target and condition, as written.
-fn expressions(rule: &AccessPolicyV3Rule) -> impl Iterator<Item = &str> {
-    let target = rule.target.as_ref().map(|target| &target.expression);
-    let condition = rule
-        .condition
-        .as_ref()
-        .map(|condition| &condition.expression);
-    target
-        .into_iter()
-        .chain(condition)
-        .filter_map(|expression| expression.value.as_deref())
 }
 
 /// `parameters`, each a resource parameter; a stored policy's constraints are checked to

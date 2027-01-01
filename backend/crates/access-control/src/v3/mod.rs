@@ -180,7 +180,6 @@ impl MetaValue for PolicyPrincipal {
 
 /// What a policy's expressions can see: `%request`, `%principal` and the request-scope
 /// attributes.
-#[derive(Clone, Copy)]
 pub struct Environment<'a> {
     pub request: &'a RequestReflection,
     pub principal: &'a Principal,
@@ -228,7 +227,7 @@ pub async fn evaluate_explained<'p>(
     policy: &'p AccessPolicyV3,
 ) -> (Evaluation<'p>, Explanation) {
     let principal = PolicyPrincipal::of(environment.principal, policy);
-    let mut cx = Cx::new(*environment, policy, &principal);
+    let mut cx = Cx::new(environment, policy, &principal);
     cx.steps = Some(Mutex::new(Vec::new()));
 
     let mut obligations = Vec::new();
@@ -380,7 +379,7 @@ async fn evaluate_with<'p>(
     policy: &'p AccessPolicyV3,
 ) -> Evaluation<'p> {
     let principal = PolicyPrincipal::of(environment.principal, policy);
-    let cx = Cx::new(*environment, policy, &principal);
+    let cx = Cx::new(environment, policy, &principal);
 
     let mut obligations = Vec::new();
     let decision = combine(
@@ -410,7 +409,7 @@ struct Cx<'e> {
 impl<'e> Cx<'e> {
     /// What `policy`'s rules see of `environment`, `principal` being its `%principal`.
     fn new(
-        environment: Environment<'e>,
+        environment: &Environment<'e>,
         policy: &'e AccessPolicyV3,
         principal: &'e PolicyPrincipal,
     ) -> Self {

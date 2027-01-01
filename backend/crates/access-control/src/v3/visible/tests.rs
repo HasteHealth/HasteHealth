@@ -8,6 +8,7 @@ use crate::{
 };
 use haste_fhir_client::{
     request::{
+        DeleteRequest, FHIRDeleteInstanceRequest, FHIRDeleteSystemRequest,
         FHIRHistorySystemRequest, FHIRHistoryTypeRequest, FHIRInvokeInstanceRequest, FHIRRequest,
         FHIRSearchSystemRequest, FHIRSearchTypeRequest, HistoryRequest, InvocationRequest,
         Operation, SearchRequest,
@@ -383,10 +384,7 @@ fn the_predicate_is_normalized() {
 
 /// The Observations user-1's `request` may return, under the policy alone and granted
 /// by it.
-async fn observations_brought_along(
-    policy: &AccessPolicyV3,
-    request: &RequestReflection,
-) -> Visible {
+async fn observations_returned(policy: &AccessPolicyV3, request: &RequestReflection) -> Visible {
     let principal = Principal {
         user: "user-1".to_string(),
         ..Default::default()
@@ -406,17 +404,35 @@ async fn observations_brought_along(
     .await
 }
 
+/// `$everything` of a Patient: an operation, which names no type and returns rows of
+/// many.
+fn everything() -> RequestReflection {
+    RequestReflection::from(FHIRRequest::Invocation(InvocationRequest::Instance(
+        FHIRInvokeInstanceRequest {
+            operation: Operation::new("everything"),
+            resource_type: AnyResourceType::Patient,
+            id: "A".to_string(),
+            parameters: Parameters::default(),
+        },
+    )))
+}
+
+const FOR_OPERATIONS: &str = "%request.type = 'invoke'";
+const FOR_OBSERVATIONS: &str = "%request.resource_type = 'Observation'";
+const ARRIVED_BY_REST: &str = "%request.channel = 'rest'";
+
 /// A constraint under a rule for requests on its own type holds that type's rows for a
-/// search of the type and for a search of another type that includes them.
+/// search of the type, and for a request that is not one for the type: an operation,
+/// or a write of another type.
 #[tokio::test]
-async fn a_constraint_under_a_rule_for_its_type_holds_what_another_search_includes() {
+async fn a_constraint_under_a_rule_for_its_type_holds_what_another_request_returns() {
     let nested = policy(
         "nested",
         vec![
-            decision("permit", "%request.resource_type = 'Patient'", vec![]),
+            decision("permit", FOR_OPERATIONS, vec![]),
             decision(
                 "permit",
-                "%request.resource_type = 'Observation'",
+                FOR_OBSERVATIONS,
                 vec![
                     decision("permit", "true", vec![]),
                     constraint("permit", "Observation", "patient=Patient/A"),
@@ -429,65 +445,70 @@ async fn a_constraint_under_a_rule_for_its_type_holds_what_another_search_includ
         Some(strings(&[&["patient=Patient/A"]])),
         strings(&[&["_tag=hidden"]]),
     );
+    let delete_a_patient = RequestReflection::from(FHIRRequest::Delete(DeleteRequest::Instance(
+        FHIRDeleteInstanceRequest {
+            resource_type: AnyResourceType::Patient,
+            id: "A".to_string(),
+        },
+    )));
 
-    // A search of Observations, and a search of Patients that includes them.
-    for searched in [AnyResourceType::Observation, AnyResourceType::Patient] {
-        let rows = observations_brought_along(&nested, &search(searched)).await;
-        assert_eq!(read(&rows), narrowed, "{}", searched.as_ref());
+    for request in [
+        search(AnyResourceType::Observation),
+        everything(),
+        delete_a_patient,
+    ] {
+        let rows = observations_returned(&nested, &request).await;
+        assert_eq!(read(&rows), narrowed, "{request:?}");
     }
 }
 
 #[tokio::test]
-async fn a_constraint_for_the_request_itself_still_holds_what_it_includes() {
-    // Written for searches of Patients: it holds the Observations they include, and
-    // says nothing of a search of Observations.
-    let for_patients = policy(
-        "for-patients",
+async fn a_constraint_for_the_request_itself_still_holds_what_it_returns() {
+    // Written for operations: it holds the Observations they return, and says nothing
+    // of a search of Observations.
+    let for_operations = policy(
+        "for-operations",
         vec![
             decision("permit", "true", vec![]),
             targeted(
                 constraint("permit", "Observation", "patient=Patient/A"),
-                "%request.resource_type = 'Patient'",
+                FOR_OPERATIONS,
             ),
         ],
     );
-    let included =
-        observations_brought_along(&for_patients, &search(AnyResourceType::Patient)).await;
+    let returned = observations_returned(&for_operations, &everything()).await;
     assert_eq!(
-        read(&included),
+        read(&returned),
         (Some(strings(&[&["patient=Patient/A"]])), vec![])
     );
     let searched =
-        observations_brought_along(&for_patients, &search(AnyResourceType::Observation)).await;
+        observations_returned(&for_operations, &search(AnyResourceType::Observation)).await;
     assert!(searched.is_everything());
 
-    // With one written for each, an include gets the rows of both.
+    // With one written for each, an operation gets the rows of both.
     let both = policy(
         "both",
         vec![
             decision("permit", "true", vec![]),
             targeted(
                 constraint("permit", "Observation", "patient=Patient/A"),
-                "%request.resource_type = 'Patient'",
+                FOR_OPERATIONS,
             ),
             targeted(
                 constraint("permit", "Observation", "patient=Patient/B"),
-                "%request.resource_type = 'Observation'",
+                FOR_OBSERVATIONS,
             ),
         ],
     );
-    let included = observations_brought_along(&both, &search(AnyResourceType::Patient)).await;
+    let returned = observations_returned(&both, &everything()).await;
     assert_eq!(
-        read(&included),
+        read(&returned),
         (
             Some(strings(&[&["patient=Patient/A"], &["patient=Patient/B"]])),
             vec![]
         )
     );
 }
-
-const FOR_PATIENTS: &str = "%request.resource_type = 'Patient'";
-const FOR_OBSERVATIONS: &str = "%request.resource_type = 'Observation'";
 
 /// A request that names no type returns rows of many: it is held to the rules for each.
 #[tokio::test]
@@ -510,17 +531,13 @@ async fn a_request_of_no_type_is_held_to_the_rules_for_each_type_it_returns() {
     let every_history = FHIRRequest::History(HistoryRequest::System(FHIRHistorySystemRequest {
         parameters: no_parameters(),
     }));
-    let everything =
-        FHIRRequest::Invocation(InvocationRequest::Instance(FHIRInvokeInstanceRequest {
-            operation: Operation::new("everything"),
-            resource_type: AnyResourceType::Patient,
-            id: "A".to_string(),
-            parameters: Parameters::default(),
-        }));
+    let delete_across_types = FHIRRequest::Delete(DeleteRequest::System(FHIRDeleteSystemRequest {
+        parameters: no_parameters(),
+    }));
 
-    for request in [across_types, every_history, everything] {
+    for request in [across_types, every_history, delete_across_types] {
         let request = RequestReflection::from(request);
-        let rows = observations_brought_along(&nested, &request).await;
+        let rows = observations_returned(&nested, &request).await;
         assert_eq!(
             read(&rows),
             (Some(strings(&[&["patient=Patient/A"]])), vec![]),
@@ -550,7 +567,7 @@ async fn a_request_for_the_type_stands_for_no_search_of_it() {
         },
     )));
     assert!(
-        observations_brought_along(&for_searches, &history)
+        observations_returned(&for_searches, &history)
             .await
             .is_everything()
     );
@@ -565,26 +582,28 @@ async fn a_rule_applies_to_the_request_or_to_the_search_and_not_to_a_mix_of_them
         "mixed",
         vec![
             decision("permit", "true", vec![]),
-            // No request is for both types, whichever is asked first.
+            // No request is an operation and one for Observations, whichever is asked
+            // first.
             decision(
                 "permit",
-                FOR_PATIENTS,
+                FOR_OPERATIONS,
                 vec![decision("permit", FOR_OBSERVATIONS, vec![never()])],
             ),
             decision(
                 "permit",
                 FOR_OBSERVATIONS,
-                vec![decision("permit", FOR_PATIENTS, vec![never()])],
+                vec![decision("permit", FOR_OPERATIONS, vec![never()])],
             ),
-            // Both are searches: each rule under this one is reached by one of them.
+            // Both arrived the same way: each rule under this one is reached by one of
+            // them.
             decision(
                 "permit",
-                "%request.type = 'search'",
+                ARRIVED_BY_REST,
                 vec![
                     decision(
                         "permit",
-                        FOR_PATIENTS,
-                        vec![constraint("deny", "Observation", "_tag=for-patients")],
+                        FOR_OPERATIONS,
+                        vec![constraint("deny", "Observation", "_tag=for-operations")],
                     ),
                     decision(
                         "permit",
@@ -595,26 +614,26 @@ async fn a_rule_applies_to_the_request_or_to_the_search_and_not_to_a_mix_of_them
             ),
             // Holds for both, and is taken once.
             targeted(
-                constraint("deny", "Observation", "_tag=for-searches"),
-                "%request.type = 'search'",
+                constraint("deny", "Observation", "_tag=arrived-by-rest"),
+                ARRIVED_BY_REST,
             ),
         ],
     );
-    let included = observations_brought_along(&mixed, &search(AnyResourceType::Patient)).await;
+    let returned = observations_returned(&mixed, &everything()).await;
     assert_eq!(
-        read(&included),
+        read(&returned),
         (
             None,
             strings(&[
-                &["_tag=for-patients"],
+                &["_tag=for-operations"],
                 &["_tag=for-observations"],
-                &["_tag=for-searches"]
+                &["_tag=arrived-by-rest"]
             ])
         )
     );
 }
 
-/// A target, and whether it holds for user-1's search of Patients and for the search of
+/// A target, and whether it holds for user-1's `$everything` and for the search of
 /// Observations that request stands for: `None` where it fails.
 type Target = (Option<&'static str>, Option<bool>, Option<bool>);
 
@@ -624,15 +643,15 @@ const TARGETS: [Target; 14] = [
     (Some("%principal.user = 'user-1'"), Some(true), Some(true)),
     (Some("%principal.user = 'user-2'"), Some(false), Some(false)),
     (Some("(1 | 2).single() = 1"), None, None),
-    (Some("%request.type = 'search'"), Some(true), Some(true)),
-    (Some("%request.type = 'read'"), Some(false), Some(false)),
+    (Some(ARRIVED_BY_REST), Some(true), Some(true)),
+    (Some("%request.channel = 'mcp'"), Some(false), Some(false)),
     (
-        Some("(%request.type | 'read').single() = 'read'"),
+        Some("(%request.channel | 'mcp').single() = 'mcp'"),
         None,
         None,
     ),
     // For one of the two.
-    (Some(FOR_PATIENTS), Some(true), Some(false)),
+    (Some(FOR_OPERATIONS), Some(true), Some(false)),
     (Some(FOR_OBSERVATIONS), Some(false), Some(true)),
     // The request's name spelled with an escape.
     (
@@ -640,24 +659,24 @@ const TARGETS: [Target; 14] = [
         Some(false),
         Some(true),
     ),
-    // Two types in hand, so `single()` fails, for one of the two.
+    // Two request types in hand, so `single()` fails, for one of the two.
     (
-        Some("(%request.resource_type | 'Observation').single() = 'Observation'"),
+        Some("(%request.type | 'search').single() = 'search'"),
         None,
         Some(true),
     ),
     (
-        Some("(%request.resource_type | 'Observation').single() = 'Patient'"),
+        Some("(%request.type | 'search').single() = 'invoke'"),
         None,
         Some(false),
     ),
     (
-        Some("(%request.resource_type | 'Patient').single() = 'Patient'"),
+        Some("(%request.type | 'invoke').single() = 'invoke'"),
         Some(true),
         None,
     ),
     (
-        Some("(%request.resource_type | 'Patient').single() = 'Observation'"),
+        Some("(%request.type | 'invoke').single() = 'search'"),
         Some(false),
         None,
     ),
@@ -695,7 +714,7 @@ fn nested_behind(type_: &str, targets: &[Target]) -> Vec<AccessPolicyV3Rule> {
 /// Where that is unknown a deny applies and a permit narrows and reaches nothing.
 #[tokio::test]
 async fn a_constraint_applies_when_its_targets_hold_for_the_request_or_for_the_search() {
-    let patients = search(AnyResourceType::Patient);
+    let operation = everything();
     let nestings = TARGETS.iter().flat_map(|first| {
         TARGETS
             .iter()
@@ -726,7 +745,7 @@ async fn a_constraint_applies_when_its_targets_hold_for_the_request_or_for_the_s
 
         let denying = policy("denying", nested_behind("deny", &targets));
         assert_eq!(
-            read(&observations_brought_along(&denying, &patients).await),
+            read(&observations_returned(&denying, &operation).await),
             (None, tagged(|known| known != Some(false))),
             "deny constraints behind {written:?}"
         );
@@ -734,7 +753,7 @@ async fn a_constraint_applies_when_its_targets_hold_for_the_request_or_for_the_s
         let permitting = policy("permitting", nested_behind("permit", &targets));
         let narrows = applying.contains(&Some(true)) || applying.contains(&None);
         assert_eq!(
-            read(&observations_brought_along(&permitting, &patients).await),
+            read(&observations_returned(&permitting, &operation).await),
             (narrows.then(|| tagged(|known| known == Some(true))), vec![]),
             "permit constraints behind {written:?}"
         );

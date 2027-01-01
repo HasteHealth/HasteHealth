@@ -11,12 +11,12 @@ use crate::fhir_client::{
 use haste_access_control::{
     AssignedPolicies,
     context::{PolicyContext, PolicyEnvironment},
-    request_reflection::Channel,
+    request_reflection::{Channel, search_of},
     v3::{self, Decision},
 };
 use haste_fhir_client::{
     FHIRClient,
-    request::{FHIRReadRequest, FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
+    request::{FHIRReadRequest, FHIRRequest, FHIRResponse, SearchRequest},
     url::{ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::{AnyResourceType, Resource};
@@ -374,11 +374,8 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
         &self,
         resource_type: AnyResourceType,
     ) -> Result<Option<AccessFilter>, OperationOutcomeError> {
-        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type,
-            parameters: ParsedParameters::new(Vec::new()),
-        }));
-        self.check_filtered_of(&search, resource_type).await
+        self.check_filtered_of(&search_of(resource_type), resource_type)
+            .await
     }
 
     /// `Err` (forbidden) unless the caller's policies permit `request`.
