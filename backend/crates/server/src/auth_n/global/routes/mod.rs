@@ -30,7 +30,6 @@ pub fn create_router<
         .typed_get(verify::verify_get)
         .typed_post(verify::verify_post)
         .typed_post(verify::resend_post)
-        .typed_get(verify::tenant_get)
         .typed_post(verify::decide_post)
         .typed_get(verify::create_get)
         .typed_post(verify::create_post)

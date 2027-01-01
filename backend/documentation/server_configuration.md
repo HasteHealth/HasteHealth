@@ -228,9 +228,9 @@ document-storage sweep` does the same on demand, for documents older than
 
 #### `[signup]`
 
-Self-service sign-up and login at `/auth/signup` and `/auth/login`. Optional: a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check on the form, enabled by setting both keys. The Content-Security-Policy opens to `challenges.cloudflare.com` only when it is configured.
+Self-service sign-up and login at `/auth/signup` and `/auth/login`. Sign-up verifies an address with an emailed code before it creates a tenant. Login sends no code: it emails an address the login page of each of its tenants, where the password is asked for, and answers the same whether or not the address has an account. Optional: a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check on the form, enabled by setting both keys. The Content-Security-Policy opens to `challenges.cloudflare.com` only when it is configured.
 
-Set `signup.enabled = false` on a deployment where visitors must not create tenants (workspaces) for themselves. `/auth/signup` then answers `403` with a "sign-up is not available" page, the links to it are hidden, and an address with no account that logs in at `/auth/login` is told there is no account instead of being offered a new tenant. Login for existing users is unaffected, and tenants are created with `admin tenant create` (see `cli_commands.md`).
+Set `signup.enabled = false` on a deployment where visitors must not create tenants (workspaces) for themselves. `/auth/signup` then answers `403` with a "sign-up is not available" page, and the links to it are hidden. Login for existing users is unaffected, and tenants are created with `admin tenant create` (see `cli_commands.md`).
 
 | Key                           | Env var                             | Default |
 | ----------------------------- | ----------------------------------- | ------- |

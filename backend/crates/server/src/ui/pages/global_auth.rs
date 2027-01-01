@@ -22,14 +22,13 @@ pub const SIGNUP_ROUTE: &str = "/auth/signup";
 pub const LOGIN_ROUTE: &str = "/auth/login";
 pub const VERIFY_ROUTE: &str = "/auth/verify";
 pub const RESEND_ROUTE: &str = "/auth/verify/resend";
-pub const TENANT_ROUTE: &str = "/auth/verify/tenant";
 pub const DECIDE_ROUTE: &str = "/auth/verify/decide";
 pub const CREATE_ROUTE: &str = "/auth/verify/create";
 pub const INVITATION_ROUTE: &str = "/auth/invitation";
 
-/// The one-field form that starts either flow. `turnstile_site_key` adds the
-/// Cloudflare widget. Without `signup_enabled` the login form does not point
-/// to sign-up.
+/// The one-field form that starts either flow: sign-up's asks for a code,
+/// login's for the login links. `turnstile_site_key` adds the Cloudflare
+/// widget. Without `signup_enabled` the login form does not point to sign-up.
 pub fn email_form_html(
     purpose: Purpose,
     csrf_token: &str,
@@ -37,11 +36,13 @@ pub fn email_form_html(
     signup_enabled: bool,
     error: Option<&str>,
 ) -> Markup {
-    let (title, heading, action, switch) = match purpose {
+    let (title, heading, action, text, button, switch) = match purpose {
         Purpose::Signup => (
             "Start for free",
             "Create your workspace",
             SIGNUP_ROUTE,
+            html! { "Enter your email and we'll send you a " (CODE_DIGITS) "-digit code." },
+            "Send me a code",
             Some(
                 html! { "Already have a workspace? " a href=(LOGIN_ROUTE) class=(LINK) { "Log in" } },
             ),
@@ -50,6 +51,8 @@ pub fn email_form_html(
             "Log in",
             "Welcome back",
             LOGIN_ROUTE,
+            html! { "Enter your email and we'll send you the link to log in to each of your workspaces." },
+            "Email me my login links",
             signup_enabled.then(|| {
                 html! { "New to Haste Health? " a href=(SIGNUP_ROUTE) class=(LINK) { "Start for free" } }
             }),
@@ -62,9 +65,7 @@ pub fn email_form_html(
             form class=(CARD_BODY) action=(action) method="POST" {
                 input type="hidden" name="csrf_token" value=(csrf_token) {}
                 h1 class=(HEADING) { (heading) }
-                p class=(TEXT) {
-                    "Enter your email and we'll send you a " (CODE_DIGITS) "-digit code."
-                }
+                p class=(TEXT) { (text) }
                 div {
                     label for="email" class=(LABEL) { "Email address" }
                     input type="email" id="email" name="email" class=(INPUT) placeholder="name@company.com" required autocomplete="email" autofocus {}
@@ -80,9 +81,34 @@ pub fn email_form_html(
                     script src=(format!("{TURNSTILE_ORIGIN}/turnstile/v0/api.js")) async defer {}
                 }
                 (form_errors(error.as_slice()))
-                button type="submit" class=(BUTTON) { "Send me a code" }
+                button type="submit" class=(BUTTON) { (button) }
                 @if let Some(switch) = switch {
                     p class=(TEXT) { (switch) }
+                }
+            }
+        }
+    })
+}
+
+/// What the login form answers, whatever the address: it says nothing of
+/// whether the address has a workspace.
+pub fn login_links_sent_html(email: &str, signup_enabled: bool) -> Markup {
+    page_html(&html! {
+        (banner("Check your email", None))
+        div class=(CARD) {
+            div class=(CARD_BODY) {
+                h1 class=(HEADING) { "Check your email" }
+                p class=(TEXT) {
+                    "If " span class=(EMPHASIS) { (email) } " has a workspace, an email is on its way with the link to log in to each one."
+                }
+                p class=(TEXT) {
+                    "Each workspace asks for your password. If you have not set one, choose \"Forgot password?\" on its login page."
+                }
+                div class="flex items-center justify-between text-sm" {
+                    a href=(LOGIN_ROUTE) class=(LINK) { "Use a different email" }
+                    @if signup_enabled {
+                        a href=(SIGNUP_ROUTE) class=(LINK) { "Start for free" }
+                    }
                 }
             }
         }
@@ -181,19 +207,19 @@ fn tenant_label(tenant: &TenantChoice) -> Markup {
     }
 }
 
-/// For a verified address with several tenants or any invitations: open a
+/// For a verified address with tenants or invitations: where to log in to a
 /// tenant, accept or decline an invitation, or create a tenant if it has none.
 pub fn tenant_chooser_html(csrf_token: &str, email: &str, tenants: &[TenantChoice]) -> Markup {
     let (invited, accepted): (Vec<_>, Vec<_>) = tenants.iter().partition(|tenant| tenant.invited);
 
     page_html(&html! {
-        (banner("Choose a workspace", None))
+        (banner("Your workspaces", None))
         div class=(CARD) {
             div class=(CARD_BODY) {
                 @if !accepted.is_empty() {
                     div class="space-y-3" {
                         p class=(TEXT) {
-                            "Pick the workspace to open as " span class=(EMPHASIS) { (email) } "."
+                            span class=(EMPHASIS) { (email) } " already has a workspace. Pick the one to log in to: it asks for your password."
                         }
                         @for tenant in &accepted {
                             a href=(tenant.href) class=(CHOICE) {
@@ -356,7 +382,7 @@ pub fn create_workspace_html(
                     label for="password" class=(LABEL) { "Password" }
                     input type="password" id="password" name="password" class=(INPUT) placeholder="••••••••" required autocomplete="new-password" {}
                     p class="mt-1 text-xs text-ink-subtle" {
-                        "For signing in at your workspace's login page. You can also log in with an emailed code."
+                        "You will be asked for it each time you log in."
                     }
                 }
                 (form_errors(error.as_slice()))

@@ -14,7 +14,7 @@ use crate::{
 };
 use axum::{
     Form,
-    extract::{Query, State},
+    extract::State,
     response::{IntoResponse, Redirect, Response},
 };
 use axum_client_ip::ClientIp;
@@ -138,41 +138,6 @@ pub async fn resend_post<
 }
 
 #[derive(TypedPath, Deserialize)]
-#[typed_path("/verify/tenant")]
-pub struct VerifyTenant;
-
-#[derive(Deserialize)]
-pub struct TenantQuery {
-    pub tenant: String,
-}
-
-/// A link on the tenant chooser.
-pub async fn tenant_get<
-    Repo: Repository + Send + Sync + 'static,
-    Search: SearchEngine + Send + Sync + 'static,
-    Terminology: FHIRTerminology + Send + Sync + 'static,
->(
-    _: VerifyTenant,
-    Query(query): Query<TenantQuery>,
-    CSRFToken(csrf_token): CSRFToken,
-    State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
-    Cached(session): Cached<Session>,
-) -> Result<Response, OperationOutcomeError> {
-    let Some(verified) = email_code::verified(&session).await? else {
-        return Ok(Redirect::to(LOGIN_ROUTE).into_response());
-    };
-
-    flow::choose_tenant(
-        state.as_ref(),
-        &session,
-        &csrf_token,
-        verified,
-        &TenantId::new(query.tenant)?,
-    )
-    .await
-}
-
-#[derive(TypedPath, Deserialize)]
 #[typed_path("/verify/decide")]
 pub struct VerifyDecide;
 
@@ -203,7 +168,9 @@ pub async fn decide_post<
     let tenant = TenantId::new(form.tenant)?;
 
     match form.decision {
-        Decision::Accept => flow::accept_tenant(state.as_ref(), &session, verified, &tenant).await,
+        Decision::Accept => {
+            flow::accept_tenant(state.as_ref(), &session, &csrf_token, verified, &tenant).await
+        }
         Decision::Decline => {
             flow::decline_tenant(state.as_ref(), &session, &csrf_token, verified, &tenant).await
         }

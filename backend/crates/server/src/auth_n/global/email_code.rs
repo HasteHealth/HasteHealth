@@ -1,4 +1,4 @@
-//! One-time email codes for sign-up and login, kept in the visitor's session.
+//! One-time email codes for sign-up, kept in the visitor's session.
 //! Nothing touches the tenant or user tables until the address is verified,
 //! and a code only works in the browser that asked for it.
 
@@ -14,9 +14,9 @@ use std::{
 };
 use tower_sessions::Session;
 
-/// A code signs its address in by itself, and an address is sent a few codes
-/// an hour with [`MAX_ATTEMPTS`] guesses each: at eight digits a day of
-/// nothing but guessing is right once in 170,000.
+/// A code verifies an address for sign-up and signs no one in. An address is
+/// sent a few codes an hour with [`MAX_ATTEMPTS`] guesses each: at eight
+/// digits a day of nothing but guessing is right once in 170,000.
 pub const CODE_DIGITS: usize = 8;
 pub const CODE_VALID_FOR: Duration = Duration::from_secs(10 * 60);
 pub const MAX_ATTEMPTS: u8 = 5;
@@ -30,7 +30,8 @@ const VERIFIED_VALID_FOR: Duration = Duration::from_secs(10 * 60);
 const PENDING_KEY: &str = "email_code_pending";
 const VERIFIED_KEY: &str = "email_code_verified";
 
-/// Which form asked for the code.
+/// Which email form was used. Only sign-up's asks for a code: `Login` is
+/// read from a session that was sent one before login stopped sending them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Purpose {
     Signup,
