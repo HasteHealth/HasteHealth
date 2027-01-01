@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798763856894,
+  "lastUpdate": 1798777780913,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -7170,6 +7170,36 @@ window.BENCHMARK_DATA = {
             "value": 59.7,
             "unit": "%",
             "extra": "55825 of 93556 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6216e448dd41dc9660c086950e7987570793d6d5",
+          "message": "Alter login flow on root and increase digits (#1858)",
+          "timestamp": "2026-12-31T22:12:26-06:00",
+          "tree_id": "155cd20f397b153c0f52a7ebb5d5d0d5c4950ee8",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6216e448dd41dc9660c086950e7987570793d6d5"
+        },
+        "date": 1798777778952,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.6,
+            "unit": "%",
+            "extra": "55867 of 93667 lines"
           }
         ]
       }
