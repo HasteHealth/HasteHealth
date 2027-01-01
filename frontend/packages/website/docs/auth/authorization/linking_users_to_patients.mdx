@@ -1,0 +1,193 @@
+---
+title: Linking a User to a Patient
+description: How to tie a Haste Health login to the Patient, Practitioner, RelatedPerson or Person it belongs to with Membership.link, and what the link changes in tokens, SMART scopes and access policies.
+sidebar_position: 2.5
+tags:
+  - authorization
+  - smart-on-fhir
+---
+
+# Linking a User to a Patient
+
+A `User` is a login: an email address or an identity provider account, and a tenant role. It holds nothing clinical. Which `Patient` a user is in a project is stated by the user's `Membership` in that project, in `Membership.link`.
+
+```mermaid
+flowchart LR
+    M[Membership] -->|user| U[User]
+    M -->|link| P[Patient]
+```
+
+```json
+{
+  "resourceType": "Membership",
+  "user": { "reference": "User/kyjfry5bzzb76ciu090y8kv9zw" },
+  "link": { "reference": "Patient/4w528i5jtrelzy-k-2vjn6fg43" }
+}
+```
+
+The link is on the `Membership` and not on the `User` because a user belongs to the whole tenant, while a `Patient` belongs to one project. The same person can be a different `Patient` in each project they are a member of.
+
+`link` can reference a `Patient`, a `Practitioner`, a `RelatedPerson` or a `Person`. This page is about patients; the [other types](#practitioners-and-other-types) work the same way with less effect.
+
+## What the link does
+
+The server reads the link each time it issues a token to the user.
+
+| Where | With a link to `Patient/123` |
+| --- | --- |
+| `fhirUser` | With the `openid fhirUser` scopes, the `id_token` carries `"fhirUser": "Patient/123"`. [Token introspection](/docs/auth/authentication/token_introspection) returns it too. |
+| Patient in context | The token response carries `"patient": "123"` when a `patient/` scope or `launch/patient` is granted. This is how a [standalone launch](/docs/auth/authentication/smart_on_fhir#2-standalone-launch) gets its patient: there is no patient picker. |
+| `patient/` scopes | Bound to Patient `123`. Without a patient in context they are dropped from the token, and the response's `scope` says what was issued. |
+| EHR launch | The user can launch an app only for Patient `123`. A launch for another patient is refused with `invalid_grant`. |
+
+### What a `patient/` scope reaches
+
+A token whose resource scopes are all `patient/` scopes is confined to the linked patient's compartment:
+
+- Reads and searches return the patient's own record and the resources that reference the patient (their `Observation`s, `Encounter`s, `Device`s and so on). Another patient's resource reads as not found and is never a search result.
+- `Practitioner`, `PractitionerRole`, `Organization`, `Location` and `Medication` carry no patient reference and can be read and searched as a whole.
+- Writes, history, system-level search, chained and `_has` parameters, and every operation but `$everything` on the patient's own record are refused with `403`. Write permissions in a `patient/` scope are dropped from the token.
+
+## Set it up
+
+Every step is a FHIR write by a tenant owner or admin (or from the [Admin App](/docs/guides/admin_app), which writes the same resources).
+
+### 1. The Patient
+
+The `Patient` must be in the project the user will sign in to. Note its id.
+
+### 2. The User
+
+Users are written in the tenant's `system` project. The role must be `member`:
+
+```http
+POST /w/{tenant}/system/api/v1/fhir/User
+Content-Type: application/fhir+json
+
+{
+  "resourceType": "User",
+  "email": "jordan@example.org",
+  "role": "member"
+}
+```
+
+A user created this way is sent an invitation by email and sets a password when accepting it.
+
+:::note[Owners and admins have no link]
+A tenant `owner` or `admin` signs in to every project without a `Membership`, so no link is read for them: their tokens carry no `fhirUser` and no patient, and `patient/` scopes are dropped. A patient's login is always a `member`.
+:::
+
+With [federated login](/docs/auth/authentication/federated_login), skip this step. The first sign-in through the identity provider creates the `User` and a `Membership` without a link; the `Membership` has the same id as the `User`.
+
+### 3. The Membership
+
+Create the `Membership` in the project, with both references:
+
+```http
+POST /w/{tenant}/{project}/api/v1/fhir/Membership
+Content-Type: application/fhir+json
+
+{
+  "resourceType": "Membership",
+  "user": { "reference": "User/{user-id}" },
+  "link": { "reference": "Patient/{patient-id}" }
+}
+```
+
+A user has one `Membership` per project. When it already exists (after a federated first sign-in, for instance), add the link to it with an update instead:
+
+```http
+PUT /w/{tenant}/{project}/api/v1/fhir/Membership/{membership-id}
+Content-Type: application/fhir+json
+
+{
+  "resourceType": "Membership",
+  "id": "{membership-id}",
+  "user": { "reference": "User/{user-id}" },
+  "link": { "reference": "Patient/{patient-id}" }
+}
+```
+
+### 4. An access policy
+
+A member can do nothing in a project until a policy is assigned to their `Membership`:
+
+```json
+{
+  "resourceType": "AccessPolicyV3Assignment",
+  "accessPolicy": { "reference": "AccessPolicyV3/{policy-id}" },
+  "link": { "reference": "Membership/{membership-id}" }
+}
+```
+
+See [Access Control](/docs/auth/authorization/access_control) for writing the policy, and [Scopes and policies](#scopes-and-policies) below for how wide to make it. With federated login, a project can [assign policies on first sign-in](/docs/auth/authentication/federated_login#assigning-access-on-first-sign-in).
+
+### 5. The app
+
+Register the patient-facing app with the scopes it may ask for, and no `user/` scopes:
+
+```json
+{
+  "resourceType": "ClientApplication",
+  "name": "Patient portal",
+  "grantType": ["authorization_code", "refresh_token"],
+  "responseTypes": "code",
+  "redirectUri": ["https://portal.example.com/callback"],
+  "scope": "openid fhirUser offline_access launch/patient patient/*.rs"
+}
+```
+
+## What the app receives
+
+The app sends the user through the [authorization code](/docs/auth/authentication/grant_types/authorization_code) flow with those scopes. The token response names the patient:
+
+```json
+{
+  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "Bearer",
+  "expires_in": 7200,
+  "scope": "openid fhirUser offline_access launch/patient patient/*.rs",
+  "patient": "{patient-id}",
+  "refresh_token": "...",
+  "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+and the `id_token` carries `"fhirUser": "Patient/{patient-id}"`. The app reads `Patient/{patient-id}` and searches the patient's data with the access token.
+
+If `patient` is missing and `scope` has lost its `patient/` and `launch/patient` entries, the user has no patient link: check that they are a `member` and that their `Membership` in this project has a `link` to a `Patient`.
+
+## Scopes and policies
+
+The link bounds `patient/` scopes and nothing else. Scopes belong to the app and access policies to the membership, and a request must pass both:
+
+- Under `patient/` scopes, the user reaches their own compartment, and within it only what their access policies allow.
+- Under `user/` scopes, the link bounds nothing. The user reaches whatever their access policies allow, as any other member does.
+
+A patient user can sign in to any app in the project, so the policy assigned to them should grant no more than a patient may see through the least restricted of those apps. A policy that grants [full access](/docs/auth/authorization/access_control#full-access) is only safe for a patient when every app they can sign in to is limited to `patient/` scopes.
+
+The link is also how the server knows who the patient is, so only administrators should be able to write `Membership` resources. A member whose policy lets them update their own `Membership` can point it at another patient.
+
+## Finding the link
+
+Both references are search parameters:
+
+```http
+GET /w/{tenant}/{project}/api/v1/fhir/Membership?link=Patient/{patient-id}
+GET /w/{tenant}/{project}/api/v1/fhir/Membership?user=User/{user-id}
+```
+
+The first answers "which login is this patient", the second "which patient is this login".
+
+## Practitioners and other types
+
+A link to a `Practitioner`, `RelatedPerson` or `Person` sets `fhirUser` the same way (`"fhirUser": "Practitioner/789"`). It puts no patient in context, so `patient/` scopes and `launch/patient` are still dropped outside an [EHR launch](/docs/auth/authentication/smart_on_fhir#1-ehr-launch-contextual-launch), where the patient comes from the launch.
+
+In an access policy rule, a linked `Practitioner` is [`%principal.practitioner`](/docs/auth/authorization/access_control#variables-available-in-rules), so a rule can grant by it (a care team's participants, a patient's general practitioner). A linked `Patient` has no such variable: see [Scopes and policies](#scopes-and-policies).
+
+## Related Documentation
+
+- **[Membership](/docs/auth/authorization/membership)**: how a membership gives a user access to a project
+- **[SMART on FHIR](/docs/auth/authentication/smart_on_fhir)**: launches, scopes and the token response
+- **[Access Control](/docs/auth/authorization/access_control)**: writing and assigning access policies
+- **[Membership schema](/docs/reference/fhir/model/resources/Membership)**

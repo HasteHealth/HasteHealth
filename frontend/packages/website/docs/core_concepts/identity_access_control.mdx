@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: Identity & Access control
-description: How Haste Health's User, Membership, AccessPolicyV2, and AccessPolicyV2Assignment resources work together to manage identity and authorization across projects.
+description: How Haste Health's User, Membership, AccessPolicyV3, and AccessPolicyV3Assignment resources work together to manage identity and authorization across projects.
 tags:
     - core concepts
     - identity
@@ -10,14 +10,16 @@ tags:
 
 # Identity & Access Control
 
-Four resources manage identity and authorization across projects: **User** is who you are, **Membership** is which project you're in, and **AccessPolicyV2** (connected via **AccessPolicyV2Assignment**) is what you can do there.
+Four resources manage identity and authorization across projects: **User** is who you are, **Membership** is which project you're in, and **AccessPolicyV3** (connected via **AccessPolicyV3Assignment**) is what you can do there.
 
 ```mermaid
 flowchart TD
     Mem[Membership] -->|user| U[User]
-    Asn[AccessPolicyV2Assignment] -->|link| Mem
-    Asn -->|accessPolicy| Pol[AccessPolicyV2]
-    Pol -.governs.-> Res[FHIR Resources]
+    Mem -.->|link| Prac[Practitioner, Patient, ...]
+    Asn[AccessPolicyV3Assignment] -->|link| Mem
+    Asn -->|accessPolicy| Pol[AccessPolicyV3]
+    Pol -->|decision rules| Req[Which requests are permitted]
+    Pol -->|constraint rules| Res[Which resources they reach]
 ```
 
 ## User
@@ -39,25 +41,37 @@ Links a User to a Project, granting project-level access.
 - **user** — reference to the `User`
 - **link** — optional reference to the clinical resource this membership represents (`Patient`, `Practitioner`, `RelatedPerson`, or `Person`)
 
-Without a Membership, a User can't access a project's resources (unless they're a tenant `owner`/`admin`). A Membership alone only grants entry — what it can then do is decided by whatever `AccessPolicyV2` its `AccessPolicyV2Assignment`s point at.
+Without a Membership, a User can't access a project's resources (unless they're a tenant `owner`/`admin`). A Membership alone only grants entry — what it can then do is decided by whatever `AccessPolicyV3` its `AccessPolicyV3Assignment`s point at. A policy can read the clinical resource in `link`: a Membership linked to a Practitioner is `%principal.practitioner` in its rules.
 
 **[Membership details →](/docs/auth/authorization/membership)** · **[Schema →](/docs/reference/fhir/model/resources/Membership)**
 
-## AccessPolicyV2 and AccessPolicyV2Assignment
+## AccessPolicyV3 and AccessPolicyV3Assignment
 
-**AccessPolicyV2** defines what's allowed; **AccessPolicyV2Assignment** connects that policy to a Membership (or a `ClientApplication`/`OperationDefinition` for non-user callers).
+**AccessPolicyV3** defines what's allowed; **AccessPolicyV3Assignment** connects that policy to a Membership (or a `ClientApplication`/`OperationDefinition` for non-user callers).
 
-- **AccessPolicyV2.engine** — `full-access` or `rule-engine`
-- **AccessPolicyV2Assignment.accessPolicy** — reference to the policy
-- **AccessPolicyV2Assignment.link** — reference to the Membership/ClientApplication/OperationDefinition it's granted to
+- **AccessPolicyV3.rule**: the rules. A `decision` rule permits or denies a request; a `constraint` rule narrows which resources a permitted request reaches
+- **AccessPolicyV3.combining**: how the rules' decisions become the policy's decision, `deny-overrides` in most policies
+- **AccessPolicyV3.attribute**: lookups the rules can read, such as the care teams the caller is on
+- **AccessPolicyV3Assignment.accessPolicy**: reference to the policy
+- **AccessPolicyV3Assignment.link**: reference to the Membership/ClientApplication/OperationDefinition it's granted to
 
-At login, the system finds every `AccessPolicyV2Assignment` linking to the caller's Membership and stamps those policies' version IDs into the access token; each request then evaluates all of them, and **any** one granting access is enough.
+```mermaid
+flowchart LR
+    Req[Request] --> Eval[Each assigned<br/>policy decides]
+    Eval --> Deny{Any deny?}
+    Deny -->|yes| Refuse[Refused]
+    Deny -->|no| Permit{Any permit?}
+    Permit -->|no| Refuse
+    Permit -->|yes| Grant[Granted]
+```
 
-:::warning[Deprecated]
-`AccessPolicyV2.target.link` did this same job before `AccessPolicyV2Assignment` existed. Still honored, but write new policies with an assignment instead.
+Each request finds every policy assigned to the caller, in its current version, so an edited policy or a removed assignment applies within [30 seconds by default](/docs/reference/configuration#access_control), without signing in again. The request is granted when at least one policy permits it and **none** denies it: a deny in one policy wins over a permit in any other. A caller whose tenant role is `owner` or `admin` is not subject to access policies.
+
+:::info[AccessPolicyV2]
+`AccessPolicyV2` and `AccessPolicyV2Assignment` are the previous version of these resources. Policies written with them keep working, and new ones should be written as `AccessPolicyV3`. See [how the two combine](/docs/auth/authorization/access_control#accesspolicyv2).
 :::
 
-**[Access control details →](/docs/auth/authorization/access_control)** · **[AccessPolicyV2 schema →](/docs/reference/fhir/model/resources/AccessPolicyV2)** · **[AccessPolicyV2Assignment schema →](/docs/reference/fhir/model/resources/AccessPolicyV2Assignment)**
+**[Access control details →](/docs/auth/authorization/access_control)** · **[AccessPolicyV3 schema →](/docs/reference/fhir/model/resources/AccessPolicyV3)** · **[AccessPolicyV3Assignment schema →](/docs/reference/fhir/model/resources/AccessPolicyV3Assignment)**
 
 ## Related Documentation
 

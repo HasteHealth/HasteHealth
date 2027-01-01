@@ -102,6 +102,8 @@ This runs only when the user is created. Later sign-ins don't change existing as
 
 The identity provider must also be listed in `Project.identityProvider`; a setting for any other provider is ignored.
 
+`defaultAccessPolicy` references `AccessPolicyV2` resources only. To give a federated user an [`AccessPolicyV3`](/docs/auth/authorization/access_control), assign it to their `Membership` with an `AccessPolicyV3Assignment` once the first sign-in has created it. A user can hold policies of [both versions](/docs/auth/authorization/access_control#accesspolicyv2).
+
 ## Setup Guides
 - [Okta Integration Guide](/docs/integration/identity_providers/okta)
 - [Azure AD Integration Guide](/docs/integration/identity_providers/azure)

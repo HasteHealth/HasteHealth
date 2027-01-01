@@ -153,7 +153,7 @@ GET /w/{tenant}/{project}/api/v1/oidc/auth/authorize?
 The application launches independently, and the user selects which patient's data to access.
 
 :::note[No patient picker]
-Haste Health does not show a patient picker. With `launch/patient`, a standalone launch gets a patient only when the signed-in user is linked to one (through their `Membership`), as in a patient portal. A clinician who needs a patient in context uses an [EHR launch](#1-ehr-launch-contextual-launch).
+Haste Health does not show a patient picker. With `launch/patient`, a standalone launch gets a patient only when the signed-in user is [linked to one](/docs/auth/authorization/linking_users_to_patients) (through their `Membership`), as in a patient portal. A clinician who needs a patient in context uses an [EHR launch](#1-ehr-launch-contextual-launch).
 :::
 
 ```mermaid

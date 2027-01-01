@@ -119,7 +119,7 @@ haste-health admin client create \
   --scope "openid profile fhirUser offline_access user/*.*"
 ```
 
-This creates a public (no secret) `ClientApplication` with ID `cli` supporting the `authorization_code` and `refresh_token` grants. Because it's a public client used by a signed-in human, it does not need an `AccessPolicyV2` of its own — access is governed by whichever policy is attached to the user who logs in.
+This creates a public (no secret) `ClientApplication` with ID `cli` supporting the `authorization_code` and `refresh_token` grants. Because it's a public client used by a signed-in human, it does not need an `AccessPolicyV3` of its own — access is governed by whichever policies are assigned to the user who logs in.
 
 The `--scope` above is what `haste-health profile create` defaults to as well; adjust it to whatever scopes the logged-in users should be able to request. See the [Scopes documentation](/docs/auth/authorization/scopes) for the full syntax.
 
