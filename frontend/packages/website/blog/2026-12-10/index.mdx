@@ -1,12 +1,14 @@
 ---
 slug: feature-updates/november-early-december-2026-feature-updates
-title: November and Early December 2026 Feature Updates
+title: November 2026 Feature Updates
 description: Feature updates from November 2 through December 10, 2026 - the AccessPolicyV3 engine with row-level constraints on searches and writes, AccessPolicyV2 translated onto it, SMART granular scopes and private_key_jwt client authentication, a key per tenant and a secret store, Binary content in document storage, conditional references in transactions, the $deidentify policy compiler, one mechanism for database migrations, limits on what one request can cost, policy editors and a dark theme in the admin console, and a batch of measured performance work.
 authors: [ralph-parkison]
 tags: [hastehealth, feature-update]
 ---
 
 November and the first ten days of December were mostly about who may see what. `AccessPolicyV3` went from a resource definition to the engine that decides every request: tri-state rules under the R6 Permission combining algorithms, policies checked when they are saved and looked up on each request instead of read from the token, attributes written as x-fhir-query, and constraint rules that narrow searches, includes, history, `$everything` and writes to the rows a caller may reach. AccessPolicyV2 policies are translated to V3 when they load, and the V2 engine is gone. Around that work: SMART granular scopes and `private_key_jwt` client authentication, a key per tenant with a secret store that TOTP secrets moved into, large Binary content kept in document storage, conditional references in transactions, the `$deidentify` policy compiler, one mechanism for every database migration, and a round of limits on what a single request can cost. The admin console gained editors for both policy versions, FHIRPath and x-fhir-query editors and a dark theme, and the last two days went to a batch of measured performance work across search, the repository, HL7v2 and the FHIR model.
+
+{/* truncate */}
 
 ## Backend Changes
 
