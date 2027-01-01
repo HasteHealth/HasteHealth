@@ -1,12 +1,14 @@
 ---
 slug: feature-updates/october-2026-feature-updates
 title: October 2026 Feature Updates
-description: October 2026 feature updates - SMART EHR launch and patient-scoped access, the FHIR asynchronous request pattern, a rebuilt request pipeline, FHIR operations as MCP tools, a large batch of FHIRPath and search specification work, ONC (g)(10) TestScripts, SQL on FHIR and HL7 FHIRPath test suites, `_revinclude`, FHIR package install, token introspection, US Core 7.0.0 and CARIN Blue Button suites, and a conformance site that reports every suite.
+description: October 2026 feature updates - SMART EHR launch and patient-scoped access, the FHIR asynchronous request pattern, a rebuilt request pipeline, FHIR operations as MCP tools, a large batch of FHIRPath and search specification work, ONC (g)(10) TestScripts, SQL on FHIR and HL7 FHIRPath test suites, _revinclude, FHIR package install, token introspection, US Core 7.0.0 and CARIN Blue Button suites, and a conformance site that reports every suite.
 authors: [ralph-parkison]
 tags: [hastehealth, feature-update]
 ---
 
 October opened with a week of authentication hardening and a new self-service sign-up flow (verification codes, invitations, a bot check), then built SMART App Launch out from standalone to EHR launch: a `$launch` operation, launch context carried on tokens and refresh tokens, and `patient/` scopes bound to one compartment. Mid-month rebuilt the server's request pipeline around typed lanes, exposed every FHIR operation as an MCP tool with a conformance suite behind it, and landed the FHIR asynchronous request pattern. The last ten days were worked largely from the new agent task board: dozens of FHIRPath functions and operators, a dozen FHIR search result parameters and prefixes, `AccessPolicyV3` and `DeidentificationPolicy` definitions, a TestScript suite for the ONC (g)(10) test kit, and a conformance site that reports every suite. The final week, through November 1, closed out SQL on FHIR against a TestScript suite built from the specification's tests, ran the HL7 FHIRPath test suite inside the crate and fixed what it found, added `_revinclude`, `ImplementationGuide/$install` for FHIR packages, token introspection and a consent screen that grants a subset of scopes, and brought US Core 7.0.0 and CARIN Blue Button suites into CI beside the (g)(10) kit, which now runs on US Core 7.0.0.
+
+{/* truncate */}
 
 ## Backend Changes
 

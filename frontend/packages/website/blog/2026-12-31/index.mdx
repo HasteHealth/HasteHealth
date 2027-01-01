@@ -8,6 +8,8 @@ tags: [hastehealth, feature-update]
 
 December, from the 11th on, was mostly about FHIR R5. A project is now R4 or R5, and the server serves both from one build: the model shares what the two releases define alike, everything else reads a resource as the release of its project, and the TypeScript packages, the admin console, the CLI, the MCP tools and the website followed. Around that work, the secrets of a `ClientApplication` and an `IdentityProvider` left their resources for a hash table and the tenant's secret store, tenant keys and the platform key can be rotated and the platform key can live in AWS KMS, sign-up and login were reworked so that an emailed code signs no one in, and a chained search or an include is held to the rows the caller's policies grant. Search indexing was rebuilt around leases, lanes and slots, the admin console gained editors for profiles, code systems and value sets, and the month closed with another round of limits on what one request can cost and a batch of measured performance work.
 
+{/* truncate */}
+
 ## Backend Changes
 
 ### FHIR R5: a version per project

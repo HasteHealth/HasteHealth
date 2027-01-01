@@ -8,6 +8,8 @@ tags: [hastehealth, feature-update]
 
 September opened with dependency upgrades and a round of Elasticsearch indexing work (strict mappings, byte-sized bulk batches, per-tenant concurrency), then spent its middle weeks on two structural changes: a PostgreSQL search backend that runs alongside Elasticsearch, and a single shared `artifacts/` directory with a patching pipeline for upstream HL7 files. The last week filled in the search surface on top of that backend (`_include`, chained parameters, POST `_search`, `Patient/$everything`), added a core TestScript for every resource type, and closed with a rewritten admin console built around one command bar.
 
+{/* truncate */}
+
 ## Backend Changes
 
 ### PostgreSQL search backend
