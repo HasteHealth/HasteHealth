@@ -1,11 +1,13 @@
 //! `/auth/invitation`: the emailed invitation link. The link proves the
-//! address, so the page only asks to accept or decline. Either answer spends
-//! the link.
+//! address, so the page asks to decline, or to accept by choosing the
+//! account's password. Either answer spends the link; a refused password does
+//! not.
 
 use crate::{
     auth_n::{
         global::routes::flow::{self, check_csrf},
         invitations,
+        oidc::utilities::set_user_password,
     },
     extract::csrf_token::CSRFToken,
     services::ServerState,
@@ -69,6 +71,7 @@ pub async fn invitation_get<
         &tenant_name,
         user.email.as_deref().unwrap_or_default(),
         &query.code,
+        None,
     )
     .into_response())
 }
@@ -86,6 +89,9 @@ pub struct InvitationForm {
     pub tenant: String,
     pub code: String,
     pub decision: Decision,
+    /// The password to accept with. Declining sends none.
+    #[serde(default)]
+    pub password: String,
 }
 
 pub async fn invitation_post<
@@ -108,6 +114,26 @@ pub async fn invitation_post<
         return Ok(invitation_invalid_html().into_response());
     };
 
+    let email = user.email.clone().unwrap_or_default();
+
+    // Checked before the link is spent, so another password can be tried.
+    if !user.email_verified
+        && matches!(form.decision, Decision::Accept)
+        && let Some(refusal) = flow::password_refusal(&form.password, &email)
+    {
+        let tenant_name = invitations::tenant_display_name(state.repo.as_ref(), &tenant).await;
+
+        return Ok(invitation_html(
+            &csrf_token,
+            tenant.as_ref(),
+            &tenant_name,
+            &email,
+            &form.code,
+            Some(&refusal),
+        )
+        .into_response());
+    }
+
     invitations::delete_invitation_code(state.repo.as_ref(), &tenant, &form.code).await?;
 
     if user.email_verified {
@@ -116,6 +142,14 @@ pub async fn invitation_post<
 
     match form.decision {
         Decision::Accept => {
+            set_user_password(
+                state.repo.as_ref(),
+                &tenant,
+                &email,
+                &user.id,
+                &form.password,
+            )
+            .await?;
             let user = invitations::accept(state.as_ref(), user).await?;
 
             flow::login_user(state.as_ref(), &session, user, None).await
