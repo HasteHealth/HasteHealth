@@ -66,7 +66,7 @@ pub async fn global_signup_post<
     }
 
     flow::begin(
-        state.as_ref(),
+        &state,
         &session,
         &csrf_token,
         client_ip(ip),

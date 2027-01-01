@@ -154,9 +154,9 @@ A write uploads its document before the database row commits, so a rolled back t
 
 ### `[signup]`
 
-Self-service sign-up and login at `/auth/signup` and `/auth/login`.
+Self-service sign-up and login at `/auth/signup` and `/auth/login`. Sign-up verifies an address with an emailed code before it creates a tenant. Login sends no code: it emails an address the login page of each of its tenants, where the password is asked for, and answers the same whether or not the address has an account.
 
-Set `signup.enabled = false` on a deployment where visitors must not create tenants (workspaces) for themselves. `/auth/signup` then answers `403`, the links to it are hidden, and an address with no account that logs in at `/auth/login` is told there is no account instead of being offered a new tenant. Login for existing users is unaffected, and tenants are created with `haste-health admin tenant create`.
+Set `signup.enabled = false` on a deployment where visitors must not create tenants (workspaces) for themselves. `/auth/signup` then answers `403`, and the links to it are hidden. Login for existing users is unaffected, and tenants are created with `haste-health admin tenant create`.
 
 | Key | Env var | Default |
 | --- | --- | --- |
