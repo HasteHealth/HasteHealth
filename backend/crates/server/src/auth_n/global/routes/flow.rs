@@ -1,14 +1,18 @@
-//! The steps shared by sign-up and login: send a code to an address and, once
-//! it is verified, put the person in a tenant. An address with no account is
-//! offered a tenant of its own, with an id and a password to choose, unless
-//! sign-up is turned off (`signup.enabled`). An invitation (a user a tenant
-//! created for the address) must be accepted before it can be entered.
+//! The steps of sign-up and login. Sign-up sends a code to an address and,
+//! once it is verified, offers it a tenant of its own, with an id and a
+//! password to choose, unless sign-up is turned off (`signup.enabled`). A code
+//! signs no one in: an address that has a tenant already is shown where to log
+//! in to it, and its password is asked for there. Login sends no code: it
+//! emails an address the login page of each of its tenants. An invitation (a
+//! user a tenant created for the address) must be accepted before it can be
+//! entered, and is accepted only by choosing a password from an emailed link
+//! ([`super::invitation`], or a password reset).
 
 use crate::auth_n::error::AuthError;
 use crate::{
     auth_n::{
         constant_time,
-        email::send_email_code,
+        email::{send_email_code, send_login_links_email},
         global::{
             bot_check::{self, Verdict},
             email_code::{self, CODE_VALID_FOR, Purpose, VerifiedEmail},
@@ -28,7 +32,7 @@ use crate::{
     },
     ui::pages::global_auth::{
         self, LOGIN_ROUTE, SIGNUP_ROUTE, TenantChoice, code_entry_html, create_workspace_html,
-        email_form_html,
+        email_form_html, login_links_sent_html,
     },
 };
 use axum::response::{IntoResponse, Redirect, Response};
@@ -54,9 +58,8 @@ use haste_repository::{
 };
 use maud::Markup;
 use serde::Deserialize;
-use std::{collections::HashSet, net::IpAddr, str::FromStr};
+use std::{collections::HashSet, net::IpAddr, str::FromStr, sync::Arc};
 use tower_sessions::Session;
-use url::form_urlencoded;
 
 const CODES_PER_EMAIL_PER_HOUR: i32 = 5;
 /// Across all addresses.
@@ -140,7 +143,7 @@ async fn spend_rate_limit<
     {
         Ok(_) => Ok(Ok(())),
         Err(RateLimitError::Exceeded { .. }) => Ok(Err(
-            "Too many codes requested. Wait a while, then try again.".to_string(),
+            "Too many emails requested. Wait a while, then try again.".to_string(),
         )),
         Err(RateLimitError::Error(error)) => {
             tracing::error!(error, key, "rate limit check failed");
@@ -152,7 +155,34 @@ async fn spend_rate_limit<
     }
 }
 
-/// Emails a fresh code for `email`, within the limits.
+/// Spends one of the emails an hour that `email` is sent and that `ip` asks
+/// for, whichever form asks.
+async fn spend_email_limits<
+    Repo: Repository + Send + Sync,
+    Search: SearchEngine + Send + Sync,
+    Terminology: FHIRTerminology + Send + Sync,
+>(
+    state: &ServerState<Repo, Search, Terminology>,
+    email: &EmailAddress,
+    ip: Option<IpAddr>,
+) -> Refusable<()> {
+    if let Some(ip) = ip
+        && let Err(message) =
+            spend_rate_limit(state, &format!("email_code:ip:{ip}"), CODES_PER_IP_PER_HOUR).await?
+    {
+        return Ok(Err(message));
+    }
+
+    spend_rate_limit(
+        state,
+        &format!("email_code:email:{}", email.as_str().to_lowercase()),
+        CODES_PER_EMAIL_PER_HOUR,
+    )
+    .await
+}
+
+/// Emails a fresh code for `email`, within the limits: the first the email
+/// form asks for, or one more for `again`, the code pending.
 async fn send_code<
     Repo: Repository + Send + Sync,
     Search: SearchEngine + Send + Sync,
@@ -163,25 +193,16 @@ async fn send_code<
     email: &EmailAddress,
     purpose: Purpose,
     ip: Option<IpAddr>,
+    again: Option<&email_code::PendingCode>,
 ) -> Refusable<()> {
-    if let Some(ip) = ip
-        && let Err(message) =
-            spend_rate_limit(state, &format!("email_code:ip:{ip}"), CODES_PER_IP_PER_HOUR).await?
-    {
+    if let Err(message) = spend_email_limits(state, email, ip).await? {
         return Ok(Err(message));
     }
 
-    if let Err(message) = spend_rate_limit(
-        state,
-        &format!("email_code:email:{}", email.as_str().to_lowercase()),
-        CODES_PER_EMAIL_PER_HOUR,
-    )
-    .await?
-    {
-        return Ok(Err(message));
-    }
-
-    let code = email_code::start(session, email.as_str(), purpose).await?;
+    let code = match again {
+        Some(pending) => email_code::start_again(session, pending).await?,
+        None => email_code::start(session, email.as_str(), purpose).await?,
+    };
 
     send_email_code(
         &state.config.email,
@@ -195,13 +216,52 @@ async fn send_code<
     Ok(Ok(()))
 }
 
-/// Handles the email form for either purpose.
-pub async fn begin<
-    Repo: Repository + Send + Sync,
-    Search: SearchEngine + Send + Sync,
-    Terminology: FHIRTerminology + Send + Sync,
+/// Emails `email` the login page of each of its tenants, within the limits a
+/// code is sent in. Nothing here depends on whether the address has a tenant:
+/// the tenants are looked up and the email is sent off the request, so the
+/// form does not tell which addresses have accounts, by its answer or by how
+/// long it takes.
+async fn send_login_links<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
-    state: &ServerState<Repo, Search, Terminology>,
+    state: &Arc<ServerState<Repo, Search, Terminology>>,
+    email: &EmailAddress,
+    ip: Option<IpAddr>,
+) -> Refusable<()> {
+    if let Err(message) = spend_email_limits(state, email, ip).await? {
+        return Ok(Err(message));
+    }
+
+    let (state, email) = (state.clone(), email.clone());
+    tokio::spawn(async move {
+        let sent = async {
+            let users = users_for_email(&state, email.as_str()).await?;
+            if users.is_empty() {
+                tracing::info!("Login links requested for an address with no account");
+                return Ok(());
+            }
+
+            let tenants = tenant_choices(&state, &users).await;
+            send_login_links_email(&state.config, &email, &tenants).await
+        };
+
+        if let Err::<_, OperationOutcomeError>(error) = sent.await {
+            tracing::error!(?error, "Failed to send login links");
+        }
+    });
+
+    Ok(Ok(()))
+}
+
+/// Handles the email form: sign-up's sends a code, login's the login links.
+pub async fn begin<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+>(
+    state: &Arc<ServerState<Repo, Search, Terminology>>,
     session: &Session,
     csrf_token: &str,
     ip: Option<IpAddr>,
@@ -225,25 +285,32 @@ pub async fn begin<
     )
     .await?
     {
-        // A bot gets the same page as everyone else, but no code is sent or
-        // pending, so nothing it submits can verify.
+        // A bot gets the same page as everyone else, but nothing is sent and
+        // no code is pending, so nothing it submits can verify.
         Verdict::Bot(reason) => {
-            tracing::warn!(reason, ?ip, "email code request looked automated");
+            tracing::warn!(reason, ?ip, "email form request looked automated");
         }
         Verdict::Human => {
-            if let Err(message) = send_code(state, session, &email, purpose, ip).await? {
+            let sent = match purpose {
+                Purpose::Signup => send_code(state, session, &email, purpose, ip, None).await?,
+                Purpose::Login => send_login_links(state, &email, ip).await?,
+            };
+            if let Err(message) = sent {
                 return Ok(form_with(&message));
             }
         }
     }
 
-    Ok(code_entry_html(
-        csrf_token,
-        email.as_str(),
-        start_over_route(purpose),
-        None,
-        None,
-    )
+    Ok(match purpose {
+        Purpose::Signup => code_entry_html(
+            csrf_token,
+            email.as_str(),
+            start_over_route(purpose),
+            None,
+            None,
+        ),
+        Purpose::Login => login_links_sent_html(email.as_str(), state.config.signup.enabled),
+    }
     .into_response())
 }
 
@@ -265,8 +332,12 @@ pub async fn resend<
     let Ok(email) = EmailAddress::from_str(&pending.email) else {
         return Ok(Redirect::to(start_over_route(pending.purpose)).into_response());
     };
+    // Past the time a code is sent again, the email form asks for the next.
+    if !pending.may_be_sent_again() {
+        return Ok(Redirect::to(start_over_route(pending.purpose)).into_response());
+    }
 
-    let sent = send_code(state, session, &email, pending.purpose, ip).await?;
+    let sent = send_code(state, session, &email, pending.purpose, ip, Some(&pending)).await?;
 
     Ok(code_entry_html(
         csrf_token,
@@ -335,9 +406,36 @@ async fn user_in_tenant<
     })
 }
 
-/// What follows a verified address: its only tenant, the form to create one,
-/// or a chooser listing its tenants and invitations. With sign-up turned off,
-/// an address with no account is told so instead.
+/// Each of `users` as its tenant: where to log in to it, or an invitation.
+async fn tenant_choices<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+>(
+    state: &ServerState<Repo, Search, Terminology>,
+    users: &[User],
+) -> Vec<TenantChoice> {
+    let mut choices = Vec::with_capacity(users.len());
+    for user in users {
+        let name = read_tenant(state, &user.tenant)
+            .await
+            .ok()
+            .and_then(|tenant| tenant.display_name);
+        choices.push(TenantChoice {
+            id: user.tenant.as_ref().to_string(),
+            name,
+            href: tenant_login_route(&user.tenant),
+            invited: !user.email_verified,
+        });
+    }
+
+    choices
+}
+
+/// What follows a verified address: the form to create a tenant, or, for an
+/// address that has tenants or invitations, a page listing them. A tenant is
+/// listed with its login page: a code signs no one in. With sign-up turned
+/// off, an address with no account is told so instead.
 pub async fn finish<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
@@ -348,7 +446,7 @@ pub async fn finish<
     csrf_token: &str,
     verified: VerifiedEmail,
 ) -> Result<Response, OperationOutcomeError> {
-    let mut users = users_for_email(state, &verified.email).await?;
+    let users = users_for_email(state, &verified.email).await?;
 
     match users.as_slice() {
         [] if state.config.signup.enabled => {
@@ -358,24 +456,8 @@ pub async fn finish<
             email_code::clear_verified(session).await?;
             Ok(global_auth::no_account_html(&verified.email).into_response())
         }
-        [user] if user.email_verified => {
-            email_code::clear_verified(session).await?;
-            login_user(state, session, users.remove(0), None).await
-        }
         _ => {
-            let mut choices = Vec::with_capacity(users.len());
-            for user in &users {
-                let name = read_tenant(state, &user.tenant)
-                    .await
-                    .ok()
-                    .and_then(|tenant| tenant.display_name);
-                choices.push(TenantChoice {
-                    id: user.tenant.as_ref().to_string(),
-                    name,
-                    href: tenant_choice_route(&user.tenant),
-                    invited: !user.email_verified,
-                });
-            }
+            let choices = tenant_choices(state, &users).await;
 
             Ok(
                 global_auth::tenant_chooser_html(csrf_token, &verified.email, &choices)
@@ -385,53 +467,13 @@ pub async fn finish<
     }
 }
 
-fn tenant_choice_route(tenant: &TenantId) -> String {
-    let query = form_urlencoded::Serializer::new(String::new())
-        .append_pair("tenant", tenant.as_ref())
-        .finish();
-
-    format!("{}?{query}", global_auth::TENANT_ROUTE)
-}
-
-/// Logs the verified address into `tenant`. An unaccepted invitation goes
-/// back to the chooser instead.
-pub async fn choose_tenant<
-    Repo: Repository + Send + Sync + 'static,
-    Search: SearchEngine + Send + Sync + 'static,
-    Terminology: FHIRTerminology + Send + Sync + 'static,
->(
-    state: &ServerState<Repo, Search, Terminology>,
-    session: &Session,
-    csrf_token: &str,
-    verified: VerifiedEmail,
-    tenant: &TenantId,
-) -> Result<Response, OperationOutcomeError> {
-    let user = user_in_tenant(state, tenant, &verified.email).await?;
-
-    if !user.email_verified {
-        return finish(state, session, csrf_token, verified).await;
-    }
-
-    email_code::clear_verified(session).await?;
-    login_user(state, session, user, None).await
-}
-
-/// Accepts `tenant`'s invitation for the verified address and logs it in.
-pub async fn accept_tenant<
-    Repo: Repository + Send + Sync + 'static,
-    Search: SearchEngine + Send + Sync + 'static,
-    Terminology: FHIRTerminology + Send + Sync + 'static,
->(
-    state: &ServerState<Repo, Search, Terminology>,
-    session: &Session,
-    verified: VerifiedEmail,
-    tenant: &TenantId,
-) -> Result<Response, OperationOutcomeError> {
-    let user = user_in_tenant(state, tenant, &verified.email).await?;
-    let user = invitations::accept(state, user).await?;
-
-    email_code::clear_verified(session).await?;
-    login_user(state, session, user, None).await
+/// Where logging in to `tenant` starts: its projects, each of which asks for
+/// the password.
+fn tenant_login_route(tenant: &TenantId) -> String {
+    tenant_route_string(tenant)
+        .join("auth/interactions/project-select")
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Declines `tenant`'s invitation for the verified address, then shows what
@@ -510,6 +552,21 @@ async fn tenant_exists<
     read_tenant(state, tenant).await.is_ok()
 }
 
+/// Why `password` may not be the password of `email`'s account, if it may
+/// not.
+pub fn password_refusal(password: &str, email: &str) -> Option<String> {
+    if password.is_empty() {
+        return Some("Choose a password.".to_string());
+    }
+
+    check_password_strength(password, email).err().map(|error| {
+        format!(
+            "That password is too easy to guess. {}",
+            first_diagnostic(&error)
+        )
+    })
+}
+
 fn first_diagnostic(error: &OperationOutcomeError) -> String {
     error
         .outcome()
@@ -537,27 +594,26 @@ fn signed_up_already(error: &OperationOutcomeError) -> bool {
         .is_some_and(|issue| issue.code == IssueType::conflict())
 }
 
-/// Logs the verified address into the account it already has. `None` without
-/// one: invitations don't count.
-async fn login_existing<
+/// Shows the verified address where to log in to the account it already has.
+/// `None` without one: invitations don't count.
+async fn existing_account<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
     state: &ServerState<Repo, Search, Terminology>,
     session: &Session,
+    csrf_token: &str,
     verified: &VerifiedEmail,
 ) -> Result<Option<Response>, OperationOutcomeError> {
-    let Some(existing) = users_for_email(state, &verified.email)
-        .await?
-        .into_iter()
-        .find(|user| user.email_verified)
-    else {
+    let users = users_for_email(state, &verified.email).await?;
+    if !users.iter().any(|user| user.email_verified) {
         return Ok(None);
-    };
+    }
 
-    email_code::clear_verified(session).await?;
-    login_user(state, session, existing, None).await.map(Some)
+    finish(state, session, csrf_token, verified.clone())
+        .await
+        .map(Some)
 }
 
 /// Creates the tenant the verified address asked for and logs it in. A
@@ -575,13 +631,14 @@ pub async fn create_workspace<
     password: &str,
 ) -> Result<Response, OperationOutcomeError> {
     // The form is never offered with sign-up turned off, so this is a direct
-    // request: treat it as a login.
+    // request: show what the address has.
     if !state.config.signup.enabled {
         return finish(state, session, csrf_token, verified).await;
     }
 
-    // A double submit must not create two tenants for one address.
-    if let Some(response) = login_existing(state, session, &verified).await? {
+    // A double submit must not create two tenants for one address: the second
+    // is shown the tenant the first created.
+    if let Some(response) = existing_account(state, session, csrf_token, &verified).await? {
         return Ok(response);
     }
 
@@ -591,7 +648,7 @@ pub async fn create_workspace<
         // The address created a tenant since the check above, in a submit
         // sent at the same time, or before it lost its account.
         Err(error) if signed_up_already(&error) => {
-            match login_existing(state, session, &verified).await? {
+            match existing_account(state, session, csrf_token, &verified).await? {
                 Some(response) => return Ok(response),
                 None => Err("This address has already created a workspace.".to_string()),
             }
@@ -645,15 +702,8 @@ async fn new_tenant<
         return Ok(Err(taken()));
     }
 
-    if password.is_empty() {
-        return Ok(Err("Choose a password.".to_string()));
-    }
-
-    if let Err(error) = check_password_strength(password, email) {
-        return Ok(Err(format!(
-            "That password is too easy to guess. {}",
-            first_diagnostic(&error)
-        )));
+    if let Some(refusal) = password_refusal(password, email) {
+        return Ok(Err(refusal));
     }
 
     let owner = UserResource {
@@ -734,10 +784,7 @@ pub async fn login_user<
     session::user::rotate_session_id(session).await?;
     session::user::set_initial_authorization_state(state.repo.as_ref(), session, user).await?;
 
-    let project_select = tenant_route_string(&tenant)
-        .join("auth/interactions/project-select")
-        .to_string_lossy()
-        .into_owned();
+    let project_select = tenant_login_route(&tenant);
 
     let target = match session::user::get_authorization_state(session).await? {
         Some(SessionAuthorizationState::MFARequired { .. }) => {

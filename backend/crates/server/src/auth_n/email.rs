@@ -4,7 +4,7 @@ use crate::{
     config::{EmailConfig, ServerConfig},
     route_path::api_v1_oidc_path,
     services::ServerState,
-    ui::pages::global_auth::INVITATION_ROUTE,
+    ui::pages::global_auth::{INVITATION_ROUTE, TenantChoice},
 };
 use axum::http::Uri;
 use email_address::EmailAddress;
@@ -116,6 +116,59 @@ pub async fn send_email_code(
         config,
         to,
         &format!("{code} is your Haste Health code"),
+        &body.into_string(),
+    )
+    .await
+}
+
+/// Emails an address where to log in to each of its `workspaces`. An
+/// invitation is listed too: setting a password at its login page accepts it.
+pub async fn send_login_links_email(
+    config: &ServerConfig,
+    to: &EmailAddress,
+    workspaces: &[TenantChoice],
+) -> Result<(), OperationOutcomeError> {
+    let api_url = Url::parse(&config.api_uri).map_err(ServerError::from)?;
+    let link = |workspace: &TenantChoice| {
+        let mut link = api_url.clone();
+        link.set_path(&workspace.href);
+        link
+    };
+
+    let body = crate::ui::email::base::base(
+        &Uri::try_from(config.api_uri.as_str()).map_err(ServerError::from)?,
+        &html! {
+            div style="padding-top: 24px;" {
+                "Log in to Haste Health as " span style="font-weight: 600;" { (to.as_str()) } ":"
+            }
+            @for workspace in workspaces {
+                div style="padding-top: 16px;" {
+                    a href=(link(workspace).as_str()) style="color: #00786f; font-weight: 600;" {
+                        (workspace.name.as_deref().unwrap_or(&workspace.id))
+                    }
+                    span style="color: #475569; font-size: 14px;" {
+                        @if workspace.name.is_some() {
+                            " (" (workspace.id) ")"
+                        }
+                        @if workspace.invited {
+                            " invited you, not accepted yet"
+                        }
+                    }
+                }
+            }
+            div style="color: #475569; font-size: 14px; padding-top: 24px;" {
+                "Each workspace asks for your password. If you have not set one, choose \"Forgot password?\" on its login page. Setting a password also accepts an invitation."
+            }
+            div style="color: #475569; font-size: 14px; padding-top: 12px;" {
+                "If you did not request this, you can ignore this email."
+            }
+        },
+    );
+
+    send_email(
+        &config.email,
+        to,
+        "Log in to your Haste Health workspaces",
         &body.into_string(),
     )
     .await

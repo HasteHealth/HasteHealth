@@ -55,7 +55,7 @@ the record of every other project in the tenant:
 Everything else lives in regular, user-created projects, scoped per project
 rather than per tenant:
 
-- **[AccessPolicyV2](/docs/reference/fhir/model/resources/AccessPolicyV2)** — the access a user or client has *within that project*. See [Access control](/docs/auth/authorization/access_control).
+- **[AccessPolicyV3](/docs/reference/fhir/model/resources/AccessPolicyV3)** — the access a user or client has *within that project*. See [Access control](/docs/auth/authorization/access_control).
 - **[ClientApplication](/docs/reference/fhir/model/resources/ClientApplication)** — OAuth clients associated with that project
 - **[Membership](/docs/reference/fhir/model/resources/Membership)** — links a `system`-project `User` to this project
 - Clinical and application data: `Patient`, `Observation`, and every other FHIR resource
@@ -65,7 +65,7 @@ rather than per tenant:
 <RequestFlowDiagram />
 
 Membership resources (in each project) determine which projects a user can
-reach; that project's own AccessPolicyV2 then determines what they can do
+reach; that project's own AccessPolicyV3 policies then determine what they can do
 once there. See
 [Identity & access control](/docs/core_concepts/identity_access_control) for
 the full model.

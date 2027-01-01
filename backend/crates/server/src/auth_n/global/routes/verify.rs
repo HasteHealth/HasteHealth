@@ -3,10 +3,7 @@
 use crate::{
     auth_n::global::{
         email_code::{self, CheckOutcome},
-        routes::{
-            flow::{self, check_csrf, client_ip},
-            invitation::Decision,
-        },
+        routes::flow::{self, check_csrf, client_ip},
     },
     extract::csrf_token::CSRFToken,
     services::ServerState,
@@ -14,7 +11,7 @@ use crate::{
 };
 use axum::{
     Form,
-    extract::{Query, State},
+    extract::State,
     response::{IntoResponse, Redirect, Response},
 };
 use axum_client_ip::ClientIp;
@@ -67,12 +64,19 @@ pub async fn verify_post<
     CSRFToken(csrf_token): CSRFToken,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
     Cached(session): Cached<Session>,
+    ip: Result<ClientIp, axum_client_ip::Rejection>,
     Form(form): Form<VerifyForm>,
 ) -> Result<Response, OperationOutcomeError> {
     check_csrf(&csrf_token, &form.csrf_token)?;
 
-    let error = match email_code::check(&session, state.rate_limit.as_ref(), &form.otp_code).await?
-    {
+    let checked = email_code::check(
+        &session,
+        state.rate_limit.as_ref(),
+        &form.otp_code,
+        client_ip(ip),
+    )
+    .await?;
+    let error = match checked {
         CheckOutcome::Verified(verified) => {
             return flow::finish(state.as_ref(), &session, &csrf_token, verified).await;
         }
@@ -131,62 +135,26 @@ pub async fn resend_post<
 }
 
 #[derive(TypedPath, Deserialize)]
-#[typed_path("/verify/tenant")]
-pub struct VerifyTenant;
+#[typed_path("/verify/decline")]
+pub struct VerifyDecline;
 
 #[derive(Deserialize)]
-pub struct TenantQuery {
-    pub tenant: String,
-}
-
-/// A link on the tenant chooser.
-pub async fn tenant_get<
-    Repo: Repository + Send + Sync + 'static,
-    Search: SearchEngine + Send + Sync + 'static,
-    Terminology: FHIRTerminology + Send + Sync + 'static,
->(
-    _: VerifyTenant,
-    Query(query): Query<TenantQuery>,
-    CSRFToken(csrf_token): CSRFToken,
-    State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
-    Cached(session): Cached<Session>,
-) -> Result<Response, OperationOutcomeError> {
-    let Some(verified) = email_code::verified(&session).await? else {
-        return Ok(Redirect::to(LOGIN_ROUTE).into_response());
-    };
-
-    flow::choose_tenant(
-        state.as_ref(),
-        &session,
-        &csrf_token,
-        verified,
-        &TenantId::new(query.tenant)?,
-    )
-    .await
-}
-
-#[derive(TypedPath, Deserialize)]
-#[typed_path("/verify/decide")]
-pub struct VerifyDecide;
-
-#[derive(Deserialize)]
-pub struct DecideForm {
+pub struct DeclineForm {
     pub csrf_token: String,
     pub tenant: String,
-    pub decision: Decision,
 }
 
-/// Accept or Decline on the tenant chooser.
-pub async fn decide_post<
+/// Decline on the tenant chooser.
+pub async fn decline_post<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
-    _: VerifyDecide,
+    _: VerifyDecline,
     CSRFToken(csrf_token): CSRFToken,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
     Cached(session): Cached<Session>,
-    Form(form): Form<DecideForm>,
+    Form(form): Form<DeclineForm>,
 ) -> Result<Response, OperationOutcomeError> {
     check_csrf(&csrf_token, &form.csrf_token)?;
 
@@ -195,12 +163,7 @@ pub async fn decide_post<
     };
     let tenant = TenantId::new(form.tenant)?;
 
-    match form.decision {
-        Decision::Accept => flow::accept_tenant(state.as_ref(), &session, verified, &tenant).await,
-        Decision::Decline => {
-            flow::decline_tenant(state.as_ref(), &session, &csrf_token, verified, &tenant).await
-        }
-    }
+    flow::decline_tenant(state.as_ref(), &session, &csrf_token, verified, &tenant).await
 }
 
 #[derive(TypedPath, Deserialize)]

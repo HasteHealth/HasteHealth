@@ -9,7 +9,7 @@ const SYSTEM_PROJECT_CHIPS: Chip[] = [
 ];
 
 const USER_PROJECT_CHIPS: Chip[] = [
-  { label: "AccessPolicyV2", href: "/docs/reference/fhir/model/resources/AccessPolicyV2" },
+  { label: "AccessPolicyV3", href: "/docs/reference/fhir/model/resources/AccessPolicyV3" },
   { label: "ClientApplication", href: "/docs/reference/fhir/model/resources/ClientApplication" },
   { label: "Membership", href: "/docs/reference/fhir/model/resources/Membership" },
   { label: "Patient, Observation, …" },
@@ -94,7 +94,7 @@ const FLOW_STEPS = [
   { title: "Authenticate", body: "User signs in through that project's OAuth client." },
   { title: "Verify", body: "Credentials and Membership are checked." },
   { title: "Issue token", body: "Token is scoped to accessible project(s)." },
-  { title: "Evaluate", body: "AccessPolicyV2 in that project is applied." },
+  { title: "Evaluate", body: "AccessPolicyV3 in that project is applied." },
   { title: "Respond", body: "FHIR response is returned." },
 ];
 

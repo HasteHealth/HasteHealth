@@ -1,5 +1,5 @@
-//! `/auth/login`: the same email code as sign-up, for an address that already
-//! has a tenant.
+//! `/auth/login`: emails an address the login page of each of its tenants.
+//! No code is sent, and nothing here signs anyone in.
 
 use crate::{
     auth_n::global::{
@@ -52,7 +52,7 @@ pub async fn global_login_post<
     Form(form): Form<EmailForm>,
 ) -> Result<Response, OperationOutcomeError> {
     flow::begin(
-        state.as_ref(),
+        &state,
         &session,
         &csrf_token,
         client_ip(ip),

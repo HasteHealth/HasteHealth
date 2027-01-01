@@ -1,5 +1,6 @@
 //! Users a tenant creates for someone else. Each is an invitation until the
-//! person proves they own the address and accepts. Acceptance sets
+//! person proves they own the address and accepts, which they do by choosing
+//! the account's password from an emailed link. Acceptance sets
 //! `emailVerified`, which login requires and clients cannot set.
 
 use crate::{
@@ -97,7 +98,8 @@ async fn email_invitation<Repo: Repository>(
 }
 
 /// Emails a new user a link to accept or decline. Failures are only logged:
-/// the user can still accept by logging in.
+/// the user can still accept by resetting the password on the tenant's login
+/// page.
 pub async fn send_invitation<Repo: Repository>(
     repo: &Repo,
     config: &ServerConfig,
