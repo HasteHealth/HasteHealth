@@ -13,7 +13,7 @@
 
 use crate::fhir_client::{
     ServerCTX,
-    middleware::{Backend, auth_z::rows, operations::ServerOperationContext},
+    middleware::{Backend, auth_z::access_filters, operations::ServerOperationContext},
 };
 use haste_artifacts::Compartment;
 use haste_fhir_client::{
@@ -169,7 +169,10 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
             .read(ctx.clone(), AnyResourceType::Patient, patient_id.clone())
             .await?;
         let reached = match &patient {
-            Some(patient) => rows::reaches(ctx.fhir_version.release(), &ctx.rows, patient).await,
+            Some(patient) => {
+                access_filters::reaches(ctx.fhir_version.release(), &ctx.access_filters, patient)
+                    .await
+            }
             None => false,
         };
         if let Some(patient) = patient.filter(|_| reached) {

@@ -16,7 +16,7 @@ clap = { workspace = true, features = [
     "suggestions",
     "usage",
 ] }
-indexmap = { version = "2.14.2", default-features = false, features = ["std"] }
+indexmap = { version = "2.15.0", default-features = false, features = ["std"] }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }
 regex = { workspace = true }

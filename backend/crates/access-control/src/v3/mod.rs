@@ -60,7 +60,7 @@ pub use attributes::{
     run_attribute_query, substitute_search,
 };
 pub use request_attributes::request_attributes;
-pub use visible::{Branch, Visible, constrained_types, visible};
+pub use visible::{Branch, Visible, constrained_types, constrains, visible};
 
 /// What a rule, or a whole policy, decides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -537,6 +537,38 @@ fn is_duplicate(error: &OperationOutcomeError) -> bool {
         .is_some_and(|issue| issue.code == IssueType::duplicate())
 }
 
+/// Whether the address had already created a tenant through sign-up.
+fn signed_up_already(error: &OperationOutcomeError) -> bool {
+    error
+        .outcome()
+        .issue
+        .first()
+        .is_some_and(|issue| issue.code == IssueType::conflict())
+}
+
+/// Logs the verified address into the account it already has. `None` without
+/// one: invitations don't count.
+async fn login_existing<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+>(
+    state: &ServerState<Repo, Search, Terminology>,
+    session: &Session,
+    verified: &VerifiedEmail,
+) -> Result<Option<Response>, OperationOutcomeError> {
+    let Some(existing) = users_for_email(state, &verified.email)
+        .await?
+        .into_iter()
+        .find(|user| user.email_verified)
+    else {
+        return Ok(None);
+    };
+
+    email_code::clear_verified(session).await?;
+    login_user(state, session, existing, None).await.map(Some)
+}
+
 /// Creates the tenant the verified address asked for and logs it in. A
 /// refused id or password brings the form back with the reason.
 pub async fn create_workspace<
@@ -558,19 +590,25 @@ pub async fn create_workspace<
     }
 
     // A double submit must not create two tenants for one address.
-    // Invitations don't count.
-    if let Some(existing) = users_for_email(state, &verified.email)
-        .await?
-        .into_iter()
-        .find(|user| user.email_verified)
-    {
-        email_code::clear_verified(session).await?;
-        return login_user(state, session, existing, None).await;
+    if let Some(response) = login_existing(state, session, &verified).await? {
+        return Ok(response);
     }
 
     let requested_id = requested_id.trim().to_ascii_lowercase();
 
-    let created = match new_tenant(state, &verified.email, &requested_id, password).await? {
+    let created = match new_tenant(state, &verified.email, &requested_id, password).await {
+        // The address created a tenant since the check above, in a submit
+        // sent at the same time, or before it lost its account.
+        Err(error) if signed_up_already(&error) => {
+            match login_existing(state, session, &verified).await? {
+                Some(response) => return Ok(response),
+                None => Err("This address has already created a workspace.".to_string()),
+            }
+        }
+        created => created?,
+    };
+
+    let created = match created {
         Ok(created) => created,
         Err(message) => {
             return workspace_form(
@@ -640,6 +678,7 @@ async fn new_tenant<
         state,
         Some(id.to_string()),
         &haste_subscription::DEFAULT_TIER,
+        Some(email),
         owner,
         Some(password),
     )
