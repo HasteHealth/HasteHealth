@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798763667201,
+  "lastUpdate": 1798763856894,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -7140,6 +7140,36 @@ window.BENCHMARK_DATA = {
             "value": 59.6,
             "unit": "%",
             "extra": "55711 of 93445 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d4ae83b68e92e7b1844e82372fb5c13cf73f74c1",
+          "message": "Budget patch operations on move and depth (#1857)",
+          "timestamp": "2026-12-31T18:23:11-06:00",
+          "tree_id": "297a09138a4b6c6cab1ab571fa21e9dea29b8cd5",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/d4ae83b68e92e7b1844e82372fb5c13cf73f74c1"
+        },
+        "date": 1798763855397,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.7,
+            "unit": "%",
+            "extra": "55825 of 93556 lines"
           }
         ]
       }
