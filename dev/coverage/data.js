@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798760988907,
+  "lastUpdate": 1798763667201,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -7110,6 +7110,36 @@ window.BENCHMARK_DATA = {
             "value": 59.6,
             "unit": "%",
             "extra": "55691 of 93430 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "15425e2520c91dc08cd659ec6b5f6b87061f3ba2",
+          "message": "A validation issue quotes the start of a long pattern or fixed value (#1856)",
+          "timestamp": "2026-12-31T18:15:48-06:00",
+          "tree_id": "420b845d2bc76be4a3fad7df2e260102612182ec",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/15425e2520c91dc08cd659ec6b5f6b87061f3ba2"
+        },
+        "date": 1798763666451,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 59.6,
+            "unit": "%",
+            "extra": "55711 of 93445 lines"
           }
         ]
       }
