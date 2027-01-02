@@ -76,11 +76,9 @@ pub struct SearchReturn {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AllOf(pub Vec<Parameter>);
 
-/// Branches a resource must match at least one of, `ANDed` with the search's
-/// own parameters. Empty matches nothing. The server adds it on the caller's
-/// behalf (a `patient/` scope confining a search to one compartment, a
-/// granular scope narrowing it to the resources its search parameters
-/// match); it never comes from a URL.
+/// Branches a resource must match at least one of. Empty matches nothing.
+/// The server writes it on the caller's behalf, as one side of an
+/// [`AccessFilter`]; it never comes from a URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnyOf(pub Vec<AllOf>);
 
@@ -99,9 +97,10 @@ impl AnyOf {
 
 /// The rows of one resource type a request may read on the caller's behalf:
 /// those that match one of [`permit`](AccessFilter::permit)'s branches and
-/// none of [`deny`](AccessFilter::deny)'s. The server adds them for a
-/// principal whose access policies narrow the type; they never come from a
-/// URL.
+/// none of [`deny`](AccessFilter::deny)'s. The server adds one for whatever
+/// narrows the type for the caller: a `patient/` scope that confines it to
+/// one compartment, a granular scope, an access policy. It never comes from
+/// a URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessFilter {
     pub resource_type: AnyResourceType,
@@ -112,6 +111,16 @@ pub struct AccessFilter {
 }
 
 impl AccessFilter {
+    /// The rows of `resource_type` that match one of `permit`'s branches.
+    #[must_use]
+    pub fn permitting(resource_type: AnyResourceType, permit: AnyOf) -> Self {
+        AccessFilter {
+            resource_type,
+            permit: Some(permit),
+            deny: AnyOf(Vec::new()),
+        }
+    }
+
     /// Whether it lets no row of its type through.
     #[must_use]
     pub fn matches_nothing(&self) -> bool {
@@ -135,12 +144,10 @@ impl AccessFilter {
 #[derive(Debug, Default)]
 pub struct SearchOptions {
     pub count_limit: Option<u64>,
-    /// Filters added on the caller's behalf; a resource must satisfy every
-    /// one of them.
-    pub filters: Vec<AnyOf>,
-    /// For each type listed, the rows of it the search may read: those it
-    /// returns, those a chained parameter of its own is followed into, and
-    /// the `List`s its `_list` names. A type not listed is not narrowed; one
+    /// Everything that narrows the search on the caller's behalf. For each
+    /// type listed, the rows of it the search may read: those it returns,
+    /// those a chained parameter of its own is followed into, and the
+    /// `List`s its `_list` names. A type not listed is not narrowed; one
     /// listed more than once is held to every entry. Applied in the query,
     /// so totals and paging count only these rows, and a row outside them
     /// matches nothing where the search reads through it, as if it were not

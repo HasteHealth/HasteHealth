@@ -3,7 +3,7 @@ use crate::{
         ClientState, ServerCTX,
         middleware::{
             Backend,
-            auth_z::{access_control::RequestPolicy, scope_check},
+            auth_z::{access_control::RequestPolicy, access_filters, scope_check},
         },
         utilities::request_to_resource_type,
     },
@@ -533,7 +533,8 @@ async fn conditional_reference_match<B: Backend>(
     references: Vec<ReferenceHandle>,
 ) -> Result<(Vec<ReferenceHandle>, String), OperationOutcomeError> {
     let search = conditional_reference_search(ctx.fhir_version.release(), &search_uri)?;
-    let filters =
+    let resource_type = search.resource_type;
+    let scoped =
         scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
     // Held to the member's policies as their own search is, the types its
@@ -566,8 +567,7 @@ async fn conditional_reference_match<B: Backend>(
             Some(SearchOptions {
                 // Two tell one match from several.
                 count_limit: Some(2),
-                filters,
-                access_filters,
+                access_filters: access_filters::with_scoped(resource_type, scoped, &access_filters),
             }),
         )
         .await

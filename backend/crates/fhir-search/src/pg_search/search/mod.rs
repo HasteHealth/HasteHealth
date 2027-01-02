@@ -556,32 +556,23 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
 }
 
 /// The clauses of what the server added to the search in `scope` on the
-/// caller's behalf: its filters, and the rows of each type the caller may see.
-/// The rows' parameters are resolved as [`plan_filter`] checks a constraint, so
-/// one a policy could not have been kept with (a parameter nothing is indexed
-/// for) is refused here too, rather than matching nothing, which would hide
+/// caller's behalf: the rows of each type the caller may see. Their
+/// parameters are resolved as [`plan_filter`] checks a constraint, so one a
+/// policy could not have been kept with (a parameter nothing is indexed for)
+/// is refused here too, rather than matching nothing, which would hide
 /// nothing for a deny.
 async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     options: Option<&SearchOptions>,
 ) -> Result<Vec<SqlClause>, OperationOutcomeError> {
     // Not the caller's parameters, so what they read through is not narrowed.
-    let added = SearchScope {
-        access_filters: &[],
-        ..*scope
-    };
     let strict = SearchScope {
+        access_filters: &[],
         indexed_only: true,
-        ..added
+        ..*scope
     };
     let row = scope.root_row();
     let mut clauses = Vec::new();
-    for any_of in options
-        .map(|options| options.filters.as_slice())
-        .unwrap_or_default()
-    {
-        clauses.push(any_of_clause(&added, &row, any_of).await?);
-    }
     for filter in options
         .map(|options| &*options.access_filters)
         .unwrap_or_default()
@@ -1775,8 +1766,8 @@ mod tests {
         use AnyResourceType::{Observation, Patient};
 
         let options = SearchOptions {
-            filters: vec![filter("subject:Patient.name=Smith")],
             access_filters: vec![
+                access_filter(Observation, Some("subject:Patient.name=Smith"), None),
                 access_filter(Observation, Some("patient:Patient.gender=female"), None),
                 access_filter(Patient, Some("_id=p-1"), None),
             ]
@@ -1787,13 +1778,51 @@ mod tests {
             access_filters: &options.access_filters,
             ..scope(Some(&Observation))
         };
-        // The filter and the searched type's entry; another type's entry is
-        // for what the caller's own parameters read of it.
+        // The searched type's entries; another type's entry is for what the
+        // caller's own parameters read of it.
         let added = added_clauses(&searched, Some(&options)).await.unwrap();
         assert_eq!(added.len(), 2);
         for clause in &added {
             assert!(clause.sql.contains("c0.resource_type = 'Patient'"));
             assert!(!clause.sql.contains("c0.\"resource_id\""), "{}", clause.sql);
+        }
+    }
+
+    /// A scope's filter, an entry with no deny, adds the clause of its permit
+    /// and nothing more: a compartment's one branch per parameter, a granular
+    /// scope's one branch of every parameter.
+    #[tokio::test]
+    async fn an_entry_with_no_deny_adds_its_permit_alone() {
+        use AnyResourceType::Observation;
+
+        let compartment = AnyOf(
+            ["patient", "subject", "performer"]
+                .into_iter()
+                .flat_map(|name| filter(&format!("{name}=Patient/p-1")).0)
+                .collect(),
+        );
+        let granular = filter("category=laboratory&status=final");
+        let searched = scope(Some(&Observation));
+        let row = searched.root_row();
+
+        let options = SearchOptions {
+            access_filters: vec![
+                AccessFilter::permitting(Observation, compartment.clone()),
+                AccessFilter::permitting(Observation, granular.clone()),
+            ]
+            .into(),
+            ..Default::default()
+        };
+        let added = added_clauses(&searched, Some(&options)).await.unwrap();
+
+        assert_eq!(added.len(), 2);
+        for (added, permit) in added.iter().zip([&compartment, &granular]) {
+            let permit = any_of_clause(&searched, &row, permit).await.unwrap();
+            assert_eq!(added.sql, permit.sql);
+            assert_eq!(
+                format!("{:?}", added.params),
+                format!("{:?}", permit.params)
+            );
         }
     }
 

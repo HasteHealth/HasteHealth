@@ -381,11 +381,11 @@ fn new_resource_id(author: &AuthorKind, id: &str) -> Result<(), OperationOutcome
     }
 }
 
-/// The options a search runs with. A caller confined to a patient's
-/// compartment gets the filter that keeps every search there; one whose
-/// scopes on the type are all granular gets the filter that keeps it to the
-/// resources they reach; one whose access policies narrow a type it reads,
-/// that type's access filters.
+/// The options a search runs with: one list of access filters. A caller
+/// confined to a patient's compartment gets the one that keeps a search of
+/// the type there; one whose scopes on the type are all granular, the one
+/// that keeps it to the resources they reach; one whose access policies
+/// narrow a type it reads, that type's.
 pub(crate) fn search_options<B: Backend>(
     ctx: &ServerCTX<B>,
     request: &SearchRequest,
@@ -407,8 +407,14 @@ pub(crate) fn search_options<B: Backend>(
     });
     Some(SearchOptions {
         count_limit,
-        filters: compartment.into_iter().chain(granular).collect(),
-        access_filters: ctx.access_filters.clone(),
+        access_filters: match resource_type {
+            Some(resource_type) => access_filters::with_scoped(
+                *resource_type,
+                compartment.into_iter().chain(granular),
+                &ctx.access_filters,
+            ),
+            None => ctx.access_filters.clone(),
+        },
     })
 }
 

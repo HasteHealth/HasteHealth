@@ -545,9 +545,11 @@ async fn find_referrers<B: Backend>(
         );
         let options = SearchOptions {
             count_limit: Some(MAX_REVINCLUDE_PER_DIRECTIVE),
-            filters: compartment.into_iter().chain(granular).collect(),
-            access_filters,
-            ..Default::default()
+            access_filters: access_filters::with_scoped(
+                resource_type,
+                compartment.into_iter().chain(granular),
+                &access_filters,
+            ),
         };
 
         let result = match state
