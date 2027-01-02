@@ -2,11 +2,33 @@
 //! ([`ServerCTX::access_filters`](crate::fhir_client::ServerCTX::access_filters)), checked on a
 //! resource already in hand: what an `_include` reads by id, a version history
 //! returns, or `$everything` reads of the Patient itself. A search applies them
-//! in its query instead.
+//! in its query instead, in one list with what the caller's scopes confine
+//! the type to ([`with_scoped`]).
+
+use std::sync::Arc;
 
 use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::{FHIRRelease, Resource};
-use haste_fhir_search::{AccessFilter, memory::search::satisfies};
+use haste_fhir_search::{AccessFilter, AnyOf, memory::search::satisfies};
+
+/// The access filters a search of `resource_type` runs with: `scoped`, what
+/// the caller's scopes confine the type to (its compartment, its granular
+/// scopes), then `own`, those the request holds already. `own` as it is when
+/// the scopes confine nothing, which is nearly every search.
+pub(crate) fn with_scoped(
+    resource_type: AnyResourceType,
+    scoped: impl IntoIterator<Item = AnyOf>,
+    own: &Arc<[AccessFilter]>,
+) -> Arc<[AccessFilter]> {
+    let mut scoped = scoped.into_iter().peekable();
+    if scoped.peek().is_none() {
+        return own.clone();
+    }
+    scoped
+        .map(|permit| AccessFilter::permitting(resource_type, permit))
+        .chain(own.iter().cloned())
+        .collect()
+}
 
 /// Whether `filters` let a search of `resource_type` reach none of its rows.
 pub(crate) fn hidden(filters: &[AccessFilter], resource_type: AnyResourceType) -> bool {
@@ -123,6 +145,33 @@ mod tests {
                 deny: AnyOf(vec![]),
             },
         ]
+    }
+
+    /// A search runs with one list: what the caller's scopes confine the
+    /// searched type to, then the request's own. With no scope filter it is
+    /// the request's list itself, not a copy.
+    #[test]
+    fn a_scope_filter_is_one_more_access_filter() {
+        let own: Arc<[AccessFilter]> = filters().into();
+
+        let unscoped = with_scoped(AnyResourceType::Observation, None, &own);
+        assert!(Arc::ptr_eq(&unscoped, &own));
+
+        let compartment = any_of("patient=Patient/A");
+        let granular = any_of("category=laboratory");
+        let scoped = with_scoped(
+            AnyResourceType::Observation,
+            [compartment.clone(), granular.clone()],
+            &own,
+        );
+        assert_eq!(
+            scoped[..2],
+            [
+                AccessFilter::permitting(AnyResourceType::Observation, compartment),
+                AccessFilter::permitting(AnyResourceType::Observation, granular),
+            ]
+        );
+        assert_eq!(scoped[2..], own[..]);
     }
 
     #[tokio::test]

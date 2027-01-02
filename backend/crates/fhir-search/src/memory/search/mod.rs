@@ -178,11 +178,10 @@ struct Criterion<'a> {
     predicate: Predicate<'a>,
 }
 
-/// What a resource must satisfy: every criterion, and, for each filter the
-/// search runs with, every criterion of one of its branches.
+/// What a resource must satisfy: every criterion, and every access filter
+/// of its type the search runs with.
 struct Criteria<'a> {
     all: Vec<Criterion<'a>>,
-    filters: Vec<Vec<Vec<Criterion<'a>>>>,
     /// What the caller may read of each type narrowed: a resource passes
     /// every entry of its type.
     access_filters: Vec<TypeAccessFilter<'a>>,
@@ -205,7 +204,6 @@ struct Bound<'c, 'a> {
 /// [`Criteria`] on the resources of one type.
 struct BoundCriteria<'c, 'a> {
     all: Vec<Bound<'c, 'a>>,
-    filters: Vec<Vec<Vec<Bound<'c, 'a>>>>,
     /// The permit branches of each access filter of the type that has some.
     permits: Vec<Vec<Vec<Bound<'c, 'a>>>>,
     /// The deny branches of every access filter of the type.
@@ -216,7 +214,6 @@ impl BoundCriteria<'_, '_> {
     /// Whether the type's resource at `at` satisfies the criteria.
     fn hold(&self, at: usize) -> bool {
         every(&self.all, at)
-            && self.filters.iter().all(|branches| any(branches, at))
             && self.permits.iter().all(|permit| any(permit, at))
             && !any(&self.deny, at)
     }
@@ -498,12 +495,7 @@ async fn find(
             .filter_map(resource_parameter)
             .map(|parameter| criterion(release, resource_type, parameter))
             .collect::<Result<_, _>>()?,
-        // `ANDed` with the client's parameters; an empty filter matches nothing.
-        filters: options
-            .iter()
-            .flat_map(|options| &options.filters)
-            .map(|any_of| branches(release, resource_type, any_of))
-            .collect::<Result<_, _>>()?,
+        // `ANDed` with the client's parameters; an empty permit matches nothing.
         access_filters: options
             .iter()
             .flat_map(|options| options.access_filters.iter())
@@ -595,10 +587,6 @@ async fn bind<'c, 'a>(
     span: &Range<usize>,
     criteria: &'c Criteria<'a>,
 ) -> Result<BoundCriteria<'c, 'a>, OperationOutcomeError> {
-    let mut filters = Vec::with_capacity(criteria.filters.len());
-    for branches in &criteria.filters {
-        filters.push(bind_branches(snapshot, release, resource_type, span, branches).await?);
-    }
     let mut permits = Vec::new();
     let mut deny = Vec::new();
     for filter in criteria
@@ -613,7 +601,6 @@ async fn bind<'c, 'a>(
     }
     Ok(BoundCriteria {
         all: bind_all(snapshot, release, resource_type, span, &criteria.all).await?,
-        filters,
         permits,
         deny,
     })

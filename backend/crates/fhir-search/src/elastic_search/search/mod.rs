@@ -275,8 +275,8 @@ fn get_max_count(options: Option<&SearchOptions>) -> Result<u64, OperationOutcom
 }
 
 /// The clauses of what the server added to a search of `resource_type` (or of
-/// every type) on the caller's behalf: its filters, and the rows of each type
-/// the caller may see. A chained parameter is refused in any of them. The rows'
+/// every type) on the caller's behalf: the rows of each type the caller may
+/// see. A chained parameter is refused in any of them. The rows'
 /// parameters are built as [`check_filter`] checks a constraint, so one a policy
 /// could not have been kept with is refused here too.
 async fn added_clauses<ParameterResolver: SearchParameterResolve>(
@@ -288,24 +288,6 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     options: Option<&SearchOptions>,
 ) -> Result<Vec<serde_json::Value>, OperationOutcomeError> {
     let mut clauses = Vec::new();
-    for any_of in options
-        .map(|options| options.filters.as_slice())
-        .unwrap_or_default()
-    {
-        clauses.push(
-            any_of_clause(
-                parameter_resolver,
-                tenant,
-                project,
-                release,
-                resource_type,
-                any_of,
-                false,
-            )
-            .await?,
-        );
-    }
-
     for filter in options
         .map(|options| &*options.access_filters)
         .unwrap_or_default()
@@ -357,7 +339,6 @@ async fn access_filter_clause<ParameterResolver: SearchParameterResolve>(
                 release,
                 resource_type,
                 permit,
-                true,
             )
             .await?
         }
@@ -374,19 +355,22 @@ async fn access_filter_clause<ParameterResolver: SearchParameterResolve>(
                 release,
                 resource_type,
                 &filter.deny,
-                true,
             )
             .await?,
         ]
     };
-    Ok(json!({ "bool": { "must": [permit], "must_not": deny } }))
+    // A filter that hides nothing is its permit alone.
+    Ok(if deny.is_empty() {
+        permit
+    } else {
+        json!({ "bool": { "must": [permit], "must_not": deny } })
+    })
 }
 
 /// `any_of`'s branches as a `bool.should` with one branch required, a branch
 /// of several parameters as a `bool.must`. Empty matches nothing: a filter
 /// with no branch must fail closed. A branch with no parameter matches
-/// everything: nothing to match. Each parameter is built by [`filter_clause`],
-/// `indexed_only` when it is a constraint's.
+/// everything: nothing to match. Each parameter is built by [`filter_clause`].
 async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
@@ -394,7 +378,6 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     any_of: &AnyOf,
-    indexed_only: bool,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     if any_of.0.is_empty() {
         return Ok(json!({ "match_none": {} }));
@@ -412,7 +395,6 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
                     release,
                     resource_type,
                     param,
-                    indexed_only,
                 )
                 .await?,
             );
@@ -474,7 +456,6 @@ pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
             release,
             Some(resource_type),
             parameter,
-            true,
         )
         .await?;
     }
@@ -482,16 +463,16 @@ pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
 }
 
 /// The clause of `parameter`, one of a filter's, on `resource_type`: refused
-/// when the index cannot apply it as written. `indexed_only` refuses as well a
-/// parameter nothing is indexed for, which would otherwise match nothing: a
-/// constraint must be refused rather than hide nothing as a deny.
+/// when the index cannot apply it as written, or when nothing is indexed for
+/// it, which would otherwise match nothing: a filter must be refused rather
+/// than hide nothing as a deny.
 ///
 /// # Errors
 ///
 /// The parameter is chained (a clause is built from a parameter's first link
 /// alone, so a chain would be applied as a different search), is not one the
-/// type has, has no expression when `indexed_only`, or has a modifier or value
-/// this backend does not search.
+/// type has, has no expression, or has a modifier or value this backend does
+/// not search.
 async fn filter_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
@@ -499,7 +480,6 @@ async fn filter_clause<ParameterResolver: SearchParameterResolve>(
     release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     parameter: &Parameter,
-    indexed_only: bool,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     if parameter.is_chained() {
         return Err(QueryBuildError::UnsupportedParameter(format!(
@@ -512,9 +492,7 @@ async fn filter_clause<ParameterResolver: SearchParameterResolve>(
         .by_name(release, tenant, project, resource_type, &parameter.name)
         .await?
         .ok_or_else(|| QueryBuildError::MissingParameter(parameter.name.clone()))?;
-    if indexed_only {
-        require_expression(&parameter.name, &resolved)?;
-    }
+    require_expression(&parameter.name, &resolved)?;
     Ok(parameter_to_elasticsearch_clauses(
         release, &resolved, parameter,
     )?)
@@ -1062,24 +1040,29 @@ mod tests {
         }
     }
 
-    /// A scope's filter is refused when chained, since its first link alone
-    /// would search other rows; one nothing is indexed for matches nothing, as
-    /// it did, which only narrows a filter every row must match.
+    /// A scope's filter is an access filter like any other: refused when
+    /// chained, since its first link alone would search other rows, and when
+    /// nothing is indexed for it.
     #[tokio::test]
-    async fn a_scope_filter_is_refused_only_when_chained() {
+    async fn a_scope_filter_is_refused_when_it_cannot_be_applied() {
         let scoped = async |query: &str| {
+            let permit = AnyOf(vec![crate::AllOf(
+                ParsedParameters::try_from(query)
+                    .expect("parses")
+                    .owned_parameters()
+                    .into_iter()
+                    .map(|parameter| match parameter {
+                        ParsedParameter::Resource(parameter)
+                        | ParsedParameter::Result(parameter) => parameter,
+                    })
+                    .collect(),
+            )]);
             let options = SearchOptions {
-                filters: vec![AnyOf(vec![crate::AllOf(
-                    ParsedParameters::try_from(query)
-                        .expect("parses")
-                        .owned_parameters()
-                        .into_iter()
-                        .map(|parameter| match parameter {
-                            ParsedParameter::Resource(parameter)
-                            | ParsedParameter::Result(parameter) => parameter,
-                        })
-                        .collect(),
-                )])],
+                access_filters: vec![AccessFilter::permitting(
+                    AnyResourceType::Observation,
+                    permit,
+                )]
+                .into(),
                 ..Default::default()
             };
             let request = SearchRequest::Type(haste_fhir_client::request::FHIRSearchTypeRequest {
@@ -1097,7 +1080,7 @@ mod tests {
             .await
         };
         assert!(scoped("subject.identifier=123").await.is_err());
-        assert!(scoped("_text=x").await.is_ok());
+        assert!(scoped("_text=x").await.is_err());
         assert!(scoped("patient=Patient/a").await.is_ok());
     }
 
